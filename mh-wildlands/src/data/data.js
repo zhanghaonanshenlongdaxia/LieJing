@@ -187,7 +187,7 @@ export function defaultSave() {
     mats: {},
     cleared: {},
     items: { potion: 8, mega: 3, ration: 5, trap: 1, tranq: 3 },
-    options: { sens: 1, invertY: false, master: 0.8, sfx: 0.9, music: 0.6, ambience: 0.7, shake: 1, quality: 'high' },
+    options: { sens: 1, invertY: false, master: 0.8, sfx: 0.9, music: 0.6, ambience: 0.7, shake: 1, quality: 'high', gfx: null },
     stats: { hunts: 0, time: 0, faints: 0 },
   };
 }

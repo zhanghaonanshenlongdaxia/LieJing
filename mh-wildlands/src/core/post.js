@@ -74,6 +74,7 @@ uniform float focusDist;
 uniform float focusRange;
 uniform float maxBlur;
 uniform float strength;
+uniform float userScale;
 uniform vec2 texel;
 varying vec2 vUv;
 
@@ -88,7 +89,7 @@ void main() {
   float z = viewDist(vUv);
   float coc = clamp(abs(z - focusDist) / max(focusRange, 0.001), 0.0, 1.0);
   // 指数 1.8：焦平面附近几乎不糊，远景才糊得厉害（1.4 会把前景也一起糊掉）
-  coc = pow(coc, 1.8) * strength;
+  coc = pow(coc, 1.8) * strength * userScale;
   float r = coc * maxBlur;
   if (r > 0.6) {
     // 黄金角螺旋采样：比同心圆均匀，不会出现放射状条纹
@@ -119,6 +120,7 @@ export class FocusPass extends ShaderPass {
         focusRange: { value: 8 },
         maxBlur: { value: 5 },
         strength: { value: 0.7 },
+        userScale: { value: 1 },
         texel: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
       },
       vertexShader: VERT,
@@ -145,6 +147,11 @@ export class FocusPass extends ShaderPass {
     this.uniforms.focusDist.value = dist;
     this.uniforms.focusRange.value = range;
     this.uniforms.strength.value = strength;
+  }
+
+  /** 用户设定的景深强度倍率（设置里的"景深强度"） */
+  setUserScale(s) {
+    this.uniforms.userScale.value = s;
   }
 
   setSize(w, h) {
@@ -241,12 +248,12 @@ export class GradePass extends ShaderPass {
     });
   }
 
-  /** 强度 0..1：medium 用一半，low 全关 */
-  setStrength(s) {
-    this.uniforms.vignette.value = 0.34 * s;
-    this.uniforms.aberration.value = 0.0016 * s;
-    this.uniforms.contrast.value = 1 + 0.06 * s;
-    this.uniforms.saturation.value = 1 + 0.1 * s;
-    this.uniforms.lift.value = 0.004 * s;
+  /** 直接设置各项调色参数（设置里的"画面"页签） */
+  setParams(p) {
+    const u = this.uniforms;
+    if (p.vignette !== undefined) u.vignette.value = p.vignette;
+    if (p.aberration !== undefined) u.aberration.value = p.aberration;
+    if (p.contrast !== undefined) u.contrast.value = p.contrast;
+    if (p.saturation !== undefined) u.saturation.value = p.saturation;
   }
 }

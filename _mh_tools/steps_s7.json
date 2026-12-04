@@ -1,0 +1,11 @@
+[
+  { "wait": 2, "eval": "__b.ui(true)", "log": true, "name": "ui" },
+  { "eval": "(()=>{const g=__mh;g.startQuest('q1');return {state:g.state}})()", "log": true, "name": "hunt", "wait": 3 },
+  { "eval": "(()=>{const g=__mh;g.openPause();const m=g.hud.menu;return {menu:!!m,hasSettings:!!m.querySelector('[data-a=settings]')}})()", "log": true, "name": "pause", "wait": 1, "shot": "pause_menu" },
+  { "eval": "(()=>{const g=__mh;g.hud.menu.querySelector('[data-a=settings]').click();const m=g.hud.menu;return {isSettings:!!m.querySelector('[data-p=preset]'),tabs:m.querySelectorAll('[data-tab]').length}})()", "log": true, "name": "settings_from_pause", "wait": 1, "shot": "settings_from_pause" },
+  { "eval": "(()=>{const g=__mh;const c=g.hud.menu.querySelector('[data-g=showPerf]');c.checked=true;c.dispatchEvent(new Event('input',{bubbles:true}));return {perf:g.save.options.gfx.showPerf}})()", "log": true, "name": "perf_on" },
+  { "eval": "(()=>{const g=__mh;g.hud.menu.querySelector('[data-a=close]').click();const m=g.hud.menu;return {backToPause:!!m.querySelector('[data-a=resume]')}})()", "log": true, "name": "back", "wait": 1, "shot": "back_to_pause" },
+  { "eval": "(()=>{const g=__mh;g.hud.menu.querySelector('[data-a=resume]').click();return {menuOpen:g.hud.menuOpen,paused:g.paused}})()", "log": true, "name": "resume" },
+  { "wait": 4, "shot": "hud_perf" },
+  { "eval": "(()=>{const g=__mh;return {ms:+(g.frameMs||0).toFixed(1),perf:g.save.options.gfx.showPerf,err:g.errors}})()", "log": true, "name": "state" }
+]

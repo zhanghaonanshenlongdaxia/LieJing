@@ -1,5 +1,6 @@
 // HUD 与菜单：全部用 DOM 构建
 import { SHARP, WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, ITEMS, MATERIALS, SPECIES_NAME } from '../data/data.js';
+import { GFX_SCHEMA, GFX_PRESET_NAMES } from '../core/gfx.js';
 import { clamp } from '../core/utils.js';
 
 const el = (tag, cls, html) => {
@@ -104,6 +105,8 @@ export class HUD {
     this.hud.appendChild(this.dmgLayer);
     this.fadeEl = el('div', 'fade');
     r.appendChild(this.fadeEl);
+    this.perfEl = el('div', 'perf hidden');
+    r.appendChild(this.perfEl);
     this.menuHost = el('div');
     r.appendChild(this.menuHost);
     this.loading = el('div', 'loading', '<h1>猎境</h1><p>WILDLANDS</p><p class="ld">正在生成世界…</p>');
@@ -115,6 +118,15 @@ export class HUD {
       if (!f.length) return;
       const i = f.indexOf(document.activeElement);
       const dir = { ArrowDown: 1, ArrowRight: 1, KeyS: 1, KeyD: 1, ArrowUp: -1, ArrowLeft: -1, KeyW: -1, KeyA: -1 }[e.code];
+      if (e.code === 'Escape') {
+        // Esc 关掉当前面板：有"返回"就返回，没有就回到继续
+        const c = this.menu.querySelector('[data-a=close]') || this.menu.querySelector('[data-a=resume]');
+        if (c) {
+          e.preventDefault();
+          c.click();
+        }
+        return;
+      }
       if (dir) {
         e.preventDefault();
         const n = i < 0 ? 0 : (i + dir + f.length) % f.length;
@@ -142,6 +154,13 @@ export class HUD {
     this.fadeEl.style.opacity = a;
   }
 
+  /** 左上角性能读数（设置里的"显示性能"） */
+  setPerf(text) {
+    if (!this.perfEl) return;
+    this.perfEl.innerHTML = text || '';
+    this.perfEl.classList.toggle('hidden', !text);
+  }
+
   // ------------------------------------------------------------ 菜单
   _open(cls, html) {
     this.closeMenu();
@@ -164,19 +183,21 @@ export class HUD {
     return !!this.menu;
   }
 
-  showTitle({ hasSave, onStart, onHelp }) {
+  showTitle({ hasSave, onStart, onHelp, onSettings }) {
     const m = this._open(
       'clear',
       `<div class="panel narrow center">
         <h1>猎境<small>WILDLANDS</small></h1>
         <p class="sub">程序化生成的狩猎动作游戏 · 全部内容由代码实时生成</p>
         <div class="mt"><button class="btn primary" data-a="start">${hasSave ? '继续狩猎' : '开始狩猎'}</button></div>
+        <div class="mt"><button class="btn" data-a="settings">设置</button></div>
         <div class="mt"><button class="btn" data-a="help">操作说明</button></div>
         <p class="sub mt" style="font-size:12px">点击画面锁定鼠标 · 支持手柄</p>
       </div>`
     );
     m.querySelector('[data-a=start]').onclick = onStart;
     m.querySelector('[data-a=help]').onclick = onHelp;
+    m.querySelector('[data-a=settings]').onclick = onSettings;
   }
 
   showBoard({ quests, save, onAccept, onSmithy, onHelp, onReset }) {
@@ -301,40 +322,124 @@ export class HUD {
     m.querySelector('[data-a=next]').onclick = onNext;
   }
 
-  showPause({ options, onResume, onAbandon, onHelp, onChange, inHunt }) {
-    const o = options;
+  showPause({ options, onResume, onAbandon, onHelp, onSettings, inHunt }) {
     const m = this._open(
       '',
       `<div class="panel narrow">
         <h2>暂停</h2>
         <div class="center"><button class="btn primary" data-a="resume">继续</button></div>
-        <h3>选项</h3>
-        <div class="opt"><label>视角灵敏度</label><input type="range" min="0.3" max="2.5" step="0.05" value="${o.sens}" data-o="sens"></div>
-        <div class="opt"><label>反转 Y 轴</label><input type="checkbox" ${o.invertY ? 'checked' : ''} data-o="invertY"></div>
-        <div class="opt"><label>主音量</label><input type="range" min="0" max="1" step="0.05" value="${o.master}" data-o="master"></div>
-        <div class="opt"><label>音乐</label><input type="range" min="0" max="1" step="0.05" value="${o.music}" data-o="music"></div>
-        <div class="opt"><label>音效</label><input type="range" min="0" max="1" step="0.05" value="${o.sfx}" data-o="sfx"></div>
-        <div class="opt"><label>镜头震动</label><input type="range" min="0" max="1.5" step="0.05" value="${o.shake}" data-o="shake"></div>
-        <div class="opt"><label>画质</label><select data-o="quality">
-          ${['high', 'medium', 'low'].map((q) => `<option value="${q}" ${o.quality === q ? 'selected' : ''}>${{ high: '高', medium: '中', low: '低' }[q]}</option>`).join('')}
-        </select></div>
+        <h3>菜单</h3>
         <div class="row mt">
-          <button class="btn" data-a="help">操作说明</button>
+          <button class="btn grow" data-a="settings">设置</button>
+          <button class="btn grow" data-a="help">操作说明</button>
           ${inHunt ? '<button class="btn grow" data-a="abandon">放弃任务</button>' : ''}
         </div>
       </div>`
     );
     m.querySelector('[data-a=resume]').onclick = onResume;
     m.querySelector('[data-a=help]').onclick = onHelp;
+    m.querySelector('[data-a=settings]').onclick = onSettings;
     const ab = m.querySelector('[data-a=abandon]');
     if (ab) ab.onclick = onAbandon;
-    m.querySelectorAll('[data-o]').forEach((i) => {
-      i.oninput = () => {
-        const k = i.dataset.o;
-        const v = i.type === 'checkbox' ? i.checked : i.type === 'range' ? +i.value : i.value;
-        onChange(k, v);
-      };
-    });
+  }
+
+  /** 设置面板：画面 / 声音 / 操作 三个页签 */
+  showSettings({ options, gfx, preset, onChange, onPreset, onClose, backLabel = '返回' }) {
+    let tab = 'gfx';
+    const row = (label, inner) => `<div class="opt wide"><label>${label}</label>${inner}</div>`;
+    const pct = (v) => `${Math.round(v * 100)}%`;
+    const fmtGfx = (k, v) => {
+      const it = GFX_SCHEMA.find((x) => x.key === k);
+      return it && it.fmt ? it.fmt(v) : String(v);
+    };
+    const gfxBody = () => {
+      const rows = GFX_SCHEMA.map((it) => {
+        const v = gfx[it.key];
+        if (it.type === 'toggle') return row(it.label, `<input type="checkbox" ${v ? 'checked' : ''} data-g="${it.key}">`);
+        if (it.type === 'select') {
+          return row(
+            it.label,
+            `<select data-g="${it.key}">${it.options.map((o) => `<option value="${o.v}" ${+v === +o.v ? 'selected' : ''}>${o.label}</option>`).join('')}</select>`
+          );
+        }
+        return row(
+          it.label,
+          `<input type="range" min="${it.min}" max="${it.max}" step="${it.step}" value="${v}" data-g="${it.key}"><span class="v" data-v="${it.key}">${fmtGfx(it.key, v)}</span>`
+        );
+      }).join('');
+      const presets = [
+        ['low', '低'],
+        ['medium', '中'],
+        ['high', '高'],
+        ['custom', '自定义'],
+      ];
+      return (
+        row('画质预设', `<select data-p="preset">${presets.map(([v, l]) => `<option value="${v}" ${preset === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`) +
+        rows
+      );
+    };
+    const audioBody = () =>
+      row('主音量', `<input type="range" min="0" max="1" step="0.05" value="${options.master}" data-o="master"><span class="v">${pct(options.master)}</span>`) +
+      row('音乐', `<input type="range" min="0" max="1" step="0.05" value="${options.music}" data-o="music"><span class="v">${pct(options.music)}</span>`) +
+      row('音效', `<input type="range" min="0" max="1" step="0.05" value="${options.sfx}" data-o="sfx"><span class="v">${pct(options.sfx)}</span>`) +
+      row('环境声', `<input type="range" min="0" max="1" step="0.05" value="${options.ambience}" data-o="ambience"><span class="v">${pct(options.ambience)}</span>`);
+    const ctrlBody = () =>
+      row('视角灵敏度', `<input type="range" min="0.3" max="2.5" step="0.05" value="${options.sens}" data-o="sens"><span class="v">${options.sens.toFixed(2)}</span>`) +
+      row('反转 Y 轴', `<input type="checkbox" ${options.invertY ? 'checked' : ''} data-o="invertY">`) +
+      row('镜头震动', `<input type="range" min="0" max="1.5" step="0.05" value="${options.shake}" data-o="shake"><span class="v">${options.shake.toFixed(2)}</span>`);
+
+    const render = () => {
+      const body = tab === 'gfx' ? gfxBody() : tab === 'audio' ? audioBody() : ctrlBody();
+      const m = this._open(
+        '',
+        `<div class="panel">
+          <h2>设置</h2>
+          <div class="tabs">
+            <div class="tab ${tab === 'gfx' ? 'on' : ''}" tabindex="0" data-tab="gfx">画面</div>
+            <div class="tab ${tab === 'audio' ? 'on' : ''}" tabindex="0" data-tab="audio">声音</div>
+            <div class="tab ${tab === 'ctrl' ? 'on' : ''}" tabindex="0" data-tab="ctrl">操作</div>
+          </div>
+          <div class="opts">${body}</div>
+          <div class="center mt"><button class="btn primary" data-a="close">${backLabel}</button></div>
+        </div>`
+      );
+      m.querySelectorAll('[data-tab]').forEach((d) => {
+        d.onclick = () => {
+          tab = d.dataset.tab;
+          render();
+        };
+      });
+      m.querySelectorAll('[data-g]').forEach((i) => {
+        i.oninput = () => {
+          const k = i.dataset.g;
+          const v = i.type === 'checkbox' ? i.checked : +i.value;
+          const vs = m.querySelector(`[data-v=${k}]`);
+          if (vs) vs.textContent = fmtGfx(k, v);
+          onChange(`gfx.${k}`, v);
+          // 改了具体参数就是自定义档
+          const ps = m.querySelector('[data-p=preset]');
+          if (ps) ps.value = 'custom';
+        };
+      });
+      m.querySelectorAll('[data-o]').forEach((i) => {
+        i.oninput = () => {
+          const k = i.dataset.o;
+          const v = i.type === 'checkbox' ? i.checked : +i.value;
+          const vs = i.parentElement.querySelector('.v');
+          if (vs && i.type === 'range') vs.textContent = k === 'sens' || k === 'shake' ? (+v).toFixed(2) : pct(v);
+          onChange(k, v);
+        };
+      });
+      const ps = m.querySelector('[data-p=preset]');
+      if (ps) {
+        ps.onchange = () => {
+          onPreset(ps.value);
+          render();
+        };
+      }
+      m.querySelector('[data-a=close]').onclick = onClose;
+    };
+    render();
   }
 
   showHelp({ onClose }) {

@@ -777,6 +777,52 @@ body {
   border-radius: 3px;
   font-family: inherit;
 }
+/* 设置里的画面页签：标签更宽、右侧带数值 */
+.opts {
+  max-width: 860px;
+  columns: 2;
+  column-gap: 34px;
+}
+.opt.wide {
+  break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+}
+.opt.wide label {
+  width: 132px;
+  flex: none;
+}
+.opt.wide .v {
+  width: 76px;
+  flex: none;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold2);
+  font-size: 13px;
+}
+.opt.wide input[type='checkbox'] {
+  accent-color: var(--gold);
+  width: 16px;
+  height: 16px;
+}
+.opt.wide select {
+  min-width: 140px;
+}
+/* 左上角性能读数（放在血条下面，避开左下的操作提示） */
+.perf {
+  position: absolute;
+  left: 28px;
+  top: 132px;
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 1.6;
+  letter-spacing: 1px;
+  color: #cfe6ff;
+  background: rgba(10, 8, 6, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
 .loading {
   position: absolute;
   inset: 0;

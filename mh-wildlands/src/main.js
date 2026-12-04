@@ -17,16 +17,12 @@ import { HUD } from './ui/hud.js';
 import { Bot } from './dev/bot.js';
 import { QUESTS, ITEMS, ITEM_ORDER, WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, MATERIALS, SPECIES_NAME, defaultSave } from './data/data.js';
 import { clamp, damp, angleDiff } from './core/utils.js';
+import { GFX_PRESETS, gfxFromSave } from './core/gfx.js';
 import { loadTexAssets } from './core/texAssets.js';
 import { loadModelAssets } from './core/modelAssets.js';
 
 const SAVE_KEY = 'mh-wildlands-save-v1';
 const params = new URLSearchParams(location.search);
-const QUALITY = {
-  high: { pr: 2, shadow: 2048, bloom: true, ao: 1, dof: 2, motion: 1, grade: 1, detail: { monster: 1, grass: 1, cards: 1, litter: 1 } },
-  medium: { pr: 1.5, shadow: 1024, bloom: true, ao: 0.6, dof: 1, motion: 0, grade: 0.6, detail: { monster: 0.6, grass: 0.8, cards: 0.6, litter: 0.6 } },
-  low: { pr: 1, shadow: 0, bloom: false, ao: 0, dof: 0, motion: 0, grade: 0, detail: { monster: 0.35, grass: 0.45, cards: 0, litter: 0.3 } },
-};
 const QUEST_TIME = { q1: 'day', q2: 'day', q3: 'dusk', q4: 'day', q5: 'night', q6: 'dusk' };
 const MAX_FAINTS = 3;
 
@@ -45,17 +41,23 @@ function loadSave() {
 class Game {
   constructor() {
     this.save = params.has('nosave') ? defaultSave() : loadSave();
-    if (params.get('quality')) this.save.options.quality = params.get('quality');
+    // 画质参数：老存档只有 quality 字符串，按预设补一份；?quality= 会覆盖
+    gfxFromSave(this.save.options);
+    if (params.get('quality')) {
+      this.save.options.quality = params.get('quality');
+      const p = GFX_PRESETS[this.save.options.quality];
+      if (p) this.save.options.gfx = { ...p };
+    }
     this.canvas = document.getElementById('game');
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.info.autoReset = false; // 统计由 render() 每帧手动重置
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(58, 1, 0.3, 1400);
-    this.q = QUALITY[this.save.options.quality] || QUALITY.high;
 
-    this.world = new World(this.scene, { detail: this.q.detail, camera: this.camera });
+    this.world = new World(this.scene, { detail: this.gfxDetail(), camera: this.camera });
     this.world.setTime(params.get('time') || 'day');
     this.fx = new FX(this.scene, this.world);
     this.audio = new AudioSys({ assets: !params.get('synth') }); // ?synth=1 强制全部走合成音，方便和素材对比
@@ -168,23 +170,32 @@ class Game {
     this.audio.setVolumes({ master: this.muted ? 0 : o.master, sfx: o.sfx, music: o.music, ambience: o.ambience });
   }
 
+  /** 设置里的"画面"页签：把各项参数折算成各子系统的密度 */
+  gfxDetail() {
+    const g = this.save.options.gfx;
+    return { monster: g.detail, grass: g.grass, cards: g.detail, litter: g.detail };
+  }
+
   applyQuality() {
-    const q = QUALITY[this.save.options.quality] || QUALITY.high;
-    this.q = q;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pr));
-    this.composer.setPixelRatio(this.renderer.getPixelRatio());
-    this.world.sky.setShadowQuality(q.shadow);
-    this.world.setGroundQuality(this.save.options.quality);
-    this.world.setDetailQuality(q);
-    this.bloom.enabled = q.bloom;
-    this.ao.enabled = q.ao > 0;
-    this.ao.setScale(q.ao > 0 ? q.ao : 1);
+    const g = this.save.options.gfx;
+    // 渲染倍率：相对屏幕原生像素
+    const pr = clamp((window.devicePixelRatio || 1) * g.scale, 0.4, 3);
+    this.renderer.setPixelRatio(pr);
+    this.composer.setPixelRatio(pr);
+    this.world.sky.setShadowQuality(g.shadow);
+    this.world.setGroundQuality(['low', 'medium', 'high'][g.ground] || 'medium');
+    this.world.setDetailQuality(this.gfxDetail());
+    this.bloom.enabled = g.bloom > 0;
+    if (g.bloom > 0) this.bloom.strength = g.bloomStrength;
+    this.ao.enabled = g.ao > 0;
+    this.ao.setScale(g.ao > 0 ? g.aoScale : 1);
     // 后期：景深 / 运动模糊 / 调色
-    this.focus.enabled = q.dof > 0;
-    this.focus.setTaps(q.dof > 1 ? 12 : 6);
-    this.motion.enabled = q.motion > 0;
-    this.grade.enabled = q.grade > 0;
-    this.grade.setStrength(q.grade);
+    this.focus.enabled = g.dof > 0;
+    this.focus.setTaps(g.scale > 0.85 ? 12 : 6);
+    this.focus.setUserScale(g.dofStrength);
+    this.motion.enabled = g.motion > 0;
+    this.grade.enabled = g.grade > 0;
+    this.grade.setParams({ vignette: g.vignette, aberration: g.aberration, contrast: g.contrast, saturation: g.saturation });
     this.resize();
   }
 
@@ -207,7 +218,12 @@ class Game {
     this.cam.locked = null;
     this.hud.endHunt();
     this.audio.setMusic('menu');
-    this.hud.showTitle({ hasSave: this.save.stats.hunts > 0, onStart: () => this.toBoard(), onHelp: () => this.hud.showHelp({ onClose: () => this.toTitle() }) });
+    this.hud.showTitle({
+      hasSave: this.save.stats.hunts > 0,
+      onStart: () => this.toBoard(),
+      onHelp: () => this.hud.showHelp({ onClose: () => this.toTitle() }),
+      onSettings: () => this.openSettings(() => this.toTitle()),
+    });
   }
 
   toBoard() {
@@ -227,10 +243,44 @@ class Game {
       onHelp: () => this.hud.showHelp({ onClose: () => this.toBoard() }),
       onReset: () => {
         this.save = defaultSave();
+        gfxFromSave(this.save.options);
         this.saveNow();
         this.applyOptions();
+        this.applyQuality();
         this.toBoard();
       },
+    });
+  }
+
+  /** 设置面板（画面 / 声音 / 操作） */
+  openSettings(onClose) {
+    const o = this.save.options;
+    this.hud.showSettings({
+      options: o,
+      gfx: o.gfx,
+      preset: o.quality,
+      onPreset: (name) => {
+        if (name === 'custom') {
+          o.quality = 'custom';
+        } else {
+          o.quality = name;
+          Object.assign(o.gfx, GFX_PRESETS[name]);
+        }
+        this.applyQuality();
+        this.saveNow();
+      },
+      onChange: (k, v) => {
+        if (k.startsWith('gfx.')) {
+          o.gfx[k.slice(4)] = v;
+          o.quality = 'custom'; // 改了具体参数就是自定义档
+          this.applyQuality();
+        } else {
+          o[k] = v;
+          this.applyOptions();
+        }
+        this.saveNow();
+      },
+      onClose,
     });
   }
 
@@ -285,12 +335,7 @@ class Game {
           this.fail('放弃任务');
         },
         onHelp: () => this.hud.showHelp({ onClose: show }),
-        onChange: (k, v) => {
-          this.save.options[k] = v;
-          this.applyOptions();
-          if (k === 'quality') this.applyQuality();
-          this.saveNow();
-        },
+        onSettings: () => this.openSettings(show),
       });
     show();
   }
@@ -581,8 +626,11 @@ class Game {
   // ---------------------------------------------------------------- 帧循环
   frame(t) {
     requestAnimationFrame((tt) => this.frame(tt));
-    const dt = Math.min(0.05, Math.max(0.001, (t - this.last) / 1000));
+    const raw = (t - this.last) / 1000;
+    const dt = Math.min(0.05, Math.max(0.001, raw));
     this.last = t;
+    // 帧时间（用未截断的真实间隔），设置里的"显示性能"用
+    if (raw > 0 && raw < 1) this.frameMs = this.frameMs ? this.frameMs * 0.88 + raw * 1000 * 0.12 : raw * 1000;
     const input = this.input;
     input.update(dt);
     if (input.pressed('mute')) {
@@ -605,6 +653,31 @@ class Game {
     this.fx.update(this.paused ? 0 : dt);
     this.updatePost(dt);
     this.render();
+    this.perfFrames = (this.perfFrames || 0) + 1;
+    this.updatePerf(dt);
+  }
+
+  /** 左上角性能读数：帧率、帧时间、三角形数、draw call */
+  updatePerf(dt) {
+    const on = !!this.save.options.gfx.showPerf;
+    if (!on) {
+      if (this.perfOn) {
+        this.hud.setPerf('');
+        this.perfOn = false;
+      }
+      return;
+    }
+    this.perfOn = true;
+    this.perfT = (this.perfT || 0) + dt;
+    if (this.perfT < 0.25) return;
+    const frames = Math.max(1, this.perfFrames || 1);
+    this.perfT = 0;
+    this.perfFrames = 0;
+    const ms = this.frameMs || 0;
+    const info = this.renderer.info.render;
+    const tris = Math.round(info.triangles / frames);
+    const calls = Math.round(info.calls / frames);
+    this.hud.setPerf(`${ms > 0 ? (1000 / ms).toFixed(0) : '--'} FPS · ${ms.toFixed(1)} ms<br>${tris.toLocaleString()} 三角形 · ${calls} draw calls`);
   }
 
   /** 景深焦点与相机运动模糊的强度 */
@@ -735,6 +808,8 @@ class Game {
   render() {
     this.renderer.toneMappingExposure = this.world.sky.preset.exposure;
     this.world.sky.preRender();
+    // 手动重置统计，这样一个帧里所有渲染通道的三角形/draw call 会累加起来
+    this.renderer.info.reset();
     const post = this.ao.enabled || this.bloom.enabled || this.focus.enabled || this.motion.enabled || this.grade.enabled;
     if (post) this.composer.render();
     else this.renderer.render(this.scene, this.camera);

@@ -169,6 +169,12 @@
       }
       return { spinning: !!window.__spin };
     },
+    // 显示 / 隐藏界面（设置面板在 #ui 里，默认被辅助函数藏了）
+    ui(on) {
+      const e = document.getElementById('ui');
+      if (e) e.style.display = on ? '' : 'none';
+      return { ui: !!e };
+    },
     // 碰撞体（树干 + 岩石）校验和：用来确认树木布局和改动前逐棵一致
     colliders() {
       const cs = g.world.flora.colliders;
