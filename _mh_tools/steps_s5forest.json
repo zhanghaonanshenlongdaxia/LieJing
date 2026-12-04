@@ -1,0 +1,5 @@
+[
+  { "wait": 2, "eval": "__b.stat()", "log": true, "name": "stat" },
+  { "eval": "__b.forest()", "log": true, "name": "forest", "wait": 3, "shot": "forest" },
+  { "eval": "__b.read()", "log": true, "name": "forest_stat" }
+]

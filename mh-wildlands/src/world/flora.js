@@ -1,16 +1,19 @@
-// 植被：树木（三种）、岩石、灌木、以及跟随镜头循环铺设的实例化草地
+// 植被：树木（三种）、岩石、灌木、碎石与落叶，以及跟随镜头循环铺设的实例化草地
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mulberry32, vnoise, smoothstep } from '../core/utils.js';
+import { mulberry32, vnoise, smoothstep, TAU } from '../core/utils.js';
 import { HALF, PLAY_RADIUS, WATER_Y, LAKE, ARENAS, CAMP } from './terrain.js';
 import { applyDetail } from '../core/texAssets.js';
 
-function paint(geo, color, jitter, rng) {
+// 草丛实例数（high 档）：一簇 5 片叶、15 个三角形，铺在镜头周围 96×96 米的范围内
+const GRASS_CLUMPS = 12000;
+
+function paint(geo, color, jitter, rng, mul = 1) {
   const c = new THREE.Color(color);
   const n = geo.attributes.position.count;
   const arr = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
-    const k = 1 + (rng() - 0.5) * jitter;
+    const k = (1 + (rng() - 0.5) * jitter) * mul;
     arr[i * 3] = c.r * k;
     arr[i * 3 + 1] = c.g * k;
     arr[i * 3 + 2] = c.b * k;
@@ -44,9 +47,85 @@ function lumpy(geo, amount, freq = 1.3) {
   return geo;
 }
 
-// 三种树都返回 { trunk, canopy }：树干单独成一个实例化网格，才能贴树皮
+// 叶片卡片：一片菱形叶簇，中间折起一点，+Z 朝外
+function cardGeo(size, color, rng) {
+  const g = new THREE.BufferGeometry();
+  const h = size * 0.5;
+  const v = [-h, 0, 0, 0, -h, 0, h, 0, 0, 0, h, 0, 0, 0, size * 0.16];
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  g.setIndex([0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4]);
+  g.computeVertexNormals();
+  return paint(g, color, 0.4, rng);
+}
+
+const _cm = new THREE.Matrix4();
+const _cx = new THREE.Vector3();
+const _cy = new THREE.Vector3();
+const _cz = new THREE.Vector3();
+
+/** 把卡片转到"大致朝外 + 随机倾斜"：法线 n 附近抖动，再绕法线随机转一个角度 */
+function orientCard(g, nx, ny, nz, rng, tilt = 0.55) {
+  _cz.set(nx + (rng() - 0.5) * tilt, ny + (rng() - 0.5) * tilt, nz + (rng() - 0.5) * tilt).normalize();
+  _cx.set(rng() - 0.5, rng() - 0.5, rng() - 0.5);
+  _cx.addScaledVector(_cz, -_cx.dot(_cz));
+  if (_cx.lengthSq() < 1e-6) _cx.set(1, 0, 0);
+  _cx.normalize();
+  _cy.crossVectors(_cz, _cx);
+  _cm.makeBasis(_cx, _cy, _cz);
+  g.applyMatrix4(_cm);
+  return g;
+}
+
+/**
+ * 球状树冠：内芯（缩小并压暗的原球体，挡住穿帮）+ 表面上的叶片卡片
+ * blobs: [半径, x, y, z, 颜色]
+ */
+function blobCanopy(rng, blobs, size, perBlob, core = 0.8) {
+  const cores = [];
+  const cards = [];
+  for (const [r, x, y, z, c] of blobs) {
+    const g = prep(lumpy(new THREE.IcosahedronGeometry(r * core, 1), 0.16));
+    g.translate(x, y, z);
+    cores.push(paint(g, c, 0.3, rng, 0.72));
+    for (let i = 0; i < perBlob; i++) {
+      // 球面取点，偏向上半球（朝下的叶片看不到，只会白占三角形）
+      const u = rng() * 1.35 - 0.35;
+      const th = rng() * TAU;
+      const s = Math.sqrt(Math.max(0, 1 - u * u));
+      const nx = Math.cos(th) * s;
+      const nz = Math.sin(th) * s;
+      const rr = r * (0.84 + rng() * 0.14);
+      const card = orientCard(cardGeo(size * (0.7 + rng() * 0.6), c, rng), nx, u, nz, rng);
+      card.translate(x + nx * rr, y + u * rr, z + nz * rr);
+      cards.push(card);
+    }
+  }
+  return { core: mergeGeometries(cores), cards: mergeGeometries(cards) };
+}
+
+/** 锥状树冠（针叶）：内芯是缩小的圆锥，卡片贴在锥面上 */
+function coneCanopy(rng, cones, size, perCone, core = 0.82) {
+  const cores = [];
+  const cards = [];
+  for (const [r, h, y, c] of cones) {
+    const g = prep(new THREE.ConeGeometry(r * core, h * 0.94, 8));
+    g.translate(0, y - h * 0.03, 0);
+    cores.push(paint(g, c, 0.3, rng, 0.72));
+    for (let i = 0; i < perCone; i++) {
+      const v = 0.08 + rng() * 0.8; // 0 = 锥底，1 = 锥尖
+      const th = rng() * TAU;
+      const rad = r * (1 - v);
+      const card = orientCard(cardGeo(size * (0.7 + rng() * 0.6) * (1 - v * 0.4), c, rng), Math.cos(th) * h, r, Math.sin(th) * h, rng, 0.4);
+      card.translate(Math.cos(th) * rad, y - h / 2 + v * h, Math.sin(th) * rad);
+      cards.push(card);
+    }
+  }
+  return { core: mergeGeometries(cores), cards: mergeGeometries(cards) };
+}
+
+// 三种树都返回 { trunk, core, cards }：树干单独成一个实例化网格（贴树皮），
+// 树冠 = 内芯 + 叶片卡片两个实例化网格（路线图阶段 5.2）
 function buildBroadleaf(rng) {
-  const parts = [];
   const trunk = prepUv(new THREE.CylinderGeometry(0.2, 0.38, 3.4, 7));
   trunk.translate(0, 1.7, 0);
   const trunkGeo = paint(trunk, '#5a452e', 0.25, rng);
@@ -56,16 +135,10 @@ function buildBroadleaf(rng) {
     [1.4, -0.9, 3.9, -0.7, '#57963d'],
     [1.2, 0.2, 5.5, -0.3, '#346b2a'],
   ];
-  for (const [r, x, y, z, c] of blobs) {
-    const g = prep(lumpy(new THREE.IcosahedronGeometry(r, 1), 0.16));
-    g.translate(x, y, z);
-    parts.push(paint(g, c, 0.3, rng));
-  }
-  return { trunk: trunkGeo, canopy: mergeGeometries(parts) };
+  return { trunk: trunkGeo, ...blobCanopy(rng, blobs, 1.15, 9) };
 }
 
 function buildConifer(rng) {
-  const parts = [];
   const trunk = prepUv(new THREE.CylinderGeometry(0.16, 0.3, 2.2, 6));
   trunk.translate(0, 1.1, 0);
   const trunkGeo = paint(trunk, '#4f3d2a', 0.25, rng);
@@ -75,16 +148,10 @@ function buildConifer(rng) {
     [1.15, 2.0, 5.6, '#3b7434'],
     [0.7, 1.7, 6.8, '#447f3a'],
   ];
-  for (const [r, h, y, c] of cones) {
-    const g = prep(new THREE.ConeGeometry(r, h, 8));
-    g.translate(0, y, 0);
-    parts.push(paint(g, c, 0.3, rng));
-  }
-  return { trunk: trunkGeo, canopy: mergeGeometries(parts) };
+  return { trunk: trunkGeo, ...coneCanopy(rng, cones, 1.0, 7) };
 }
 
 function buildGiant(rng) {
-  const parts = [];
   const trunkParts = [];
   const trunk = prepUv(new THREE.CylinderGeometry(0.75, 1.3, 11, 9));
   trunk.translate(0, 5.5, 0);
@@ -105,12 +172,7 @@ function buildGiant(rng) {
     [3.2, -3.2, 11.5, -1.5, '#468a36'],
     [3.0, 0.5, 10.8, 3.4, '#285e25'],
   ];
-  for (const [r, x, y, z, c] of blobs) {
-    const g = prep(lumpy(new THREE.IcosahedronGeometry(r, 1), 0.18));
-    g.translate(x, y, z);
-    parts.push(paint(g, c, 0.35, rng));
-  }
-  return { trunk: mergeGeometries(trunkParts), canopy: mergeGeometries(parts) };
+  return { trunk: mergeGeometries(trunkParts), ...blobCanopy(rng, blobs, 2.4, 12) };
 }
 
 function buildRock(rng) {
@@ -152,11 +214,14 @@ export class Flora {
     this._trees(scene, terrain);
     this._rocks(scene, terrain);
     this._bushes(scene, terrain);
-    this.grass = this._grass(scene, terrain, quality.grass);
+    this._litter(scene, terrain);
+    this.grass = this._grass(scene, terrain, quality.detail ? quality.detail.grass : 1);
+    this.grassMax = this.grass.count;
+    this.setDetail(quality.detail);
   }
 
-  _windMaterial(bark = false) {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  _windMaterial(bark = false, doubleSide = false) {
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: doubleSide ? THREE.DoubleSide : THREE.FrontSide });
     if (bark) applyDetail(mat, 'bark', { normal: 1.0, repeat: [2, 3] });
     const time = this.time;
     mat.onBeforeCompile = (shader) => {
@@ -179,13 +244,19 @@ export class Flora {
   }
 
   _trees(scene, terrain) {
+    // 摆放用 rng 必须和改动前完全一致（树的位置、碰撞体都不能变）。
+    // 改动前建树函数和摆放共用这一条随机数流，一共先消耗 2681 次（用 _mh_tools/count_tree_rng.mjs 量出来的），
+    // 现在建树改用另一条随机数流，摆放前先空跑同样次数。
     const rng = mulberry32(20241);
-    const mat = this._windMaterial();
+    for (let i = 0; i < 2681; i++) rng();
+    const brng = mulberry32(77001);
+    const coreMat = this._windMaterial();
+    const cardMat = this._windMaterial(false, true);
     const barkMat = this._windMaterial(true);
     const kinds = [
-      { ...buildBroadleaf(rng), sMin: 1.0, sMax: 1.7, r: 0.38, max: 0 },
-      { ...buildConifer(rng), sMin: 0.9, sMax: 1.9, r: 0.3, max: 0 },
-      { ...buildGiant(rng), sMin: 1.5, sMax: 2.3, r: 1.25, max: 0 },
+      { ...buildBroadleaf(brng), sMin: 1.0, sMax: 1.7, r: 0.38, max: 0 },
+      { ...buildConifer(brng), sMin: 0.9, sMax: 1.9, r: 0.3, max: 0 },
+      { ...buildGiant(brng), sMin: 1.5, sMax: 2.3, r: 1.25, max: 0 },
     ];
     const lists = [[], [], []];
     const cell = 8.5;
@@ -207,33 +278,54 @@ export class Flora {
         lists[kind].push({ x, z, h, s: kinds[kind].sMin + rng() * (kinds[kind].sMax - kinds[kind].sMin), rot: rng() * Math.PI * 2 });
       }
     }
+    // 打乱顺序：按 count 抽稀叶片卡片时是均匀变稀，而不是砍掉一整片树林
+    for (const L of lists) {
+      for (let i = L.length - 1; i > 0; i--) {
+        const j = Math.floor(brng() * (i + 1));
+        const t = L[i];
+        L[i] = L[j];
+        L[j] = t;
+      }
+    }
     this.treeCount = 0;
+    this.treeCards = [];
+    this.treeSpots = [];
     for (let k = 0; k < 3; k++) {
       const L = lists[k];
-      const mesh = new THREE.InstancedMesh(kinds[k].canopy, mat, Math.max(L.length, 1));
-      const trunks = new THREE.InstancedMesh(kinds[k].trunk, barkMat, Math.max(L.length, 1));
-      mesh.count = trunks.count = L.length;
+      const cap = Math.max(L.length, 1);
+      const core = new THREE.InstancedMesh(kinds[k].core, coreMat, cap);
+      const cards = new THREE.InstancedMesh(kinds[k].cards, cardMat, cap);
+      const trunks = new THREE.InstancedMesh(kinds[k].trunk, barkMat, cap);
+      core.count = cards.count = trunks.count = L.length;
+      core.userData.tag = cards.userData.tag = 'treeCards';
       L.forEach((t, i) => {
         _e.set((rng() - 0.5) * 0.08, t.rot, (rng() - 0.5) * 0.08);
         _q.setFromEuler(_e);
         _p.set(t.x, t.h - 0.25 * t.s, t.z);
         _s.set(t.s, t.s * (0.92 + rng() * 0.2), t.s);
         _m.compose(_p, _q, _s);
-        mesh.setMatrixAt(i, _m);
+        core.setMatrixAt(i, _m);
+        cards.setMatrixAt(i, _m);
         trunks.setMatrixAt(i, _m);
         _c.setRGB(0.86 + rng() * 0.3, 0.88 + rng() * 0.26, 0.84 + rng() * 0.26);
-        mesh.setColorAt(i, _c);
+        core.setColorAt(i, _c);
+        cards.setColorAt(i, _c);
         trunks.setColorAt(i, _c);
         this.colliders.push({ x: t.x, z: t.z, r: kinds[k].r * t.s });
+        this.treeSpots.push({ x: t.x, z: t.z, r: kinds[k].r * t.s });
       });
-      for (const m of [mesh, trunks]) {
+      for (const m of [core, cards, trunks]) {
         m.instanceMatrix.needsUpdate = true;
         if (m.instanceColor) m.instanceColor.needsUpdate = true;
-        m.castShadow = true;
+        // 卡片不投影：内芯已经投了整棵树的影子，再投一遍只是白花阴影通道的三角形
+        m.castShadow = m !== cards;
         m.receiveShadow = true;
         m.frustumCulled = false;
         scene.add(m);
       }
+      // 薄卡片进 AO 的 G-Buffer 会出现黑边，交给内芯去遮蔽
+      cards.userData.noAO = true;
+      this.treeCards.push({ mesh: cards, max: L.length });
       this.treeCount += L.length;
     }
   }
@@ -330,23 +422,154 @@ export class Flora {
     scene.add(mesh);
   }
 
-  _grass(scene, terrain, count) {
-    const SIZE = 120;
-    this.grassSize = SIZE;
-    // 一片草叶：3 段 + 尖
-    const geo = new THREE.BufferGeometry();
-    const lv = [0, 0.35, 0.7];
-    const wv = [0.075, 0.058, 0.034];
-    const pos = [];
-    for (let i = 0; i < 3; i++) {
-      const z = lv[i] * lv[i] * 0.18;
-      pos.push(-wv[i], lv[i], z, wv[i], lv[i], z);
+  /** 碎石与落叶（路线图阶段 5.3）：世界空间里的静态实例化网格，按画质档抽稀 */
+  _litter(scene, terrain) {
+    const rng = mulberry32(8128);
+    const ZAX = new THREE.Vector3(0, 0, 1);
+    const nrm = new THREE.Vector3();
+    const q2 = new THREE.Quaternion();
+    const shuffle = (a) => {
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        const t = a[i];
+        a[i] = a[j];
+        a[j] = t;
+      }
+      return a;
+    };
+
+    // 碎石：偏好斗技场边缘的裸土、湖岸、陡坡
+    const peb = [];
+    for (let i = 0; i < 18000 && peb.length < 2600; i++) {
+      const ang = rng() * TAU;
+      const d = Math.sqrt(rng()) * (PLAY_RADIUS + 18);
+      const x = Math.sin(ang) * d;
+      const z = Math.cos(ang) * d;
+      const h = terrain.heightAt(x, z);
+      if (h < WATER_Y - 0.3) continue;
+      const slope = terrain.slopeAt(x, z);
+      let w = 0.1 + terrain.arenaWeight(x, z, 1.15) * 0.5 + smoothstep(0.25, 0.6, slope) * 0.6;
+      w += (1 - smoothstep(WATER_Y + 0.4, WATER_Y + 1.8, h)) * 0.6;
+      if (rng() > w) continue;
+      peb.push({ x, z, h, s: 0.05 + rng() * rng() * 0.22 });
     }
-    pos.push(0, 1, 0.18);
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(21).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-    geo.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6]);
+    const pebGeo = lumpy(new THREE.IcosahedronGeometry(1, 0), 0.25, 1.6);
+    pebGeo.scale(1, 0.62, 1);
+    pebGeo.computeVertexNormals();
+    const pebMesh = new THREE.InstancedMesh(pebGeo, new THREE.MeshLambertMaterial({ flatShading: true }), Math.max(peb.length, 1));
+    shuffle(peb).forEach((r, i) => {
+      _e.set(rng() * 0.6, rng() * TAU, rng() * 0.6);
+      _q.setFromEuler(_e);
+      _p.set(r.x, r.h + r.s * 0.22, r.z);
+      _s.set(r.s * (0.8 + rng() * 0.5), r.s * (0.7 + rng() * 0.4), r.s * (0.8 + rng() * 0.5));
+      _m.compose(_p, _q, _s);
+      pebMesh.setMatrixAt(i, _m);
+      const g = 0.3 + rng() * 0.24;
+      _c.setRGB(g * (1.02 + rng() * 0.1), g * (0.96 + rng() * 0.06), g * (0.86 + rng() * 0.08));
+      pebMesh.setColorAt(i, _c);
+    });
+
+    // 落叶：八成五堆在树脚下（树冠落叶会积成一片），其余零散在草地上
+    const leaf = [];
+    const spots = this.treeSpots;
+    for (let i = 0; i < 60000 && leaf.length < 6000; i++) {
+      let x;
+      let z;
+      if (rng() < 0.85 && spots.length) {
+        const t = spots[Math.floor(rng() * spots.length)];
+        const a = rng() * TAU;
+        const d = t.r + Math.sqrt(rng()) * (1.5 + t.r * 2);
+        x = t.x + Math.cos(a) * d;
+        z = t.z + Math.sin(a) * d;
+      } else {
+        const ang = rng() * TAU;
+        const d = Math.sqrt(rng()) * (PLAY_RADIUS + 8);
+        x = Math.sin(ang) * d;
+        z = Math.cos(ang) * d;
+      }
+      const h = terrain.heightAt(x, z);
+      if (h < WATER_Y + 0.5) continue;
+      if (terrain.campWeight(x, z) > 0.01) continue;
+      leaf.push({ x, z, h, s: 0.14 + rng() * 0.2 });
+    }
+    const leafGeo = cardGeo(1, '#ffffff', rng);
+    const leafMesh = new THREE.InstancedMesh(leafGeo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }), Math.max(leaf.length, 1));
+    const pal = ['#8a5a2b', '#a8742c', '#6b4a22', '#c79a3a', '#7d8a35', '#5e6b2c', '#9a6a34'].map((c) => new THREE.Color(c));
+    shuffle(leaf).forEach((r, i) => {
+      // 贴着地表法线躺平，再绕法线随机转
+      terrain.normalAt(r.x, r.z, nrm);
+      _q.setFromUnitVectors(ZAX, nrm);
+      q2.setFromAxisAngle(ZAX, rng() * TAU);
+      _q.multiply(q2);
+      _p.set(r.x, r.h + 0.035, r.z);
+      _s.set(r.s, r.s, r.s);
+      _m.compose(_p, _q, _s);
+      leafMesh.setMatrixAt(i, _m);
+      _c.copy(pal[Math.floor(rng() * pal.length)]).multiplyScalar(0.8 + rng() * 0.4);
+      leafMesh.setColorAt(i, _c);
+    });
+
+    this.litter = [
+      { mesh: pebMesh, max: peb.length, tag: 'pebbles' },
+      { mesh: leafMesh, max: leaf.length, tag: 'leaves' },
+    ];
+    for (const { mesh, max, tag } of this.litter) {
+      mesh.count = max;
+      mesh.userData.tag = tag;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      // 小物件进 AO 的 G-Buffer 只会给地面添黑点
+      mesh.userData.noAO = true;
+      scene.add(mesh);
+    }
+  }
+
+  _grass(scene, terrain, density) {
+    const SIZE = 96;
+    this.grassSize = SIZE;
+    const count = Math.max(1, Math.round(GRASS_CLUMPS * density));
+    // 一簇草：几片叶子各自错开、朝向与高度都不同，合成一个几何体再实例化
+    const BLADES = 5;
     const rng = mulberry32(31337);
+    const pos = [];
+    const blade = [];
+    const idx = [];
+    for (let b = 0; b < BLADES; b++) {
+      const a = rng() * TAU;
+      const rad = b === 0 ? 0 : 0.06 + rng() * 0.24;
+      const ox = Math.cos(a) * rad;
+      const oz = Math.sin(a) * rad;
+      const yaw = rng() * TAU;
+      const hgt = b === 0 ? 1 : 0.55 + rng() * 0.45;
+      const w = 0.07 + rng() * 0.04;
+      const lean = 0.1 + rng() * 0.22;
+      const cy = Math.cos(yaw);
+      const sy = Math.sin(yaw);
+      const tint = rng();
+      const base = pos.length / 3;
+      // 两段 + 尖：5 个顶点、3 个三角形
+      const lv = [
+        [-w, 0],
+        [w, 0],
+        [-w * 0.72, 0.55],
+        [w * 0.72, 0.55],
+        [0, 1],
+      ];
+      for (const [lx, ly] of lv) {
+        const fz = lean * ly * ly;
+        pos.push(ox + lx * cy - fz * sy, ly * hgt, oz + lx * sy + fz * cy);
+        blade.push(tint);
+      }
+      idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2, base + 2, base + 3, base + 4);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    geo.setAttribute('aBlade', new THREE.Float32BufferAttribute(blade, 1));
+    geo.setIndex(idx);
     const rnd = new Float32Array(count * 2);
     for (let i = 0; i < count * 2; i++) rnd[i] = rng();
     geo.setAttribute('aRnd', new THREE.InstancedBufferAttribute(rnd, 2));
@@ -359,8 +582,8 @@ export class Flora {
       uHeightMap: { value: terrain.buildHeightTexture(512) },
       uWorldSize: { value: HALF * 2 },
       uWind: this.wind,
-      uBaseColor: { value: new THREE.Color('#3c6a28') },
-      uTipColor: { value: new THREE.Color('#93b54c') },
+      uBaseColor: { value: new THREE.Color('#37622a') },
+      uTipColor: { value: new THREE.Color('#86a846') },
     };
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
     mat.onBeforeCompile = (shader) => {
@@ -377,6 +600,7 @@ export class Flora {
           uniform float uWorldSize;
           uniform vec2 uWind;
           attribute vec2 aRnd;
+          attribute float aBlade;
           varying vec3 vGrass;`
         )
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
@@ -394,7 +618,7 @@ export class Flora {
           float wv = sin(uTime * 1.6 + wxz.x * 0.31 + wxz.y * 0.23) * 0.6 + sin(uTime * 2.9 + wxz.x * 0.83 - wxz.y * 0.41) * 0.25 + 0.35;
           vec2 bend = uWind * wv * hgt * hgt * 0.45;
           transformed = vec3(wxz.x + lp.x * sc + bend.x * sc, hm.r + lp.y * sc, wxz.y + lp.z * sc + bend.y * sc);
-          vGrass = vec3(hgt, aRnd.y, wv);`
+          vGrass = vec3(hgt, aRnd.y * 0.6 + aBlade * 0.4, wv);`
         )
         .replace('#include <project_vertex>', 'vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);\n gl_Position = projectionMatrix * mvPosition;')
         .replace(
@@ -419,13 +643,13 @@ export class Flora {
     for (let i = 0; i < count; i++) {
       const ox = rng() * SIZE;
       const oz = rng() * SIZE;
-      const ang = rng() * Math.PI * 2;
-      const w = 0.9 + rng() * 0.9;
+      const ang = rng() * TAU;
+      const w = 0.8 + rng() * 0.6;
       const h = 0.42 + rng() * 0.6;
       _e.set(0, ang, 0);
       _q.setFromEuler(_e);
       _p.set(ox, 0, oz);
-      _s.set(w, h, 1);
+      _s.set(w, h, w);
       _m.compose(_p, _q, _s);
       mesh.setMatrixAt(i, _m);
     }
@@ -433,15 +657,29 @@ export class Flora {
     mesh.frustumCulled = false;
     mesh.castShadow = false;
     mesh.receiveShadow = true;
+    // 草叶的顶点位置是着色器里算的（绕着镜头循环铺 + 高度贴图），
+    // AO 的 G-Buffer 用的是普通法线材质，画出来的草在错误的位置，必须排除
+    mesh.userData.noAO = true;
+    mesh.userData.tag = 'grass';
     scene.add(mesh);
     mesh.userData.uniforms = uniforms;
     return mesh;
   }
 
-  setGrassCount(count) {
-    const mesh = this.grass;
-    count = Math.min(count, mesh.instanceMatrix.count);
-    mesh.count = count;
+  /** 按画质档调密度：grass 草丛数、cards 树冠叶片卡片、litter 碎石与落叶（都是 0..1 的比例） */
+  setDetail(d) {
+    if (!d) return;
+    const grass = Math.max(1, Math.round(this.grassMax * (d.grass ?? 1)));
+    if (this.grass.count !== grass) this.grass.count = grass;
+    for (const c of this.treeCards) {
+      const n = Math.round(c.max * (d.cards ?? 1));
+      c.mesh.count = n;
+      c.mesh.visible = n > 0;
+    }
+    for (const l of this.litter) {
+      const n = Math.max(1, Math.round(l.max * (d.litter ?? 1)));
+      if (l.mesh.count !== n) l.mesh.count = n;
+    }
   }
 
   update(dt, center) {

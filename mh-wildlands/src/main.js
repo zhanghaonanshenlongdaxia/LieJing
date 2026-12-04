@@ -23,9 +23,9 @@ import { loadModelAssets } from './core/modelAssets.js';
 const SAVE_KEY = 'mh-wildlands-save-v1';
 const params = new URLSearchParams(location.search);
 const QUALITY = {
-  high: { pr: 2, shadow: 2048, bloom: true, grass: 1, ao: 1 },
-  medium: { pr: 1.5, shadow: 1024, bloom: true, grass: 1, ao: 0.6 },
-  low: { pr: 1, shadow: 0, bloom: false, grass: 0.55, ao: 0 },
+  high: { pr: 2, shadow: 2048, bloom: true, ao: 1, detail: { monster: 1, grass: 1, cards: 1, litter: 1 } },
+  medium: { pr: 1.5, shadow: 1024, bloom: true, ao: 0.6, detail: { monster: 0.6, grass: 0.8, cards: 0.6, litter: 0.6 } },
+  low: { pr: 1, shadow: 0, bloom: false, ao: 0, detail: { monster: 0.35, grass: 0.45, cards: 0, litter: 0.3 } },
 };
 const QUEST_TIME = { q1: 'day', q2: 'day', q3: 'dusk', q4: 'day', q5: 'night', q6: 'dusk' };
 const MAX_FAINTS = 3;
@@ -55,7 +55,7 @@ class Game {
     this.camera = new THREE.PerspectiveCamera(58, 1, 0.3, 1400);
     this.q = QUALITY[this.save.options.quality] || QUALITY.high;
 
-    this.world = new World(this.scene, { grass: this.q.grass, camera: this.camera });
+    this.world = new World(this.scene, { detail: this.q.detail, camera: this.camera });
     this.world.setTime(params.get('time') || 'day');
     this.fx = new FX(this.scene, this.world);
     this.audio = new AudioSys({ assets: !params.get('synth') }); // ?synth=1 强制全部走合成音，方便和素材对比
@@ -160,6 +160,7 @@ class Game {
     this.composer.setPixelRatio(this.renderer.getPixelRatio());
     this.world.sky.setShadowQuality(q.shadow);
     this.world.setGroundQuality(this.save.options.quality);
+    this.world.setDetailQuality(q);
     this.bloom.enabled = q.bloom;
     this.ao.enabled = q.ao > 0;
     this.ao.setScale(q.ao > 0 ? q.ao : 1);

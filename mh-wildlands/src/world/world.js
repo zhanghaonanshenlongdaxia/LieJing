@@ -163,7 +163,10 @@ export class World {
     scene.add(this.ground);
 
     this.sky = new Sky(scene, quality.camera);
+    // 几何细节密度（路线图阶段 5）：怪物鳞片读 detail.monster，植被读 detail 里的三档比例
+    this.detail = { monster: 1 };
     this.flora = new Flora(scene, this.terrain, quality);
+    this.setDetailQuality(quality);
     this.camp = new Camp(scene, this.terrain);
     this.interactables = this.camp.interactables;
     this.spawn = this.camp.spawn;
@@ -297,6 +300,14 @@ export class World {
     if (side) m.defines.GROUND_SIDE = 1;
     else delete m.defines.GROUND_SIDE;
     m.needsUpdate = true;
+  }
+
+  /** 几何细节按画质档调密度（路线图阶段 5）：怪物鳞片、树冠叶片卡片、草丛、碎石与落叶 */
+  setDetailQuality(q) {
+    const d = q && q.detail;
+    if (!d) return;
+    this.detail.monster = d.monster ?? 1;
+    this.flora.setDetail(d);
   }
 
   setTime(name) {

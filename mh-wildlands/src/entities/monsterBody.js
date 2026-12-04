@@ -1,11 +1,53 @@
 // 怪物躯干：程序化“管状”身体（尾→躯干→颈）、头部、四肢 IK、翼膜、背棘，以及命中胶囊
 import * as THREE from 'three';
-import { clamp, lerp, damp, TAU, hash2, smoothstep } from '../core/utils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { clamp, lerp, damp, TAU, hash2, smoothstep, mulberry32 } from '../core/utils.js';
 import { applyDetail } from '../core/texAssets.js';
 import { MODELS } from '../core/modelAssets.js';
 
 // 四种怪各用一张鳞片贴图（路线图阶段 3.3）；贴图是偏差图，颜色仍由 colors 决定
 const SCALE_TEX = { jagras: 'scales_fine', anja: 'scales_plate', rath: 'scales_keeled', nerg: 'scales_cracked' };
+
+// 身体鳞片 / 骨板（路线图阶段 5.1）：沿管状身体实例化的小片
+// size 是一片的长度（米）；cover 是绕身体一周的覆盖比例；minSin 以下（腹部）不长
+const PLATES = {
+  jagras: { size: 0.17, v0: 0.2, v1: 0.98, cover: 0.62, minSin: -0.25, ridge: 0.1, lift: 0.05, wide: 1.0 },
+  anja: { size: 0.3, v0: 0.2, v1: 0.97, cover: 0.7, minSin: -0.2, ridge: 0.2, lift: 0.08, wide: 1.1 },
+  rath: { size: 0.24, v0: 0.18, v1: 0.98, cover: 0.68, minSin: -0.2, ridge: 0.26, lift: 0.1, wide: 0.9 },
+  nerg: { size: 0.34, v0: 0.14, v1: 0.97, cover: 0.6, minSin: -0.15, ridge: 0.3, lift: 0.14, wide: 1.0 },
+};
+
+const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0.04, ...o });
+
+/** 一片鳞：+Y 朝外、+Z 朝尾尖，尾尖微微翘起、中间一道脊 */
+function plateGeo(ridge, lift) {
+  const g = new THREE.BufferGeometry();
+  const v = [
+    0, 0, -0.42, // 前缘
+    -0.5, 0, -0.05, // 左
+    0.5, 0, -0.05, // 右
+    0, lift, 0.58, // 尾尖
+    0, ridge, 0.02, // 脊
+  ];
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  g.setIndex([0, 1, 4, 0, 4, 2, 1, 3, 4, 4, 3, 2]);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** 弯爪：根部在原点、尖端朝 +Z，越往尖端越往下勾 */
+function clawGeo(len, rad, curl = 0.4) {
+  const g = new THREE.ConeGeometry(rad, len, 5, 3);
+  g.rotateX(Math.PI / 2);
+  g.translate(0, 0, len / 2);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const z = p.getZ(i) / len;
+    p.setY(i, p.getY(i) - z * z * len * curl);
+  }
+  g.computeVertexNormals();
+  return g;
+}
 
 export const SPECIES = {
   jagras: {
@@ -181,6 +223,7 @@ export const SPECIES = {
 
 const V = () => new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
+const Z = new THREE.Vector3(0, 0, 1);
 const _a = V();
 const _b = V();
 const _c = V();
@@ -238,7 +281,6 @@ export class MonsterBody {
     this.world = world;
     this.cfg = cfg;
     const C = cfg.colors;
-    const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0.04, ...o });
     this.mat = {
       skin: std(C.back),
       belly: std(C.belly),
@@ -289,6 +331,7 @@ export class MonsterBody {
     this._buildLegs();
     if (cfg.forelimb === 'wings') this._buildWings();
     this._buildSpikes();
+    this._buildPlates();
 
     const add = (part, r) => {
       const c = { part, r, a: V(), b: V(), name: part };
@@ -437,14 +480,30 @@ export class MonsterBody {
     jawGeo.rotateX(Math.PI / 2);
     const jaw = add(jawGeo, M.belly, 0, -R * 0.12, L * 0.44, 0, 0, 0, this.jaw);
     jaw.scale.set(0.92, 0.42, 1);
-    // 牙
-    const tooth = new THREE.ConeGeometry(R * 0.06, R * 0.26, 5);
-    for (let i = 0; i < 6; i++) {
+    // 牙：上下颌各合并成一个网格（原来是 24 个独立网格，每个都要一次 draw call）
+    // 齿列从后往前逐渐变长、略微外撇，越靠吻端越密
+    const upper = [];
+    const lower = [];
+    for (let i = 0; i < 10; i++) {
       for (const s of [-1, 1]) {
-        add(tooth, M.bone, s * R * (0.5 - i * 0.035), -R * 0.12, L * (0.5 + i * 0.11), Math.PI, 0, 0);
-        add(tooth, M.bone, s * R * (0.44 - i * 0.03), -R * 0.1, L * (0.08 + i * 0.12), 0, 0, 0, this.jaw);
+        const len = R * (0.18 + 0.16 * hash2(i, 3 + s) + (i > 7 ? 0.08 : 0));
+        const gu = new THREE.ConeGeometry(R * 0.055, len, 5);
+        gu.rotateX(Math.PI);
+        gu.rotateZ(s * (0.08 + 0.14 * hash2(i, 9 + s)));
+        gu.translate(s * R * (0.5 - i * 0.03), -R * 0.12 - len * 0.32, L * (0.44 + i * 0.07));
+        upper.push(gu);
+        const gl = new THREE.ConeGeometry(R * 0.05, len * 0.85, 5);
+        gl.rotateZ(-s * (0.05 + 0.1 * hash2(i, 15 + s)));
+        gl.translate(s * R * (0.44 - i * 0.027), -R * 0.1 + len * 0.26, L * (0.06 + i * 0.075));
+        lower.push(gl);
       }
     }
+    add(mergeGeometries(upper), M.bone, 0, 0, 0);
+    add(mergeGeometries(lower), M.bone, 0, 0, 0, 0, 0, 0, this.jaw);
+    // 口腔：上颚、舌、喉咙，张嘴时不再是个空壳（闭嘴时都藏在上下颌的体积里）
+    add(new THREE.SphereGeometry(R * 0.5, 8, 6), std('#5c1512', { roughness: 0.5 }), 0, -R * 0.3, L * 0.66).scale.set(0.8, 0.2, 1.7);
+    add(new THREE.SphereGeometry(R * 0.34, 8, 6), std('#b5504c', { roughness: 0.45 }), 0, -R * 0.04, L * 0.5, 0, 0, 0, this.jaw).scale.set(0.85, 0.28, 2.0);
+    add(new THREE.SphereGeometry(R * 0.42, 8, 6), std('#2a0908', { roughness: 0.7 }), 0, -R * 0.2, L * 0.24);
     if (c.id === 'jagras' || c.id === 'anja') {
       const fang = new THREE.ConeGeometry(R * 0.1, R * 0.7, 6);
       for (const s of [-1, 1]) {
@@ -496,13 +555,23 @@ export class MonsterBody {
       pad.position.set(0, r * 0.3, r * 0.5);
       pad.castShadow = true;
       foot.add(pad);
-      const claw = new THREE.ConeGeometry(r * 0.22, r * 0.9, 5);
-      claw.rotateX(Math.PI / 2);
+      // 爪：三根前爪略向外张开，再加一根后趾；合并成一个网格
+      const claws = [];
       for (let i = -1; i <= 1; i++) {
-        const cl = new THREE.Mesh(claw, M.bone);
-        cl.position.set(i * r * 0.55, r * 0.25, r * 2.0);
-        foot.add(cl);
+        const g = clawGeo(r * 1.15, r * 0.2, 0.42);
+        g.rotateY(i * 0.2);
+        g.translate(i * r * 0.55, r * 0.3, r * 1.72);
+        claws.push(g);
       }
+      {
+        const g = clawGeo(r * 0.6, r * 0.16, 0.3);
+        g.rotateY(Math.PI);
+        g.translate(0, r * 0.32, -r * 0.72);
+        claws.push(g);
+      }
+      const clawMesh = new THREE.Mesh(mergeGeometries(claws), M.bone);
+      clawMesh.castShadow = true;
+      foot.add(clawMesh);
       this.group.add(upper, lower, foot);
       const leg = {
         front,
@@ -575,6 +644,11 @@ export class MonsterBody {
       this.group.add(mesh);
       this.wings.push({ leg, mesh, pos, pts: [V(), V(), V(), V(), V(), V(), V(), V()] });
     }
+    // 翼指尖爪：每根翼指一枚，跟着翼膜的端点走
+    this.wingClaws = new THREE.InstancedMesh(clawGeo(1, 0.16, 0.4), this.mat.bone, this.wings.length * 3);
+    this.wingClaws.frustumCulled = false;
+    this.wingClaws.castShadow = true;
+    this.group.add(this.wingClaws);
   }
 
   _buildSpikes() {
@@ -592,6 +666,50 @@ export class MonsterBody {
       this.spikeV.push(v);
     }
     this.group.add(this.spikes);
+  }
+
+  /** 身体鳞片 / 骨板：先按行排满，再打乱顺序，这样按 count 抽稀时也是均匀变稀 */
+  _buildPlates() {
+    const c = this.cfg;
+    const P = PLATES[c.id];
+    if (!P) return;
+    const rng = mulberry32(4242 + c.hp);
+    const total = c.tailLen + c.bodyLen + c.neckLen;
+    const rows = Math.max(4, Math.round(((P.v1 - P.v0) * total) / (P.size * 0.85)));
+    const list = [];
+    for (let i = 0; i < rows; i++) {
+      const v = lerp(P.v0, P.v1, (i + 0.5) / rows);
+      const pr = this._profile(v);
+      const circ = Math.PI * (pr[0] + pr[1]);
+      const n = Math.max(3, Math.round((circ / (P.size * 1.15)) * P.cover));
+      for (let j = 0; j < n; j++) {
+        // 奇数行错开半格，像鱼鳞一样互相压着
+        const a = ((j + (i % 2) * 0.5 + (rng() - 0.5) * 0.3) / n) * TAU;
+        if (Math.sin(a) < P.minSin) continue;
+        list.push({ v, a, k: 0.75 + rng() * 0.5, tone: rng() });
+      }
+    }
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const t = list[i];
+      list[i] = list[j];
+      list[j] = t;
+    }
+    this.plateList = list;
+    this.plateP = P;
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, metalness: 0.05, flatShading: true });
+    this.plates = new THREE.InstancedMesh(plateGeo(P.ridge, P.lift), mat, Math.max(list.length, 1));
+    this.plates.castShadow = true;
+    this.plates.receiveShadow = true;
+    this.plates.frustumCulled = false;
+    const back = new THREE.Color(c.colors.back);
+    const stripe = new THREE.Color(c.colors.stripe);
+    for (let i = 0; i < list.length; i++) {
+      _col.copy(back).lerp(stripe, 0.2 + list[i].tone * 0.55).multiplyScalar(0.85 + list[i].k * 0.2);
+      this.plates.setColorAt(i, _col);
+    }
+    if (this.plates.instanceColor) this.plates.instanceColor.needsUpdate = true;
+    this.group.add(this.plates);
   }
 
   // ---------------------------------------------------------------- 每帧
@@ -720,6 +838,7 @@ export class MonsterBody {
 
     // ---- 背棘
     this._updateSpikes();
+    this._updatePlates();
 
     // ---- 命中胶囊
     const cap = this.cap;
@@ -917,6 +1036,7 @@ export class MonsterBody {
     if (this.wings) {
       const spread = pose.wing || 0;
       const flap = pose.flap || 0;
+      let wi = 0;
       for (const w of this.wings) {
         const leg = w.leg;
         const sgn = leg.sgn;
@@ -961,11 +1081,21 @@ export class MonsterBody {
         }
         w.mesh.geometry.attributes.position.needsUpdate = true;
         w.mesh.geometry.computeVertexNormals();
+        // 翼尖爪：从腕部指向翼指尖端
+        for (let k = 0; k < 3; k++) {
+          _a.subVectors(p[3 + k], W).normalize();
+          _q.setFromUnitVectors(Z, _a);
+          _s.setScalar(c.wingR * 1.8);
+          _m.compose(p[3 + k], _q, _s);
+          this.wingClaws.setMatrixAt(wi * 3 + k, _m);
+        }
+        wi++;
         if (leg.wingCap) {
           leg.wingCap.a.copy(S);
           leg.wingCap.b.copy(W);
         }
       }
+      this.wingClaws.instanceMatrix.needsUpdate = true;
     }
   }
 
@@ -987,6 +1117,52 @@ export class MonsterBody {
       this.spikes.setMatrixAt(i, _m);
     }
     this.spikes.instanceMatrix.needsUpdate = true;
+  }
+
+  /** 每帧把鳞片贴到管状身体表面：位置取所在环的椭圆截面，朝向跟着环的切线走 */
+  _updatePlates() {
+    if (!this.plates) return;
+    const c = this.cfg;
+    const P = this.plateP;
+    const list = this.plateList;
+    const d = this.world && this.world.detail ? this.world.detail.monster : 1;
+    const n = Math.min(list.length, Math.max(1, Math.round(list.length * d)));
+    if (this.plates.count !== n) this.plates.count = n;
+    const ringC = this.ringC;
+    const ringT = this.ringT;
+    const ringS = this.ringS;
+    const ringU = this.ringU;
+    for (let i = 0; i < n; i++) {
+      const p = list[i];
+      // 断尾后尾尖那一段不存在了
+      if (this.tailCut && p.v < 0.1) {
+        _m.makeScale(0, 0, 0);
+        this.plates.setMatrixAt(i, _m);
+        continue;
+      }
+      const r = clamp(Math.round(p.v * (RINGS - 1)), 0, RINGS - 1);
+      const pr = this._profile(p.v);
+      const rx = pr[0];
+      const ry = pr[1];
+      const ca = Math.cos(p.a);
+      const sa = Math.sin(p.a);
+      const yy = sa < 0 ? sa * ry * 0.86 : sa * ry;
+      // 椭圆外法线
+      _b.copy(ringS[r]).multiplyScalar(ca / rx).addScaledVector(ringU[r], sa / ry).normalize();
+      // 贴面位置（比截面略高一点，避免陷进多边形面里）
+      _a.copy(ringC[r]).addScaledVector(ringS[r], ca * rx * 1.03).addScaledVector(ringU[r], yy * 1.03);
+      // 尾尖方向：沿身体切线反向，并去掉法线分量
+      _c.copy(ringT[r]).negate();
+      _c.addScaledVector(_b, -_c.dot(_b)).normalize();
+      _d.crossVectors(_b, _c);
+      _m.makeBasis(_d, _b, _c);
+      _q.setFromRotationMatrix(_m);
+      const k = clamp(ry / c.bodyRy, 0.4, 1.1) * p.k;
+      _s.set(P.size * P.wide * k, P.size * k, P.size * k);
+      _m.compose(_a, _q, _s);
+      this.plates.setMatrixAt(i, _m);
+    }
+    this.plates.instanceMatrix.needsUpdate = true;
   }
 
   breakHorns() {
@@ -1013,6 +1189,9 @@ export class MonsterBody {
     this.scene.remove(this.group);
     this.group.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
+      if (o.isInstancedMesh) o.dispose();
+      // 材质都是每头怪自己建的（this.mat、鳞片、翼膜），不释放的话每开一次任务就漏一批
+      if (o.material && o.material.dispose) o.material.dispose();
     });
   }
 }

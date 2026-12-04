@@ -1,0 +1,17 @@
+[
+  { "wait": 2, "eval": "__b.stat()", "log": true, "name": "stat" },
+  { "eval": "__b.meadow()", "log": true, "name": "meadow", "wait": 3, "shot": "meadow" },
+  { "eval": "__b.read()", "log": true, "name": "meadow_stat" },
+  { "eval": "__b.stat()", "log": true, "name": "stat" },
+  { "eval": "__b.forest()", "log": true, "name": "forest", "wait": 3, "shot": "forest" },
+  { "eval": "__b.read()", "log": true, "name": "forest_stat" },
+  { "eval": "__b.stat()", "log": true, "name": "stat" },
+  { "eval": "__b.canopy()", "log": true, "name": "canopy", "wait": 3, "shot": "canopy" },
+  { "eval": "__b.read()", "log": true, "name": "canopy_stat" },
+  { "eval": "__b.stat()", "log": true, "name": "stat" },
+  { "eval": "__b.vista()", "log": true, "name": "vista", "wait": 3, "shot": "vista" },
+  { "eval": "__b.read()", "log": true, "name": "vista_stat" },
+  { "eval": "__b.quality('medium')", "log": true, "name": "q_medium", "wait": 2, "shot": "vista_medium" },
+  { "eval": "__b.quality('low')", "log": true, "name": "q_low", "wait": 2, "shot": "vista_low" },
+  { "eval": "__b.quality('high')", "log": true, "name": "q_high" }
+]
