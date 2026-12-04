@@ -1,0 +1,6 @@
+[
+  { "wait": 2, "eval": "__b.lock('q1', 6.5, 1.6, 5.5)", "log": true, "name": "lock", "wait": 3, "shot": "lock" },
+  { "eval": "__b.vista()", "log": true, "name": "vista", "wait": 3, "shot": "vista" },
+  { "eval": "(()=>{const g=__mh;g.save.options.quality='low';g.applyQuality();return {q:'low',err:g.errors}})()", "log": true, "name": "q_low", "wait": 2, "shot": "vista_low" },
+  { "eval": "(()=>{const g=__mh;g.save.options.quality='high';g.applyQuality();return {q:'high',err:g.errors}})()", "log": true, "name": "q_high" }
+]

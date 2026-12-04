@@ -128,10 +128,46 @@
       return { r: +best.r.toFixed(2), x: +best.x.toFixed(0), z: +best.z.toFixed(0) };
     },
     vista() {
+      g.cam.locked = null;
       const c = g.world.campPos;
       const y = g.world.heightAt(c.x, c.z);
       B.cam(c.x + 18, y + 34, c.z + 40, -20, 6, -40);
       return 1;
+    },
+    // 锁定怪物并构图：景深会以怪物为焦点
+    lock(q, dx, dy, dz) {
+      if (g.quest.id !== q) g.startQuest(q);
+      const h = g.hunter;
+      const m = g.monsters[0];
+      const a = m.home;
+      m.pos.set(a.x, 0, a.z);
+      m.yaw = Math.PI;
+      h.pos.set(a.x - 8, 0, a.z - 10);
+      h.yaw = 0;
+      m._setState('combat');
+      m.cool = 999;
+      for (let i = 0; i < 24; i++) {
+        h.update(0.016, 0);
+        m.update(0.016, h);
+      }
+      g.speed = 0;
+      g.cam.locked = m;
+      const ap = m.aimPoint;
+      B.cam(ap.x + dx, ap.y + dy, ap.z + dz, ap.x, ap.y - 0.4, ap.z);
+      return { id: m.id, locked: !!g.cam.locked, dist: +g.camera.position.distanceTo(ap).toFixed(2), err: g.errors };
+    },
+    // 相机快速转动（运动模糊）
+    spin(on) {
+      if (on) {
+        if (window.__spin) clearInterval(window.__spin);
+        window.__spin = setInterval(() => {
+          g.cam.yaw += 0.1;
+        }, 16);
+      } else if (window.__spin) {
+        clearInterval(window.__spin);
+        window.__spin = null;
+      }
+      return { spinning: !!window.__spin };
     },
     // 碰撞体（树干 + 岩石）校验和：用来确认树木布局和改动前逐棵一致
     colliders() {

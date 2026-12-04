@@ -1,0 +1,11 @@
+[
+  { "wait": 2, "eval": "__b.lock('q1', 6.5, 1.6, 5.5)", "log": true, "name": "lock", "wait": 3, "shot": "dof_locked" },
+  { "eval": "(()=>{const g=__mh;g.cam.locked=null;return {locked:!!g.cam.locked}})()", "log": true, "name": "unlock", "wait": 2, "shot": "dof_unlocked" },
+  { "eval": "(()=>{const g=__mh;const m=g.monsters[0];g.cam.locked=m;const ap=m.aimPoint;__b.cam(ap.x+6.5,ap.y+1.6,ap.z+5.5,ap.x,ap.y-0.4,ap.z);return __b.spin(true)})()", "log": true, "name": "spin_on", "wait": 1, "shot": "motion" },
+  { "eval": "__b.spin(false)", "log": true, "name": "spin_off" },
+  { "eval": "(()=>{const g=__mh;return {motion:+g.motionAmount.toFixed(3),focus:+g.focus.uniforms.focusDist.value.toFixed(2),strength:+g.focus.uniforms.strength.value.toFixed(2),err:g.errors}})()", "log": true, "name": "post_state" },
+  { "eval": "__b.vista()", "log": true, "name": "vista", "wait": 3, "shot": "vista_grade" },
+  { "eval": "(()=>{const g=__mh;g.save.options.quality='medium';g.applyQuality();return {q:'medium',dof:g.focus.enabled,motion:g.motion.enabled,grade:g.grade.enabled,err:g.errors}})()", "log": true, "name": "q_medium", "wait": 2, "shot": "vista_grade_medium" },
+  { "eval": "(()=>{const g=__mh;g.save.options.quality='low';g.applyQuality();return {q:'low',dof:g.focus.enabled,motion:g.motion.enabled,grade:g.grade.enabled,bloom:g.bloom.enabled,ao:g.ao.enabled,err:g.errors}})()", "log": true, "name": "q_low", "wait": 2, "shot": "vista_grade_low" },
+  { "eval": "(()=>{const g=__mh;g.save.options.quality='high';g.applyQuality();return {q:'high',err:g.errors}})()", "log": true, "name": "q_high" }
+]

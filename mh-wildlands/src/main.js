@@ -1,10 +1,10 @@
 // 猎境 WILDLANDS — 入口：渲染管线、任务流程、存档、调试钩子
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { AOPass } from './core/ao.js';
+import { SceneDepthPass, FocusPass, MotionBlurPass, GradePass } from './core/post.js';
 import { World } from './world/world.js';
 import { FX } from './core/fx.js';
 import { Input } from './core/input.js';
@@ -16,16 +16,16 @@ import { Combat } from './entities/combat.js';
 import { HUD } from './ui/hud.js';
 import { Bot } from './dev/bot.js';
 import { QUESTS, ITEMS, ITEM_ORDER, WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, MATERIALS, SPECIES_NAME, defaultSave } from './data/data.js';
-import { clamp } from './core/utils.js';
+import { clamp, damp, angleDiff } from './core/utils.js';
 import { loadTexAssets } from './core/texAssets.js';
 import { loadModelAssets } from './core/modelAssets.js';
 
 const SAVE_KEY = 'mh-wildlands-save-v1';
 const params = new URLSearchParams(location.search);
 const QUALITY = {
-  high: { pr: 2, shadow: 2048, bloom: true, ao: 1, detail: { monster: 1, grass: 1, cards: 1, litter: 1 } },
-  medium: { pr: 1.5, shadow: 1024, bloom: true, ao: 0.6, detail: { monster: 0.6, grass: 0.8, cards: 0.6, litter: 0.6 } },
-  low: { pr: 1, shadow: 0, bloom: false, ao: 0, detail: { monster: 0.35, grass: 0.45, cards: 0, litter: 0.3 } },
+  high: { pr: 2, shadow: 2048, bloom: true, ao: 1, dof: 2, motion: 1, grade: 1, detail: { monster: 1, grass: 1, cards: 1, litter: 1 } },
+  medium: { pr: 1.5, shadow: 1024, bloom: true, ao: 0.6, dof: 1, motion: 0, grade: 0.6, detail: { monster: 0.6, grass: 0.8, cards: 0.6, litter: 0.6 } },
+  low: { pr: 1, shadow: 0, bloom: false, ao: 0, dof: 0, motion: 0, grade: 0, detail: { monster: 0.35, grass: 0.45, cards: 0, litter: 0.3 } },
 };
 const QUEST_TIME = { q1: 'day', q2: 'day', q3: 'dusk', q4: 'day', q5: 'night', q6: 'dusk' };
 const MAX_FAINTS = 3;
@@ -68,7 +68,9 @@ class Game {
     this.hunter.onEvent = (t, d) => this.onHunterEvent(t, d);
 
     this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    // 场景先渲进带深度纹理的 RT：景深要真实深度，而草和落叶不在 GTAO 的 G-Buffer 里
+    this.scenePass = new SceneDepthPass(this.scene, this.camera);
+    this.composer.addPass(this.scenePass);
     // 环境光遮蔽：插在场景渲染之后、bloom 之前
     this.ao = new AOPass(this.scene, this.camera, { scale: 1 });
     // thickness 必须给得很大：场景是米制大场景，地面又是掠射角，
@@ -76,9 +78,19 @@ class Game {
     this.ao.updateGtaoMaterial({ radius: 2.0, distanceExponent: 1.4, thickness: 100, scale: 1.2, samples: 16, distanceFallOff: 1.0, screenSpaceRadius: false });
     this.ao.blendIntensity = 1.0;
     this.composer.addPass(this.ao);
+    // 景深：锁定时对怪物对焦
+    this.focus = new FocusPass(this.camera);
+    this.focus.setDepth(this.scenePass.depthTexture);
+    this.composer.addPass(this.focus);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.32, 0.7, 0.9);
     this.composer.addPass(this.bloom);
+    // 相机运动模糊（按相机转动速度）
+    this.motion = new MotionBlurPass();
+    this.composer.addPass(this.motion);
     this.composer.addPass(new OutputPass());
+    // 调色放在 OutputPass 之后：暗角、色差、对比曲线都作用在显示空间
+    this.grade = new GradePass();
+    this.composer.addPass(this.grade);
 
     this.monsters = [];
     this.state = 'title';
@@ -99,6 +111,9 @@ class Game {
     this.speed = clamp(+(params.get('fast') || 1) | 0, 1, 16);
     this.bot = params.has('bot') ? new Bot(this) : null;
     this.errors = [];
+    this.lastYaw = this.cam.yaw;
+    this.lastPitch = this.cam.pitch;
+    this.motionAmount = 0;
 
     const proj = new THREE.Vector3();
     this.hud.setProjector((p) => {
@@ -164,6 +179,12 @@ class Game {
     this.bloom.enabled = q.bloom;
     this.ao.enabled = q.ao > 0;
     this.ao.setScale(q.ao > 0 ? q.ao : 1);
+    // 后期：景深 / 运动模糊 / 调色
+    this.focus.enabled = q.dof > 0;
+    this.focus.setTaps(q.dof > 1 ? 12 : 6);
+    this.motion.enabled = q.motion > 0;
+    this.grade.enabled = q.grade > 0;
+    this.grade.setStrength(q.grade);
     this.resize();
   }
 
@@ -578,7 +599,31 @@ class Game {
       }
     }
     this.fx.update(this.paused ? 0 : dt);
+    this.updatePost(dt);
     this.render();
+  }
+
+  /** 景深焦点与相机运动模糊的强度 */
+  updatePost(dt) {
+    const t = this.cam.locked;
+    const locked = t && t.targetable;
+    const target = locked ? t.aimPoint : this.hunter.pos;
+    const dist = this.camera.position.distanceTo(target);
+    if (locked) {
+      // 对着怪物对焦：清晰范围随距离放宽
+      this.focus.setFocus(dist, 3.5 + dist * 0.16, 1);
+    } else {
+      // 没锁定就不做景深（路线图阶段 6：景深是"锁定时对怪物对焦"）
+      this.focus.setFocus(dist, 8, 0);
+    }
+    // 相机转动速度 → 径向运动模糊
+    const c = this.cam;
+    const d = Math.abs(angleDiff(this.lastYaw, c.yaw)) + Math.abs(c.pitch - this.lastPitch);
+    this.lastYaw = c.yaw;
+    this.lastPitch = c.pitch;
+    const spd = d / Math.max(dt, 0.001);
+    this.motionAmount = damp(this.motionAmount, clamp(spd * 0.2, 0, 1), 9, dt);
+    this.motion.setAmount(this.motionAmount);
   }
 
   updateMenuScene(dt) {
@@ -685,7 +730,8 @@ class Game {
   render() {
     this.renderer.toneMappingExposure = this.world.sky.preset.exposure;
     this.world.sky.preRender();
-    if (this.q.bloom || this.q.ao) this.composer.render();
+    const post = this.ao.enabled || this.bloom.enabled || this.focus.enabled || this.motion.enabled || this.grade.enabled;
+    if (post) this.composer.render();
     else this.renderer.render(this.scene, this.camera);
   }
 }
