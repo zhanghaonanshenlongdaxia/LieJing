@@ -1,0 +1,9 @@
+[
+  { "wait": 2, "eval": "(()=>{const g=__mh;g.world.sky.apply('day');return 'day'})()", "log": true, "name": "day" },
+  { "eval": "__b.lock('q4', 9, 3, 7)", "log": true, "name": "rath", "wait": 1 },
+  { "eval": "(()=>{const g=__mh;const m=g.monsters[0];m._startAttack(m.attacks.dive);for(let i=0;i<26;i++){g.hunter.update(0.016,m.yaw);m.update(0.016,g.hunter);}const ap=m.aimPoint;__b.cam(ap.x+11,ap.y+2.5,ap.z+10,ap.x,ap.y,ap.z);return {state:m.state,wing:+(m.pose?m.pose.wing:0).toFixed(2),air:+(m.pose?m.pose.air:0).toFixed(2)}})()", "log": true, "name": "dive", "wait": 2, "shot": "rath_dive_wings" },
+  { "eval": "(()=>{const g=__mh;const m=g.monsters[0];m._startAttack(m.attacks.fireball);for(let i=0;i<30;i++){g.hunter.update(0.016,m.yaw);m.update(0.016,g.hunter);}const ap=m.aimPoint;__b.cam(ap.x+13,ap.y+3.5,ap.z+11,ap.x,ap.y,ap.z);return {state:m.state}})()", "log": true, "name": "fire", "wait": 2, "shot": "rath_fire_wings" },
+  { "eval": "__b.lock('q5', 9, 3, 7)", "log": true, "name": "nerg", "wait": 1 },
+  { "eval": "(()=>{const g=__mh;const m=g.monsters[0];const b=m.body;const t=b.tail[8];__b.cam(t.x+5,t.y+4.5,t.z+7,t.x,t.y,t.z);return {tail:t.toArray().map(v=>+v.toFixed(1)),club:!!b.club}})()", "log": true, "name": "tail", "wait": 2, "shot": "nerg_tail_club" },
+  { "eval": "(()=>{const g=__mh;const h=g.hunter;g.save.armor=4;g.save.weapon='gs';g.save.tier.gs=4;g.applyGear();const c=g.camera;__b.cam(h.pos.x+3.2,h.pos.y+1.9,h.pos.z+3.2,h.pos.x,h.pos.y+1.0,h.pos.z);return {armor:g.save.armor,tier:g.save.tier.gs,err:g.errors}})()", "log": true, "name": "hunter", "wait": 2, "shot": "hunter_armor5" }
+]

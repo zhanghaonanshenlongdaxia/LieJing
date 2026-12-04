@@ -17,11 +17,8 @@
       g.camera.updateMatrixWorld();
       g.world.update(0.016, g.camera.position, g.hunter.pos, g.fx);
     },
-    // 开始统计：之后每个渲染帧的三角形/draw call 累加，直到 read()
+    // 统计：render() 每帧会重置 renderer.info，所以这里读到的是最后一帧的数字
     stat() {
-      const i = g.renderer.info;
-      i.autoReset = false;
-      i.reset();
       window.__f0 = window.__fc;
       return 1;
     },
@@ -30,8 +27,8 @@
       const n = Math.max(1, window.__fc - window.__f0);
       return {
         frames: n,
-        tris: Math.round(i.render.triangles / n),
-        calls: Math.round(i.render.calls / n),
+        tris: i.render.triangles,
+        calls: i.render.calls,
         geo: i.memory.geometries,
         tex: i.memory.textures,
         errors: g.errors,
