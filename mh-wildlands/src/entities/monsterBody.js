@@ -235,6 +235,8 @@ const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _s = V();
 const _col = new THREE.Color();
+const _w1 = V();
+const _w2 = V();
 
 function solveIK(A, C, l1, l2, pole, outB, outC) {
   _dir.subVectors(C, A);
@@ -332,6 +334,7 @@ export class MonsterBody {
     if (cfg.forelimb === 'wings') this._buildWings();
     this._buildSpikes();
     this._buildPlates();
+    this._buildBulges();
 
     const add = (part, r) => {
       const c = { part, r, a: V(), b: V(), name: part };
@@ -349,9 +352,9 @@ export class MonsterBody {
   }
 
   // ---------------------------------------------------------------- 构建
+  /** 沿身长的截面半径（v: 0 尾尖 → 1 头基），肩与臀在这里直接把身体撑粗 */
   _profile(v) {
     const c = this.cfg;
-    // v: 0 尾尖 → 1 头基
     const k = [
       [0, 0.05, 0.05],
       [0.12, 0.22, 0.22],
@@ -364,16 +367,23 @@ export class MonsterBody {
       [0.89, c.neckR, c.neckR * 1.02],
       [1.0, c.headR * 0.86, c.headR * 0.9],
     ];
+    let rx = k[k.length - 1][1];
+    let ry = k[k.length - 1][2];
     for (let i = 1; i < k.length; i++) {
       if (v <= k[i][0]) {
         const a = k[i - 1];
         const b = k[i];
         const u = (v - a[0]) / (b[0] - a[0]);
         const s = u * u * (3 - 2 * u);
-        return [lerp(a[1], b[1], s), lerp(a[2], b[2], s)];
+        rx = lerp(a[1], b[1], s);
+        ry = lerp(a[2], b[2], s);
+        break;
       }
     }
-    return [k[k.length - 1][1], k[k.length - 1][2]];
+    // 肩与臀的肌肉：直接把截面撑粗，比外挂两个球自然得多（贴图也连着）
+    const bump = (v0, w, amp) => amp * Math.exp(-Math.pow((v - v0) / w, 2));
+    const m = bump(0.64, 0.075, 0.22) + bump(0.47, 0.07, 0.26);
+    return [rx * (1 + m), ry * (1 + m * 1.15)];
   }
 
   _buildTube() {
@@ -468,6 +478,21 @@ export class MonsterBody {
     const snout = add(snoutGeo, M.skin, 0, R * 0.08, L * 0.74);
     snout.scale.set(1, 0.62, 1);
     add(new THREE.SphereGeometry(R * 0.3, 8, 6), M.dark, 0, R * 0.34, L * 1.08).scale.set(1.3, 0.5, 1);
+    // 鼻梁：从颅骨一路拱到鼻尖，怪物的"侧脸"主要靠这条线
+    add(new THREE.BoxGeometry(R * 0.26, R * 0.2, L * 0.95), M.skin, 0, R * 0.3, L * 0.66, 0.06, 0, 0);
+    // 颊甲：两侧各一块外扩的骨板
+    for (const s of [-1, 1]) {
+      add(new THREE.BoxGeometry(R * 0.16, R * 0.42, R * 0.7), M.dark, s * R * 0.78, R * 0.05, L * 0.34, 0, 0, -s * 0.28);
+    }
+    // 头冠：向后翘的一撮（翠牙/暴颚有冠，飞龙种没有）
+    if (c.id === 'jagras' || c.id === 'anja') {
+      for (let i = 0; i < 3; i++) {
+        const h = R * (0.5 - i * 0.1);
+        const crest = new THREE.ConeGeometry(R * 0.13, h, 5);
+        crest.rotateX(-1.1);
+        add(crest, M.dark, 0, R * (0.62 + i * 0.06), L * (0.1 - i * 0.16), 0, 0, 0);
+      }
+    }
     // 眉骨
     for (const s of [-1, 1]) add(new THREE.BoxGeometry(R * 0.22, R * 0.16, R * 0.6), M.dark, s * R * 0.55, R * 0.5, L * 0.38, 0.1, 0, -s * 0.35);
     // 眼睛
@@ -572,6 +597,17 @@ export class MonsterBody {
       const clawMesh = new THREE.Mesh(mergeGeometries(claws), M.bone);
       clawMesh.castShadow = true;
       foot.add(clawMesh);
+      // 脚趾：三根粗趾往前伸，爪从趾尖探出来（不然脚掌就是个方盒子）
+      const toes = [];
+      for (let i = -1; i <= 1; i++) {
+        const g = new THREE.BoxGeometry(r * 0.36, r * 0.44, r * 1.0);
+        g.rotateY(i * 0.16);
+        g.translate(i * r * 0.55, r * 0.24, r * 1.62);
+        toes.push(g);
+      }
+      const toeMesh = new THREE.Mesh(mergeGeometries(toes), M.dark);
+      toeMesh.castShadow = true;
+      foot.add(toeMesh);
       this.group.add(upper, lower, foot);
       const leg = {
         front,
@@ -649,6 +685,21 @@ export class MonsterBody {
     this.wingClaws.frustumCulled = false;
     this.wingClaws.castShadow = true;
     this.group.add(this.wingClaws);
+    // 翼指骨：从腕部连到每个翼指尖，把翼膜撑起来（没有骨头翼膜就是一张布）
+    const strutGeo = new THREE.BoxGeometry(0.07, 0.07, 1);
+    strutGeo.translate(0, 0, 0.5);
+    this.wingStruts = new THREE.InstancedMesh(strutGeo, this.mat.bone, this.wings.length * 3);
+    this.wingStruts.frustumCulled = false;
+    this.wingStruts.castShadow = true;
+    this.group.add(this.wingStruts);
+    // 尾锤：棘灭龙尾巴末端那把大锤
+    if (c.id === 'nerg') {
+      const geo = new THREE.ConeGeometry(0.13 * c.scale, 0.6 * c.scale, 5);
+      this.club = new THREE.InstancedMesh(geo, this.mat.spike, 9);
+      this.club.castShadow = true;
+      this.club.frustumCulled = false;
+      this.group.add(this.club);
+    }
   }
 
   _buildSpikes() {
@@ -666,6 +717,63 @@ export class MonsterBody {
       this.spikeV.push(v);
     }
     this.group.add(this.spikes);
+  }
+
+  /** 颈根的鬃毛：脖子后面一撮竖起来的毛（肩臀的肌肉改在 _profile 里直接把截面撑粗） */
+  _buildBulges() {
+    const c = this.cfg;
+    if (c.id === 'rath' || c.id === 'nerg' || c.id === 'anja') {
+      const n = c.id === 'rath' ? 10 : 8;
+      const geo = new THREE.ConeGeometry(0.06 * c.scale, 0.42 * c.scale, 5);
+      geo.translate(0, 0.21 * c.scale, 0);
+      this.mane = new THREE.InstancedMesh(geo, this.mat.spike, n);
+      this.mane.castShadow = true;
+      this.mane.frustumCulled = false;
+      this.maneN = n;
+      this.group.add(this.mane);
+    }
+  }
+
+  _updateBulges() {
+    if (!this.mane) return;
+    // 鬃毛：沿着脖子往后排，方向朝上偏后
+    for (let i = 0; i < this.maneN; i++) {
+      const v = lerp(0.7, 0.99, i / Math.max(1, this.maneN - 1));
+      const r = clamp(Math.round(v * (RINGS - 1)), 0, RINGS - 1);
+      const pr = this._profile(v);
+      _a.copy(this.ringC[r]).addScaledVector(this.ringU[r], pr[1] * 0.92);
+      _b.copy(this.ringU[r]).addScaledVector(this.ringT[r], -0.45).normalize();
+      _q.setFromUnitVectors(UP, _b);
+      const s = 0.7 + 0.5 * hash2(i, 31);
+      _s.set(s, s, s);
+      _m.compose(_a, _q, _s);
+      this.mane.setMatrixAt(i, _m);
+    }
+    this.mane.instanceMatrix.needsUpdate = true;
+  }
+
+  /** 尾锤（棘灭龙）：尾尖一圈大锥子 */
+  _updateTailClub() {
+    if (!this.club) return;
+    const c = this.cfg;
+    const last = this.tailCut ? 5 : NT;
+    const tip = this.tail[last];
+    const dir = this.tdir[last];
+    const n = this.club.instanceMatrix.count;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      _w1.copy(tip)
+        .addScaledVector(this.side, ca * 0.3 * c.scale)
+        .addScaledVector(this.up, sa * 0.3 * c.scale);
+      _w2.copy(this.side).multiplyScalar(ca).addScaledVector(this.up, sa).addScaledVector(dir, 0.3).normalize();
+      _q.setFromUnitVectors(UP, _w2);
+      _s.set(1, 1, 1);
+      _m.compose(_w1, _q, _s);
+      this.club.setMatrixAt(i, _m);
+    }
+    this.club.instanceMatrix.needsUpdate = true;
   }
 
   /** 身体鳞片 / 骨板：先按行排满，再打乱顺序，这样按 count 抽稀时也是均匀变稀 */
@@ -822,6 +930,8 @@ export class MonsterBody {
 
     // ---- 身体管道
     this._updateTube(air);
+    this._updateBulges();
+    this._updateTailClub();
 
     // ---- 头
     const h = this.head;
@@ -1088,6 +1198,16 @@ export class MonsterBody {
           _s.setScalar(c.wingR * 1.8);
           _m.compose(p[3 + k], _q, _s);
           this.wingClaws.setMatrixAt(wi * 3 + k, _m);
+        }
+        // 翼指骨：从腕部连到翼指尖，把膜撑起来
+        for (let k = 0; k < 3; k++) {
+          _w1.subVectors(p[3 + k], W);
+          const len = _w1.length() || 0.01;
+          _w1.multiplyScalar(1 / len);
+          _q.setFromUnitVectors(Z, _w1);
+          _s.set(1, 1, len);
+          _m.compose(W, _q, _s);
+          this.wingStruts.setMatrixAt(wi * 3 + k, _m);
         }
         wi++;
         if (leg.wingCap) {

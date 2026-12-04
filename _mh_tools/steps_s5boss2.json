@@ -1,0 +1,9 @@
+[
+  { "wait": 2, "eval": "__b.lock('q5', 8, 3, 6)", "log": true, "name": "nerg", "wait": 1 },
+  { "eval": "(()=>{__mh.world.sky.apply('day');return 'day'})()", "log": true, "name": "day", "wait": 2, "shot": "nerg_day" },
+  { "eval": "__b.back(-9, 6, 7)", "log": true, "name": "nerg_back", "wait": 2, "shot": "nerg_day_tail" },
+  { "eval": "__b.lock('q4', 9, 3, 7)", "log": true, "name": "rath", "wait": 1 },
+  { "eval": "(()=>{__mh.world.sky.apply('day');return 'day'})()", "log": true, "name": "day", "wait": 2, "shot": "rath_day" },
+  { "eval": "__b.back(-10, 5, 2)", "log": true, "name": "rath_back", "wait": 2, "shot": "rath_day_wing" },
+  { "eval": "__b.lock('q3', 9, 3, 7)", "log": true, "name": "anja", "wait": 2, "shot": "anja_day" }
+]
