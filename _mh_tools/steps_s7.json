@@ -1,11 +1,11 @@
 [
   { "wait": 2, "eval": "__b.ui(true)", "log": true, "name": "ui" },
-  { "eval": "(()=>{const g=__mh;g.startQuest('q1');return {state:g.state}})()", "log": true, "name": "hunt", "wait": 3 },
-  { "eval": "(()=>{const g=__mh;g.openPause();const m=g.hud.menu;return {menu:!!m,hasSettings:!!m.querySelector('[data-a=settings]')}})()", "log": true, "name": "pause", "wait": 1, "shot": "pause_menu" },
-  { "eval": "(()=>{const g=__mh;g.hud.menu.querySelector('[data-a=settings]').click();const m=g.hud.menu;return {isSettings:!!m.querySelector('[data-p=preset]'),tabs:m.querySelectorAll('[data-tab]').length}})()", "log": true, "name": "settings_from_pause", "wait": 1, "shot": "settings_from_pause" },
-  { "eval": "(()=>{const g=__mh;const c=g.hud.menu.querySelector('[data-g=showPerf]');c.checked=true;c.dispatchEvent(new Event('input',{bubbles:true}));return {perf:g.save.options.gfx.showPerf}})()", "log": true, "name": "perf_on" },
-  { "eval": "(()=>{const g=__mh;g.hud.menu.querySelector('[data-a=close]').click();const m=g.hud.menu;return {backToPause:!!m.querySelector('[data-a=resume]')}})()", "log": true, "name": "back", "wait": 1, "shot": "back_to_pause" },
-  { "eval": "(()=>{const g=__mh;g.hud.menu.querySelector('[data-a=resume]').click();return {menuOpen:g.hud.menuOpen,paused:g.paused}})()", "log": true, "name": "resume" },
-  { "wait": 4, "shot": "hud_perf" },
-  { "eval": "(()=>{const g=__mh;return {ms:+(g.frameMs||0).toFixed(1),perf:g.save.options.gfx.showPerf,err:g.errors}})()", "log": true, "name": "state" }
+  { "eval": "(()=>{const g=__mh;g.toTitle();return {state:g.state}})()", "log": true, "name": "to_title", "wait": 2 },
+  { "eval": "(()=>{const g=__mh;g.hud.menu.querySelector('[data-a=settings]').click();const m=g.hud.menu;return {ok:!!m.querySelector('[data-p=preset]')}})()", "log": true, "name": "settings", "wait": 1, "shot": "settings_gfx" },
+  { "eval": "(()=>{const g=__mh;g.hud.menu.querySelector('[data-tab=audio]').click();return {tab:'audio'}})()", "log": true, "name": "tab_audio", "wait": 1, "shot": "settings_audio" },
+  { "eval": "(()=>{const g=__mh;g.hud.menu.querySelector('[data-tab=ctrl]').click();return {tab:'ctrl'}})()", "log": true, "name": "tab_ctrl", "wait": 1, "shot": "settings_ctrl" },
+  { "eval": "(()=>{const g=__mh;g.hud.menu.querySelector('[data-tab=gfx]').click();const m=g.hud.menu;const r=m.querySelector('[data-g=scale]');r.value=0.5;r.dispatchEvent(new Event('change',{bubbles:true}));return {pr:g.renderer.getPixelRatio(),scale:g.save.options.gfx.scale,preset:g.save.options.quality}})()", "log": true, "name": "scale_change", "wait": 2 },
+  { "eval": "(()=>{const g=__mh;const m=g.hud.menu;const s=m.querySelector('[data-g=shadow]');s.value='0';s.dispatchEvent(new Event('change',{bubbles:true}));const g2=m.querySelector('[data-g=grass]');g2.value=0.2;g2.dispatchEvent(new Event('change',{bubbles:true}));return {shadow:g.save.options.gfx.shadow,grass:g.save.options.gfx.grass,err:g.errors}})()", "log": true, "name": "shadow_grass", "wait": 2 },
+  { "eval": "(()=>{const g=__mh;g.hud.closeMenu();g.startQuest('q1');return {state:g.state}})()", "log": true, "name": "hunt", "wait": 4, "shot": "low_quality" },
+  { "eval": "(()=>{const g=__mh;return {pr:g.renderer.getPixelRatio(),shadow:g.save.options.gfx.shadow,err:g.errors}})()", "log": true, "name": "final" }
 ]

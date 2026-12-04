@@ -64,8 +64,6 @@ export const GFX_PRESETS = {
   },
 };
 
-export const GFX_PRESET_NAMES = { low: '低', medium: '中', high: '高' };
-
 export function defaultGfx() {
   return { ...GFX_PRESETS.high };
 }

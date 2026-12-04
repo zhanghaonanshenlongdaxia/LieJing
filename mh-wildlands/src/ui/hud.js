@@ -1,6 +1,6 @@
 // HUD 与菜单：全部用 DOM 构建
 import { SHARP, WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, ITEMS, MATERIALS, SPECIES_NAME } from '../data/data.js';
-import { GFX_SCHEMA, GFX_PRESET_NAMES } from '../core/gfx.js';
+import { GFX_SCHEMA } from '../core/gfx.js';
 import { clamp } from '../core/utils.js';
 
 const el = (tag, cls, html) => {
@@ -18,6 +18,9 @@ const matChip = (id, have) => {
   const ok = have === undefined || have >= 1;
   return `<span class="mat r${m.rarity} ${have === undefined ? '' : ok ? 'ok' : 'no'}">${m.name}${have === undefined ? '' : ` ×${have}`}</span>`;
 };
+
+// 这些参数改一次要重建阴影贴图 / 改渲染分辨率 / 改实例数，拖动过程中不生效，松手才应用
+const HEAVY = new Set(['scale', 'shadow', 'ground', 'aoScale', 'grass', 'detail']);
 
 export class HUD {
   constructor(root) {
@@ -410,15 +413,20 @@ export class HUD {
         };
       });
       m.querySelectorAll('[data-g]').forEach((i) => {
+        const k = i.dataset.g;
+        const read = () => (i.type === 'checkbox' ? i.checked : +i.value);
         i.oninput = () => {
-          const k = i.dataset.g;
-          const v = i.type === 'checkbox' ? i.checked : +i.value;
+          const v = read();
           const vs = m.querySelector(`[data-v=${k}]`);
           if (vs) vs.textContent = fmtGfx(k, v);
-          onChange(`gfx.${k}`, v);
-          // 改了具体参数就是自定义档
+          // 改具体参数就是自定义档
           const ps = m.querySelector('[data-p=preset]');
           if (ps) ps.value = 'custom';
+          // 重参数（要重建阴影贴图 / 改渲染分辨率 / 改实例数）拖动过程中不生效，松手才应用
+          if (!HEAVY.has(k)) onChange(`gfx.${k}`, v);
+        };
+        i.onchange = () => {
+          if (HEAVY.has(k)) onChange(`gfx.${k}`, read());
         };
       });
       m.querySelectorAll('[data-o]').forEach((i) => {
