@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { AOPass } from './core/ao.js';
 import { SceneDepthPass, FocusPass, MotionBlurPass, GradePass } from './core/post.js';
+import { GearPreview } from './ui/preview.js';
 import { World } from './world/world.js';
 import { FX } from './core/fx.js';
 import { Input } from './core/input.js';
@@ -286,6 +287,24 @@ class Game {
 
   openSmithy(onClose) {
     const s = this.save;
+    // 3D 预览：独立的小渲染器，显示当前装备（放在面板右侧，不随面板重绘）
+    if (this.preview) {
+      this.preview.dispose();
+      this.preview = null;
+    }
+    const host = document.createElement('div');
+    host.className = 'gear-preview';
+    document.getElementById('ui').appendChild(host);
+    this.preview = new GearPreview(host);
+    this.preview.setGear(s.weapon, s.tier[s.weapon], s.armor);
+    const refresh = () => this.preview && this.preview.setGear(s.weapon, s.tier[s.weapon], s.armor);
+    const closePreview = () => {
+      if (this.preview) {
+        this.preview.dispose();
+        this.preview = null;
+      }
+      if (host.parentNode) host.parentNode.removeChild(host);
+    };
     this.hud.showSmithy({
       save: s,
       onBuy: (tab, i) => {
@@ -299,6 +318,7 @@ class Game {
           s.weapon = tab;
         }
         this.applyGear();
+        refresh();
         this.saveNow();
         this.audio.play('forge', { vol: 0.9 });
       },
@@ -309,10 +329,14 @@ class Game {
           s.weapon = tab;
         }
         this.applyGear();
+        refresh();
         this.saveNow();
         this.audio.play('ui_ok', { vol: 0.7 });
       },
-      onClose,
+      onClose: () => {
+        closePreview();
+        onClose();
+      },
     });
   }
 

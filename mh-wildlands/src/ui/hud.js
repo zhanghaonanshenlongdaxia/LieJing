@@ -248,7 +248,7 @@ export class HUD {
   showSmithy({ save, onBuy, onEquip, onClose }) {
     let tab = save.weapon;
     const render = () => {
-      const tiers = WEAPON_TIERS[tab];
+      const tiers = tab === 'armor' ? ARMOR_TIERS : WEAPON_TIERS[tab];
       const owned = (t, i) => (t === 'armor' ? save.armor >= i : save.tier[t] >= i);
       const rows = tiers
         .map((w, i) => {
@@ -267,7 +267,7 @@ export class HUD {
         })
         .join('');
       const m = this._open(
-        '',
+        'smithy',
         `<div class="panel">
           <h2>铁匠铺 <span class="money" style="float:right;font-size:16px">${save.money} 金</span></h2>
           <div class="tabs">

@@ -353,6 +353,8 @@ export class Hunter {
     this.sharp = this.maxSharp;
     this.defMul = 100 / ARMOR_TIERS[armorIdx].def;
     this.rig.setWeapon(type);
+    this.rig.setArmorTier(armorIdx);
+    this.rig.setWeaponTier(tierIdx);
     this.dual = type === 'db';
     this._refreshTrail();
   }

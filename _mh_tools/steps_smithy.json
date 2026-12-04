@@ -1,0 +1,9 @@
+[
+  { "wait": 2, "eval": "(()=>{const g=__mh;g.save.money=99999;g.save.mats={jagras_scale:99,jagras_fang:99,anja_scale:99,anja_fang:99,anja_plate:99,rath_scale:99,rath_shell:99,rath_plate:99,rath_tail:99,nerg_shell:99,nerg_horn:99,nerg_gem:99};g.toBoard();return {state:g.state}})()", "log": true, "wait": 1 },
+  { "eval": "(()=>{const b=document.querySelector('[data-a=smithy]');if(!b)return 'no smithy btn';b.click();return 'opened'})()", "log": true, "wait": 3, "shot": "smithy_01_default" },
+  { "eval": "(()=>{const bs=[...document.querySelectorAll('[data-i]')];const b=bs[bs.length-1];return {btns:bs.length,label:b.textContent,disabled:b.disabled}})()", "log": true, "wait": 1 },
+  { "eval": "(()=>{const bs=[...document.querySelectorAll('[data-i]')];const b=bs[bs.length-1];b.click();return 'clicked '+b.textContent})()", "log": true, "wait": 2, "shot": "smithy_02_gs5" },
+  { "eval": "(()=>{const t=document.querySelector('[data-t=armor]');t.click();return 'armor tab'})()", "log": true, "wait": 1 },
+  { "eval": "(()=>{const bs=[...document.querySelectorAll('[data-i]')];const b=bs[bs.length-1];b.click();return 'clicked '+b.textContent})()", "log": true, "wait": 2, "shot": "smithy_03_armor5" },
+  { "eval": "(()=>{const g=__mh;return {weapon:g.save.weapon,tier:g.save.tier,armor:g.save.armor,preview:!!g.preview}})()", "log": true }
+]

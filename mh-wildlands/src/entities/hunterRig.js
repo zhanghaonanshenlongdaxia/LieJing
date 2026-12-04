@@ -1,4 +1,4 @@
-// 猎人骨架：身体用 FK，四肢用两段 IK（双手始终握在武器上），姿态用“姿态向量”表示并做指数平滑
+﻿// 猎人骨架：身体用 FK，四肢用两段 IK（双手始终握在武器上），姿态用“姿态向量”表示并做指数平滑
 import * as THREE from 'three';
 import { clamp } from '../core/utils.js';
 import { applyDetail } from '../core/texAssets.js';
@@ -225,6 +225,24 @@ function buildWeapon(type, mats) {
   return { group: g, start, end };
 }
 
+// 护甲分档外观：换装立刻能看出来（低模金属 + 皮革 + 布，高档带自发光符文）
+const ARMOR_LOOKS = [
+  { plate: '#4d545d', trim: '#2a2d33', leather: '#5b3f2b', cloth: '#8f2b25', bone: '#d9cba8', metal: 0.4, rough: 0.55, glow: 0 },
+  { plate: '#4a6f57', trim: '#2c4534', leather: '#4a3a26', cloth: '#5f8a52', bone: '#cfe0c0', metal: 0.45, rough: 0.5, glow: 0.05 },
+  { plate: '#7a5a3a', trim: '#493423', leather: '#5b4028', cloth: '#a8703c', bone: '#e0cfa8', metal: 0.5, rough: 0.45, glow: 0.1 },
+  { plate: '#8a3a2a', trim: '#4a1f18', leather: '#5a2a20', cloth: '#c25a2c', bone: '#f0dcae', metal: 0.6, rough: 0.35, glow: 0.3 },
+  { plate: '#2c2a33', trim: '#15141a', leather: '#26242c', cloth: '#5a3a6a', bone: '#e8e2d2', metal: 0.75, rough: 0.25, glow: 0.6 },
+];
+
+// 武器分档外观：刃色 + 辉光强度
+const WEAPON_LOOKS = [
+  { blade: '#c9d2da', glow: 0 },
+  { blade: '#d8d2b8', glow: 0.05 },
+  { blade: '#bcd4c0', glow: 0.12 },
+  { blade: '#e0a060', glow: 0.35 },
+  { blade: '#c8a0ff', glow: 0.6 },
+];
+
 export class HunterRig {
   constructor() {
     this.root = new THREE.Group();
@@ -252,6 +270,17 @@ export class HunterRig {
     this.mats.hiltAI = std('#ffffff', { metalness: 0.3, roughness: 0.62, flatShading: false, vertexColors: true });
     applyDetail(this.mats.bladeAI, 'metal', { normal: 0.5, metal: true });
     applyDetail(this.mats.hiltAI, 'metal', { normal: 0.4 });
+    // 护甲用独立材质：换档位只动护甲，不影响武器本体
+    this.armorMats = {
+      plate: this.mats.steel.clone(),
+      trim: this.mats.steelDark.clone(),
+      leather: this.mats.leather.clone(),
+      cloth: this.mats.cloth.clone(),
+      bone: this.mats.bone.clone(),
+    };
+    this.look = { armor: 0, weapon: 0 };
+    this.setArmorTier(0);
+    this.setWeaponTier(0);
     this._body();
     this._limbs();
     this.weapon = null;
@@ -267,6 +296,7 @@ export class HunterRig {
 
   _body() {
     const M = this.mats;
+    const A = this.armorMats;
     const mk = (parent, x = 0, y = 0, z = 0) => {
       const o = new THREE.Object3D();
       o.position.set(x, y, z);
@@ -288,55 +318,56 @@ export class HunterRig {
     this.head = mk(this.neck, 0, HEAD_Y, 0);
 
     // 骨盆与裙甲
-    part(this.hips, new THREE.BoxGeometry(0.34, 0.2, 0.22), M.leather, 0, 0, 0);
-    part(this.hips, new THREE.BoxGeometry(0.37, 0.06, 0.25), M.steelDark, 0, 0.09, 0);
-    part(this.hips, new THREE.BoxGeometry(0.05, 0.24, 0.2), M.steel, 0.2, -0.1, 0.01, 0, 0, 0.12);
-    part(this.hips, new THREE.BoxGeometry(0.05, 0.24, 0.2), M.steel, -0.2, -0.1, 0.01, 0, 0, -0.12);
-    part(this.hips, new THREE.BoxGeometry(0.2, 0.3, 0.03), M.cloth, 0, -0.16, -0.12, 0.12, 0, 0);
-    part(this.hips, new THREE.BoxGeometry(0.14, 0.22, 0.03), M.cloth, 0, -0.13, 0.12, -0.1, 0, 0);
+    part(this.hips, new THREE.BoxGeometry(0.34, 0.2, 0.22), A.leather, 0, 0, 0);
+    part(this.hips, new THREE.BoxGeometry(0.37, 0.06, 0.25), A.trim, 0, 0.09, 0);
+    part(this.hips, new THREE.BoxGeometry(0.05, 0.24, 0.2), A.plate, 0.2, -0.1, 0.01, 0, 0, 0.12);
+    part(this.hips, new THREE.BoxGeometry(0.05, 0.24, 0.2), A.plate, -0.2, -0.1, 0.01, 0, 0, -0.12);
+    part(this.hips, new THREE.BoxGeometry(0.2, 0.3, 0.03), A.cloth, 0, -0.16, -0.12, 0.12, 0, 0);
+    part(this.hips, new THREE.BoxGeometry(0.14, 0.22, 0.03), A.cloth, 0, -0.13, 0.12, -0.1, 0, 0);
     // 腰腹
-    part(this.spine, new THREE.BoxGeometry(0.3, 0.24, 0.19), M.leather, 0, 0.1, 0);
+    part(this.spine, new THREE.BoxGeometry(0.3, 0.24, 0.19), A.leather, 0, 0.1, 0);
     // 胸甲
-    part(this.chest, new THREE.BoxGeometry(0.42, 0.32, 0.26), M.steel, 0, 0.13, 0);
-    part(this.chest, new THREE.BoxGeometry(0.3, 0.2, 0.06), M.bone, 0, 0.15, 0.13);
-    part(this.chest, new THREE.BoxGeometry(0.3, 0.26, 0.05), M.steelDark, 0, 0.14, -0.14);
-    part(this.chest, new THREE.SphereGeometry(0.14, 8, 6), M.steel, 0.25, 0.22, 0).scale.set(1.05, 0.85, 1.1);
-    part(this.chest, new THREE.SphereGeometry(0.14, 8, 6), M.steel, -0.25, 0.22, 0).scale.set(1.05, 0.85, 1.1);
-    part(this.chest, new THREE.ConeGeometry(0.05, 0.2, 6), M.bone, 0.33, 0.33, 0, 0, 0, -0.7);
-    part(this.chest, new THREE.ConeGeometry(0.05, 0.2, 6), M.bone, -0.33, 0.33, 0, 0, 0, 0.7);
+    part(this.chest, new THREE.BoxGeometry(0.42, 0.32, 0.26), A.plate, 0, 0.13, 0);
+    part(this.chest, new THREE.BoxGeometry(0.3, 0.2, 0.06), A.bone, 0, 0.15, 0.13);
+    part(this.chest, new THREE.BoxGeometry(0.3, 0.26, 0.05), A.trim, 0, 0.14, -0.14);
+    part(this.chest, new THREE.SphereGeometry(0.14, 8, 6), A.plate, 0.25, 0.22, 0).scale.set(1.05, 0.85, 1.1);
+    part(this.chest, new THREE.SphereGeometry(0.14, 8, 6), A.plate, -0.25, 0.22, 0).scale.set(1.05, 0.85, 1.1);
+    part(this.chest, new THREE.ConeGeometry(0.05, 0.2, 6), A.bone, 0.33, 0.33, 0, 0, 0, -0.7);
+    part(this.chest, new THREE.ConeGeometry(0.05, 0.2, 6), A.bone, -0.33, 0.33, 0, 0, 0, 0.7);
     // 颈与头盔
     part(this.neck, new THREE.CylinderGeometry(0.06, 0.07, 0.12, 8), M.skin, 0, 0.03, 0);
-    part(this.head, new THREE.SphereGeometry(0.135, 10, 8), M.steel, 0, 0.06, 0);
-    part(this.head, new THREE.BoxGeometry(0.2, 0.07, 0.1), M.steelDark, 0, 0.05, 0.1);
-    part(this.head, new THREE.ConeGeometry(0.05, 0.26, 6), M.bone, 0, 0.2, -0.06, -0.7, 0, 0);
-    part(this.head, new THREE.BoxGeometry(0.03, 0.12, 0.16), M.cloth, 0.13, 0.0, -0.02);
-    part(this.head, new THREE.BoxGeometry(0.03, 0.12, 0.16), M.cloth, -0.13, 0.0, -0.02);
+    part(this.head, new THREE.SphereGeometry(0.135, 10, 8), A.plate, 0, 0.06, 0);
+    part(this.head, new THREE.BoxGeometry(0.2, 0.07, 0.1), A.trim, 0, 0.05, 0.1);
+    part(this.head, new THREE.ConeGeometry(0.05, 0.26, 6), A.bone, 0, 0.2, -0.06, -0.7, 0, 0);
+    part(this.head, new THREE.BoxGeometry(0.03, 0.12, 0.16), A.cloth, 0.13, 0.0, -0.02);
+    part(this.head, new THREE.BoxGeometry(0.03, 0.12, 0.16), A.cloth, -0.13, 0.0, -0.02);
   }
 
   _limbs() {
     const M = this.mats;
+    const A = this.armorMats;
     const makeArm = (side) => {
-      const upper = limbSeg(0.062, ARM1, M.leather);
-      const lower = limbSeg(0.056, ARM2, M.leather);
-      const bracer = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.062, 0.17, 8), M.steel);
+      const upper = limbSeg(0.062, ARM1, A.leather);
+      const lower = limbSeg(0.056, ARM2, A.leather);
+      const bracer = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.062, 0.17, 8), A.plate);
       bracer.castShadow = true;
       lower.add(bracer);
-      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.1, 0.1), M.steelDark);
+      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.1, 0.1), A.trim);
       hand.castShadow = true;
       this.root.add(upper, lower, hand);
       return { upper, lower, end: hand, side, A: new THREE.Vector3(), B: new THREE.Vector3(), C: new THREE.Vector3() };
     };
     const makeLeg = (side) => {
-      const upper = limbSeg(0.088, LEG1, M.leather);
-      const lower = limbSeg(0.072, LEG2, M.leather);
-      const greave = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.075, 0.25, 8), M.steel);
+      const upper = limbSeg(0.088, LEG1, A.leather);
+      const lower = limbSeg(0.072, LEG2, A.leather);
+      const greave = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.075, 0.25, 8), A.plate);
       greave.castShadow = true;
       lower.add(greave);
-      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), M.steel);
+      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), A.plate);
       knee.castShadow = true;
       upper.add(knee);
       knee.position.y = -LEG1 * 0.5;
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.09, 0.28), M.steelDark);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.09, 0.28), A.trim);
       foot.castShadow = true;
       this.root.add(upper, lower, foot);
       return { upper, lower, end: foot, side, A: new THREE.Vector3(), B: new THREE.Vector3(), C: new THREE.Vector3() };
@@ -378,6 +409,12 @@ export class HunterRig {
     if (this.weapon) this.root.remove(this.weapon.group);
     if (this.weapon2) this.root.remove(this.weapon2.group);
     this.weapon2 = null;
+    if (this._gem) {
+      this._gem.parent && this._gem.parent.remove(this._gem);
+      this._gem.geometry.dispose();
+      this._gem.material.dispose();
+      this._gem = null;
+    }
     const w = buildWeapon(type, this.mats);
     this.weapon = w;
     this.root.add(w.group);
@@ -387,6 +424,59 @@ export class HunterRig {
       const w2 = buildWeapon(type, this.mats);
       this.weapon2 = w2;
       this.root.add(w2.group);
+    }
+    this.setWeaponTier(this.look.weapon);
+  }
+
+  /** 护甲换档：配色 / 金属度 / 粗糙度，高档带自发光 */
+  setArmorTier(idx) {
+    idx = clamp(idx | 0, 0, ARMOR_LOOKS.length - 1);
+    this.look.armor = idx;
+    const L = ARMOR_LOOKS[idx];
+    const set = (mat, color, metal, rough, glow) => {
+      mat.color.set(color);
+      mat.metalness = metal;
+      mat.roughness = rough;
+      mat.emissive.set(color);
+      mat.emissiveIntensity = glow;
+    };
+    set(this.armorMats.plate, L.plate, L.metal, L.rough, L.glow);
+    set(this.armorMats.trim, L.trim, L.metal * 0.8, L.rough + 0.12, L.glow * 0.6);
+    set(this.armorMats.leather, L.leather, 0.05, 0.9, 0);
+    set(this.armorMats.cloth, L.cloth, 0.02, 0.95, 0);
+    set(this.armorMats.bone, L.bone, 0.05, 0.6, L.glow * 0.5);
+  }
+
+  /** 武器换档：刃色 + 辉光，高档在护手处镶一颗发光的宝石 */
+  setWeaponTier(idx) {
+    idx = clamp(idx | 0, 0, WEAPON_LOOKS.length - 1);
+    this.look.weapon = idx;
+    const L = WEAPON_LOOKS[idx];
+    for (const m of [this.mats.bladeAI, this.mats.blade]) {
+      m.color.set(L.blade);
+      m.emissive.set(L.blade);
+      m.emissiveIntensity = L.glow;
+    }
+    if (!this.weapon) return;
+    if (this._gem) {
+      this._gem.parent && this._gem.parent.remove(this._gem);
+      this._gem.geometry.dispose();
+      this._gem.material.dispose();
+      this._gem = null;
+    }
+    if (L.glow > 0.05) {
+      const g = new THREE.OctahedronGeometry(0.05, 0);
+      const mat = new THREE.MeshStandardMaterial({
+        color: L.blade,
+        emissive: L.blade,
+        emissiveIntensity: 1.4 + L.glow * 2,
+        roughness: 0.2,
+        metalness: 0.6,
+        flatShading: true,
+      });
+      this._gem = new THREE.Mesh(g, mat);
+      this._gem.position.set(0, this.bladeStart * 0.62, 0.04);
+      this.weapon.group.add(this._gem);
     }
   }
 

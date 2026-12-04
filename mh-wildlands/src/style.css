@@ -844,3 +844,29 @@ body {
   color: var(--dim);
   letter-spacing: 3px;
 }
+/* 铁匠铺：面板收窄，右侧留给 3D 装备预览 */
+.menu.smithy .panel {
+  width: min(620px, 92vw);
+}
+.gear-preview {
+  position: absolute;
+  right: 30px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 10px 10px 4px;
+  background: rgba(10, 8, 6, 0.5);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  pointer-events: none;
+}
+.gear-preview canvas {
+  display: block;
+  border-radius: 4px;
+}
+.gear-preview .cap {
+  margin-top: 6px;
+  font-size: 12px;
+  letter-spacing: 2px;
+  text-align: center;
+  color: var(--dim);
+}
