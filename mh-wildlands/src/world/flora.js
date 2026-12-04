@@ -100,7 +100,9 @@ function blobCanopy(rng, blobs, size, perBlob, core = 0.8) {
       cards.push(card);
     }
   }
-  return { core: mergeGeometries(cores), cards: mergeGeometries(cards) };
+  // cardsLite：每棵树只留六成卡片（medium 档用），所有树都还留着卡片，不会出现"有的树有叶、有的树光秃"
+  const lite = (cards) => mergeGeometries(cards.slice(0, Math.max(1, Math.round(cards.length * 0.6))));
+  return { core: mergeGeometries(cores), cards: mergeGeometries(cards), cardsLite: lite(cards) };
 }
 
 /** 锥状树冠（针叶）：内芯是缩小的圆锥，卡片贴在锥面上 */
@@ -120,7 +122,8 @@ function coneCanopy(rng, cones, size, perCone, core = 0.82) {
       cards.push(card);
     }
   }
-  return { core: mergeGeometries(cores), cards: mergeGeometries(cards) };
+  const lite = (cards) => mergeGeometries(cards.slice(0, Math.max(1, Math.round(cards.length * 0.6))));
+  return { core: mergeGeometries(cores), cards: mergeGeometries(cards), cardsLite: lite(cards) };
 }
 
 // 三种树都返回 { trunk, core, cards }：树干单独成一个实例化网格（贴树皮），
@@ -325,7 +328,7 @@ export class Flora {
       }
       // 薄卡片进 AO 的 G-Buffer 会出现黑边，交给内芯去遮蔽
       cards.userData.noAO = true;
-      this.treeCards.push({ mesh: cards, max: L.length });
+      this.treeCards.push({ mesh: cards, max: L.length, full: kinds[k].cards, lite: kinds[k].cardsLite });
       this.treeCount += L.length;
     }
   }
@@ -672,9 +675,14 @@ export class Flora {
     const grass = Math.max(1, Math.round(this.grassMax * (d.grass ?? 1)));
     if (this.grass.count !== grass) this.grass.count = grass;
     for (const c of this.treeCards) {
-      const n = Math.round(c.max * (d.cards ?? 1));
-      c.mesh.count = n;
-      c.mesh.visible = n > 0;
+      const k = d.cards >= 1 ? 1 : d.cards >= 0.5 ? 0.6 : 0;
+      if (c.mesh.userData.cards !== k) {
+        c.mesh.userData.cards = k;
+        // high 用全量卡片，medium 换成每棵树六成卡片的版本，low 关掉
+        c.mesh.geometry = k === 1 ? c.full : c.lite;
+        c.mesh.visible = k > 0;
+      }
+      c.mesh.count = c.max;
     }
     for (const l of this.litter) {
       const n = Math.max(1, Math.round(l.max * (d.litter ?? 1)));
