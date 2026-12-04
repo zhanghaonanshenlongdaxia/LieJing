@@ -870,3 +870,15 @@ body {
   text-align: center;
   color: var(--dim);
 }
+.gear-preview .cap.pv {
+  color: var(--gold2);
+}
+/* 预览按钮：正在预览的那件高亮 */
+.btn.small.pv {
+  color: var(--dim);
+}
+.btn.small.pv.pv-on {
+  color: #1b1611;
+  background: var(--gold);
+  border-color: var(--gold);
+}

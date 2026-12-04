@@ -297,7 +297,14 @@ class Game {
     document.getElementById('ui').appendChild(host);
     this.preview = new GearPreview(host);
     this.preview.setGear(s.weapon, s.tier[s.weapon], s.armor);
-    const refresh = () => this.preview && this.preview.setGear(s.weapon, s.tier[s.weapon], s.armor);
+    // 预览某一件（哪怕还没锻造、买不起）：只改右侧 3D，不动存档
+    const refresh = (pv) => {
+      if (!this.preview) return;
+      const wtype = pv && pv.tab !== 'armor' ? pv.tab : s.weapon;
+      const wtier = pv && pv.tab !== 'armor' ? pv.idx : s.tier[s.weapon];
+      const atier = pv && pv.tab === 'armor' ? pv.idx : s.armor;
+      this.preview.setGear(wtype, wtier, atier, pv);
+    };
     const closePreview = () => {
       if (this.preview) {
         this.preview.dispose();
@@ -337,6 +344,7 @@ class Game {
         closePreview();
         onClose();
       },
+      onPreview: (pv) => refresh(pv),
     });
   }
 

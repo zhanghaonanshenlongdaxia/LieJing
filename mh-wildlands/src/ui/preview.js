@@ -24,8 +24,8 @@ export class GearPreview {
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(30, width / height, 0.1, 40);
-    this.camera.position.set(0, 1.15, 4.35);
-    this.camera.lookAt(0, 0.92, 0);
+    this.camera.position.set(0, 1.2, 4.85);
+    this.camera.lookAt(0, 1.0, 0);
 
     const key = new THREE.DirectionalLight(0xfff1d2, 2.4);
     key.position.set(1.5, 2.6, 2.4);
@@ -63,8 +63,8 @@ export class GearPreview {
     this._raf = requestAnimationFrame(this._tick);
   }
 
-  /** 换装：武器类型 / 武器档位 / 护甲档位 */
-  setGear(type, tier, armor) {
+  /** 换装：武器类型 / 武器档位 / 护甲档位；pv 非空表示"只是预览，没真装备" */
+  setGear(type, tier, armor, pv = null) {
     this.rig.setWeapon(type);
     this.rig.setWeaponTier(tier);
     this.rig.setArmorTier(armor);
@@ -72,7 +72,8 @@ export class GearPreview {
     if (this.cap) {
       const w = WEAPON_TIERS[type] && WEAPON_TIERS[type][tier];
       const a = ARMOR_TIERS[armor];
-      this.cap.textContent = `${WEAPON_TYPES[type].name} · ${w ? w.name : ''} / ${a ? a.name : ''}`;
+      this.cap.textContent = `${WEAPON_TYPES[type].name} · ${w ? w.name : ''} / ${a ? a.name : ''}${pv ? '　（预览）' : ''}`;
+      this.cap.classList.toggle('pv', !!pv);
     }
   }
 

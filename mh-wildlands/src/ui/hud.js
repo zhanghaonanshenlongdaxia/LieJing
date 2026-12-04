@@ -245,8 +245,9 @@ export class HUD {
     m.querySelector('[data-a=reset]').onclick = onReset;
   }
 
-  showSmithy({ save, onBuy, onEquip, onClose }) {
+  showSmithy({ save, onBuy, onEquip, onClose, onPreview }) {
     let tab = save.weapon;
+    let pv = null; // 正在预览的 {tab, idx}，没锻造也能先看
     const render = () => {
       const tiers = tab === 'armor' ? ARMOR_TIERS : WEAPON_TIERS[tab];
       const owned = (t, i) => (t === 'armor' ? save.armor >= i : save.tier[t] >= i);
@@ -257,11 +258,13 @@ export class HUD {
             .map((k) => matChip(k, save.mats[k] || 0))
             .join('');
           const can = owned(tab, i) || (save.money >= w.cost && Object.keys(w.mats).every((k) => (save.mats[k] || 0) >= w.mats[k]));
+          const pvOn = pv && pv.tab === tab && pv.idx === i;
           return `<div class="gear ${cur ? 'cur' : ''}">
             <div class="grow"><div class="nm">${w.name}${cur ? '<span class="tag">装备中</span>' : ''}</div>
               <div class="stat">${tab === 'armor' ? `防御 <b>${w.def}</b>` : `攻击 <b>${w.atk}</b> · 锋利度 <b>${SHARP[w.sharp].name}</b>`}</div>
               ${mats ? `<div class="mats">${mats}</div>` : ''}</div>
             <div class="stat">${w.cost ? `${w.cost} 金` : '初始'}</div>
+            <button class="btn small pv ${pvOn ? 'pv-on' : ''}" data-pv="${i}">预览</button>
             <button class="btn small ${owned(tab, i) ? '' : 'primary'}" data-i="${i}" ${can ? '' : 'disabled'}>${owned(tab, i) ? '装备' : '锻造'}</button>
           </div>`;
         })
@@ -297,6 +300,21 @@ export class HUD {
           const i = +b.dataset.i;
           if (owned(tab, i)) onEquip(tab, i);
           else onBuy(tab, i);
+          pv = null; // 换了装备，预览回到实际穿戴的那套
+          render();
+        };
+      });
+      // 预览：没锻造、买不起也能先看外观
+      m.querySelectorAll('[data-pv]').forEach((b) => {
+        b.onclick = () => {
+          const i = +b.dataset.pv;
+          if (pv && pv.tab === tab && pv.idx === i) {
+            pv = null; // 再点一次取消预览
+            onPreview(null);
+          } else {
+            pv = { tab, idx: i };
+            onPreview(pv);
+          }
           render();
         };
       });

@@ -1,0 +1,10 @@
+[
+  { "wait": 2, "eval": "(()=>{const g=__mh;g.save.money=99999;g.save.mats={jagras_scale:99,jagras_fang:99,anja_scale:99,anja_fang:99,anja_plate:99,rath_scale:99,rath_shell:99,rath_plate:99,rath_tail:99,nerg_shell:99,nerg_horn:99,nerg_gem:99};g.toBoard();return {state:g.state}})()", "log": true, "wait": 1 },
+  { "eval": "(()=>{const b=document.querySelector('[data-a=smithy]');b.click();return 'opened'})()", "log": true, "wait": 3, "shot": "pv_01_list" },
+  { "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];return {n:bs.length,last:bs.length?bs[bs.length-1].textContent:''}})()", "log": true, "wait": 1 },
+  { "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];bs[bs.length-1].click();return 'preview last'})()", "log": true, "wait": 2, "shot": "pv_02_gs5" },
+  { "eval": "(()=>{const t=document.querySelector('[data-t=armor]');t.click();return 'armor'})()", "log": true, "wait": 1 },
+  { "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];bs[bs.length-1].click();return 'preview armor5'})()", "log": true, "wait": 2, "shot": "pv_03_armor5" },
+  { "eval": "(()=>{const t=document.querySelector('[data-t=db]');t.click();const bs=[...document.querySelectorAll('[data-pv]')];bs[2].click();return 'preview db3'})()", "log": true, "wait": 2, "shot": "pv_04_db3" },
+  { "eval": "(()=>{const g=__mh;return {armor:g.save.armor,weapon:g.save.weapon,tier:g.save.tier}})()", "log": true, "name": "save_untouched" }
+]
