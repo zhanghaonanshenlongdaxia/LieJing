@@ -195,6 +195,8 @@ class Game {
     this.composer.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    // 模糊半径是纹理像素，HiDPI 下要按像素比放大，视觉模糊才和低分辨率时一致
+    this.focus.uniforms.maxBlur.value = 5 * this.renderer.getPixelRatio();
     this.world.sky.refresh();
     this.fx.setViewport(h, this.camera.fov);
   }
@@ -202,6 +204,7 @@ class Game {
   // ---------------------------------------------------------------- 菜单流程
   toTitle() {
     this.state = 'title';
+    this.cam.locked = null;
     this.hud.endHunt();
     this.audio.setMusic('menu');
     this.hud.showTitle({ hasSave: this.save.stats.hunts > 0, onStart: () => this.toBoard(), onHelp: () => this.hud.showHelp({ onClose: () => this.toTitle() }) });
@@ -210,6 +213,7 @@ class Game {
   toBoard() {
     this.state = 'board';
     this.paused = false;
+    this.cam.locked = null;
     this.input.exitLock();
     this.hud.endHunt();
     this.clearMonsters();
@@ -605,24 +609,25 @@ class Game {
 
   /** 景深焦点与相机运动模糊的强度 */
   updatePost(dt) {
-    const t = this.cam.locked;
+    const hunting = this.state === 'hunt';
+    const t = hunting ? this.cam.locked : null;
     const locked = t && t.targetable;
     const target = locked ? t.aimPoint : this.hunter.pos;
     const dist = this.camera.position.distanceTo(target);
     if (locked) {
       // 对着怪物对焦：清晰范围随距离放宽
-      this.focus.setFocus(dist, 3.5 + dist * 0.16, 1);
+      this.focus.setFocus(dist, 4 + dist * 0.28, 1);
     } else {
       // 没锁定就不做景深（路线图阶段 6：景深是"锁定时对怪物对焦"）
       this.focus.setFocus(dist, 8, 0);
     }
-    // 相机转动速度 → 径向运动模糊
+    // 相机转动速度 → 径向运动模糊（菜单镜头是自己转的，不算）
     const c = this.cam;
     const d = Math.abs(angleDiff(this.lastYaw, c.yaw)) + Math.abs(c.pitch - this.lastPitch);
     this.lastYaw = c.yaw;
     this.lastPitch = c.pitch;
     const spd = d / Math.max(dt, 0.001);
-    this.motionAmount = damp(this.motionAmount, clamp(spd * 0.2, 0, 1), 9, dt);
+    this.motionAmount = damp(this.motionAmount, hunting ? clamp(spd * 0.2, 0, 1) : 0, 9, dt);
     this.motion.setAmount(this.motionAmount);
   }
 

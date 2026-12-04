@@ -1,0 +1,10 @@
+[
+  { "wait": 2, "eval": "(()=>{const g=__mh;return {pr:g.renderer.getPixelRatio(),maxBlur:g.focus.uniforms.maxBlur.value,err:g.errors}})()", "log": true, "name": "pixratio" },
+  { "eval": "(()=>{const g=__mh;g.startQuest('q1');g.cam.locked=g.monsters[0];g.toBoard();return {state:g.state,locked:!!g.cam.locked}})()", "log": true, "name": "to_board", "wait": 3, "shot": "board_after_lock" },
+  { "eval": "(()=>{const g=__mh;return {state:g.state,focusStrength:+g.focus.uniforms.strength.value.toFixed(2),motion:+g.motionAmount.toFixed(3),err:g.errors}})()", "log": true, "name": "board_state" },
+  { "eval": "(()=>{const g=__mh;g.toTitle();return {state:g.state}})()", "log": true, "name": "to_title", "wait": 3, "shot": "title_after_lock" },
+  { "eval": "(()=>{const g=__mh;return {state:g.state,focusStrength:+g.focus.uniforms.strength.value.toFixed(2),err:g.errors}})()", "log": true, "name": "title_state" },
+  { "eval": "(()=>{const g=__mh;g.save.options.quality='medium';g.applyQuality();g.startQuest('q1');return {q:'medium',dof:g.focus.enabled,err:g.errors}})()", "log": true, "name": "q_medium", "wait": 2 },
+  { "eval": "__b.vista()", "log": true, "name": "vista", "wait": 3, "shot": "vista_medium_nolock" },
+  { "eval": "(()=>{const g=__mh;g.save.options.quality='high';g.applyQuality();return {q:'high',err:g.errors}})()", "log": true, "name": "q_high" }
+]

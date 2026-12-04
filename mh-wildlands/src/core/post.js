@@ -87,7 +87,8 @@ void main() {
   vec4 c = texture2D(tDiffuse, vUv);
   float z = viewDist(vUv);
   float coc = clamp(abs(z - focusDist) / max(focusRange, 0.001), 0.0, 1.0);
-  coc = pow(coc, 1.4) * strength;
+  // 指数 1.8：焦平面附近几乎不糊，远景才糊得厉害（1.4 会把前景也一起糊掉）
+  coc = pow(coc, 1.8) * strength;
   float r = coc * maxBlur;
   if (r > 0.6) {
     // 黄金角螺旋采样：比同心圆均匀，不会出现放射状条纹
