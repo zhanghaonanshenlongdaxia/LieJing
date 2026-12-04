@@ -1,0 +1,8 @@
+[
+  {
+    "wait": 6,
+    "eval": "(()=>{const g=__mh;g.speed=0;const ui=document.getElementById('ui');if(ui)ui.style.display='none';const L={x:-74,z:62};g.camera.position.set(L.x+18,46,L.z+78);g.camera.lookAt(L.x-6,2,L.z-10);g.camera.updateMatrixWorld();g.world.update(0.016,g.camera.position,g.hunter.pos,g.fx);return {err:g.errors}})()",
+    "log": true,
+    "shot": "lake"
+  }
+]

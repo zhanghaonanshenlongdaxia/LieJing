@@ -1,0 +1,21 @@
+# 依赖
+node_modules/
+
+# 验证截图（约 118 MB，属于可再生的证据产物，不入库）
+_mh_tools/shots/
+mh-wildlands/.screenshots/
+
+# Trae 分享包
+mh-wildlands/.trae-html-share-packages/
+
+# ComfyUI 原始产出（已后处理进 mh-wildlands/src/assets，可重新生成）
+ComfyUI_out_3d/
+ComfyUI_out_tex/
+
+# 构建产物
+mh-wildlands/dist/
+
+# 系统/编辑器
+Thumbs.db
+.DS_Store
+*.log

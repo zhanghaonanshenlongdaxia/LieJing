@@ -1,0 +1,7 @@
+[
+  {
+    "wait": 4,
+    "eval": "(async()=>{const m=await import('/src/core/audioAssets.js');const a=__mh.audio;a.init();const out={};for(const n of ['hit_weak','wing','forge','hit_heavy']){const list=m.SFX_ASSETS[n];if(!list){out[n]='无条目';continue;}const src=list[0].src;try{const buf=await a.ctx.decodeAudioData(m.dataUriToBuffer(src));out[n]='ok '+buf.duration.toFixed(2)+'s 长度'+src.length;}catch(e){out[n]='失败 '+e+' 长度'+src.length+' 头'+src.slice(0,40);}}return out})()",
+    "log": true
+  }
+]

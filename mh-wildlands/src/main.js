@@ -1,0 +1,695 @@
+// 猎境 WILDLANDS — 入口：渲染管线、任务流程、存档、调试钩子
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { AOPass } from './core/ao.js';
+import { World } from './world/world.js';
+import { FX } from './core/fx.js';
+import { Input } from './core/input.js';
+import { AudioSys } from './core/audio.js';
+import { CameraRig } from './core/camera.js';
+import { Hunter } from './entities/hunter.js';
+import { Monster } from './entities/monster.js';
+import { Combat } from './entities/combat.js';
+import { HUD } from './ui/hud.js';
+import { Bot } from './dev/bot.js';
+import { QUESTS, ITEMS, ITEM_ORDER, WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, MATERIALS, SPECIES_NAME, defaultSave } from './data/data.js';
+import { clamp } from './core/utils.js';
+import { loadTexAssets } from './core/texAssets.js';
+import { loadModelAssets } from './core/modelAssets.js';
+
+const SAVE_KEY = 'mh-wildlands-save-v1';
+const params = new URLSearchParams(location.search);
+const QUALITY = {
+  high: { pr: 2, shadow: 2048, bloom: true, grass: 1, ao: 1 },
+  medium: { pr: 1.5, shadow: 1024, bloom: true, grass: 1, ao: 0.6 },
+  low: { pr: 1, shadow: 0, bloom: false, grass: 0.55, ao: 0 },
+};
+const QUEST_TIME = { q1: 'day', q2: 'day', q3: 'dusk', q4: 'day', q5: 'night', q6: 'dusk' };
+const MAX_FAINTS = 3;
+
+function loadSave() {
+  const d = defaultSave();
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return d;
+    const s = JSON.parse(raw);
+    return { ...d, ...s, tier: { ...d.tier, ...s.tier }, items: { ...d.items, ...s.items }, options: { ...d.options, ...s.options }, stats: { ...d.stats, ...s.stats } };
+  } catch (e) {
+    return d;
+  }
+}
+
+class Game {
+  constructor() {
+    this.save = params.has('nosave') ? defaultSave() : loadSave();
+    if (params.get('quality')) this.save.options.quality = params.get('quality');
+    this.canvas = document.getElementById('game');
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(58, 1, 0.3, 1400);
+    this.q = QUALITY[this.save.options.quality] || QUALITY.high;
+
+    this.world = new World(this.scene, { grass: this.q.grass, camera: this.camera });
+    this.world.setTime(params.get('time') || 'day');
+    this.fx = new FX(this.scene, this.world);
+    this.audio = new AudioSys({ assets: !params.get('synth') }); // ?synth=1 强制全部走合成音，方便和素材对比
+    this.input = new Input(this.canvas);
+    this.hud = new HUD(document.getElementById('ui'));
+    this.hunter = new Hunter(this.scene, this.world, this.fx, this.audio, this.input);
+    this.cam = new CameraRig(this.camera, this.world);
+    this.combat = new Combat(this.scene, this.world, this.fx, this.audio, this.hunter, this.cam, this.input);
+    this.combat.onDamage = (p, v, weak, bounced) => this.hud.dmg(p, v, weak, bounced);
+    this.hunter.onEvent = (t, d) => this.onHunterEvent(t, d);
+
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    // 环境光遮蔽：插在场景渲染之后、bloom 之前
+    this.ao = new AOPass(this.scene, this.camera, { scale: 1 });
+    // thickness 必须给得很大：场景是米制大场景，地面又是掠射角，
+    // 屏幕平面内的横向采样在地面上会产生十几米的深度差，默认的厚度阈值会把真实遮挡全部过滤掉
+    this.ao.updateGtaoMaterial({ radius: 2.0, distanceExponent: 1.4, thickness: 100, scale: 1.2, samples: 16, distanceFallOff: 1.0, screenSpaceRadius: false });
+    this.ao.blendIntensity = 1.0;
+    this.composer.addPass(this.ao);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.32, 0.7, 0.9);
+    this.composer.addPass(this.bloom);
+    this.composer.addPass(new OutputPass());
+
+    this.monsters = [];
+    this.state = 'title';
+    this.paused = false;
+    this.phase = 'active';
+    this.phaseT = 0;
+    this.quest = null;
+    this.questTime = 0;
+    this.huntTime = 0;
+    this.faints = 0;
+    this.respawnT = 0;
+    this.huntMats = {};
+    this.showInfo = true;
+    this.muted = false;
+    this.menuYaw = 0.6;
+    this.last = performance.now();
+    this.god = params.has('god');
+    this.speed = clamp(+(params.get('fast') || 1) | 0, 1, 16);
+    this.bot = params.has('bot') ? new Bot(this) : null;
+    this.errors = [];
+
+    const proj = new THREE.Vector3();
+    this.hud.setProjector((p) => {
+      proj.copy(p).project(this.camera);
+      return { x: (proj.x * 0.5 + 0.5) * innerWidth, y: (-proj.y * 0.5 + 0.5) * innerHeight, visible: proj.z < 1 && proj.z > -1 };
+    });
+
+    this.applyOptions();
+    this.applyQuality();
+    window.addEventListener('resize', () => this.resize());
+    this.resize();
+    const wake = () => {
+      this.audio.init();
+    };
+    window.addEventListener('pointerdown', wake);
+    window.addEventListener('keydown', wake);
+    this.canvas.addEventListener('click', () => {
+      if (this.state === 'hunt' && !this.paused) this.input.requestLock();
+    });
+    this.input.onLockChange = (locked) => {
+      if (!locked && this.state === 'hunt' && !this.paused && !this.bot) this.openPause();
+    };
+    this.input.onAnyKey = (e) => {
+      if (e.code === 'Escape' && this.state === 'hunt' && !this.hud.menuOpen) this.openPause();
+    };
+    window.addEventListener('error', (e) => {
+      const m = String(e.message);
+      if (!this.errors.includes(m) && this.errors.length < 20) this.errors.push(m);
+    });
+
+    this.hud.hideLoading();
+    this.toTitle();
+    const auto = params.get('q');
+    if (auto) this.startQuest(auto);
+    requestAnimationFrame((t) => this.frame(t));
+  }
+
+  // ---------------------------------------------------------------- 存档 / 选项
+  saveNow() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(this.save));
+    } catch (e) {
+      /* 无痕模式等 */
+    }
+  }
+
+  applyOptions() {
+    const o = this.save.options;
+    this.input.sensitivity = o.sens;
+    this.input.invertY = o.invertY;
+    this.cam.shakeScale = o.shake;
+    this.audio.setVolumes({ master: this.muted ? 0 : o.master, sfx: o.sfx, music: o.music, ambience: o.ambience });
+  }
+
+  applyQuality() {
+    const q = QUALITY[this.save.options.quality] || QUALITY.high;
+    this.q = q;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pr));
+    this.composer.setPixelRatio(this.renderer.getPixelRatio());
+    this.world.sky.setShadowQuality(q.shadow);
+    this.world.setGroundQuality(this.save.options.quality);
+    this.bloom.enabled = q.bloom;
+    this.ao.enabled = q.ao > 0;
+    this.ao.setScale(q.ao > 0 ? q.ao : 1);
+    this.resize();
+  }
+
+  resize() {
+    const w = innerWidth;
+    const h = innerHeight;
+    this.renderer.setSize(w, h, false);
+    this.composer.setSize(w, h);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.world.sky.refresh();
+    this.fx.setViewport(h, this.camera.fov);
+  }
+
+  // ---------------------------------------------------------------- 菜单流程
+  toTitle() {
+    this.state = 'title';
+    this.hud.endHunt();
+    this.audio.setMusic('menu');
+    this.hud.showTitle({ hasSave: this.save.stats.hunts > 0, onStart: () => this.toBoard(), onHelp: () => this.hud.showHelp({ onClose: () => this.toTitle() }) });
+  }
+
+  toBoard() {
+    this.state = 'board';
+    this.paused = false;
+    this.input.exitLock();
+    this.hud.endHunt();
+    this.clearMonsters();
+    this.combat.clear();
+    this.audio.setMusic('menu');
+    this.hud.showBoard({
+      quests: QUESTS,
+      save: this.save,
+      onAccept: (id) => this.startQuest(id),
+      onSmithy: () => this.openSmithy(() => this.toBoard()),
+      onHelp: () => this.hud.showHelp({ onClose: () => this.toBoard() }),
+      onReset: () => {
+        this.save = defaultSave();
+        this.saveNow();
+        this.applyOptions();
+        this.toBoard();
+      },
+    });
+  }
+
+  openSmithy(onClose) {
+    const s = this.save;
+    this.hud.showSmithy({
+      save: s,
+      onBuy: (tab, i) => {
+        const w = tab === 'armor' ? ARMOR_TIERS[i] : WEAPON_TIERS[tab][i];
+        if (s.money < w.cost || !Object.keys(w.mats).every((k) => (s.mats[k] || 0) >= w.mats[k])) return;
+        s.money -= w.cost;
+        for (const k in w.mats) s.mats[k] -= w.mats[k];
+        if (tab === 'armor') s.armor = i;
+        else {
+          s.tier[tab] = i;
+          s.weapon = tab;
+        }
+        this.applyGear();
+        this.saveNow();
+        this.audio.play('forge', { vol: 0.9 });
+      },
+      onEquip: (tab, i) => {
+        if (tab === 'armor') s.armor = i;
+        else {
+          s.tier[tab] = i;
+          s.weapon = tab;
+        }
+        this.applyGear();
+        this.saveNow();
+        this.audio.play('ui_ok', { vol: 0.7 });
+      },
+      onClose,
+    });
+  }
+
+  applyGear() {
+    this.hunter.setWeapon(this.save.weapon, this.save.tier[this.save.weapon], this.save.armor);
+  }
+
+  openPause() {
+    if (this.state !== 'hunt' || this.paused) return;
+    this.paused = true;
+    this.input.exitLock();
+    const show = () =>
+      this.hud.showPause({
+        options: this.save.options,
+        inHunt: true,
+        onResume: () => this.closePause(),
+        onAbandon: () => {
+          this.hud.closeMenu();
+          this.paused = false;
+          this.fail('放弃任务');
+        },
+        onHelp: () => this.hud.showHelp({ onClose: show }),
+        onChange: (k, v) => {
+          this.save.options[k] = v;
+          this.applyOptions();
+          if (k === 'quality') this.applyQuality();
+          this.saveNow();
+        },
+      });
+    show();
+  }
+
+  closePause() {
+    this.hud.closeMenu();
+    this.paused = false;
+    if (!this.bot) this.input.requestLock();
+  }
+
+  // ---------------------------------------------------------------- 任务
+  startQuest(id) {
+    const q = QUESTS.find((x) => x.id === id) || QUESTS[0];
+    this.quest = q;
+    this.hud.closeMenu();
+    this.clearMonsters();
+    this.combat.clear();
+    const arena = this.world.arenas.find((a) => a.id === q.arena) || this.world.arenas[0];
+    let k = 0;
+    for (const t of q.targets) {
+      for (let i = 0; i < t.count; i++) {
+        const m = new Monster(this.scene, this.world, this.fx, this.audio, t.species, arena);
+        if (k > 0) {
+          m.pos.x += 14;
+          m.pos.z += 12;
+        }
+        m.onEvent = (type, data) => this.onMonsterEvent(m, type, data);
+        this.monsters.push(m);
+        k++;
+      }
+    }
+    this.combat.setMonsters(this.monsters);
+    this.applyGear();
+    const h = this.hunter;
+    h.reset();
+    h.items = ITEM_ORDER.map((id2) => ({ id: id2, count: id2 === 'whetstone' ? Infinity : this.save.items[id2] ?? ITEMS[id2].count }));
+    h.itemIdx = 0;
+    h.respawn(this.world.spawn.pos, this.world.spawn.yaw);
+    this.cam.locked = null;
+    this.cam.snap(h);
+    this.world.setTime(params.get('time') || QUEST_TIME[q.id] || 'day');
+    this.questTime = q.time;
+    this.huntTime = 0;
+    this.faints = 0;
+    this.respawnT = 0;
+    this.huntMats = {};
+    this.phase = 'active';
+    this.state = 'hunt';
+    this.paused = false;
+    this.hud.startHunt();
+    this.hud.banner(q.name, q.type === 'capture' ? '捕获目标' : '讨伐目标');
+    this.audio.setMusic('explore');
+    if (!this.bot) this.input.requestLock();
+  }
+
+  clearMonsters() {
+    for (const m of this.monsters) m.dispose();
+    this.monsters.length = 0;
+    this.combat.setMonsters([]);
+  }
+
+  addMat(id, n = 1) {
+    if (!id) return;
+    this.huntMats[id] = (this.huntMats[id] || 0) + n;
+  }
+
+  onHunterEvent(type, data) {
+    this.combat.onHunterEvent(type, data);
+    const hud = this.hud;
+    switch (type) {
+      case 'noitem':
+        hud.notify('没有该道具了', 'bad');
+        break;
+      case 'fullhp':
+        hud.notify('体力已满');
+        break;
+      case 'sharpfull':
+        hud.notify('锋利度已满');
+        break;
+      case 'sharpened':
+        hud.notify('锋利度恢复', 'good');
+        break;
+      case 'nogauge':
+        hud.notify('气刃槽不足');
+        break;
+      case 'bounce':
+        hud.notify('弹刀！');
+        break;
+      case 'faint':
+        this.onFaint();
+        break;
+      case 'carve':
+        this.doCarve(data);
+        break;
+      default:
+    }
+  }
+
+  doCarve(target) {
+    const mon = target.tail ? this.monsters.find((m) => m.tailPiece === target) : target;
+    if (!mon) return;
+    const mat = mon.carve(target);
+    if (!mat) {
+      this.hud.notify('已经剥取完了');
+      return;
+    }
+    this.addMat(mat, 1);
+    this.hud.notify(`剥取获得：${MATERIALS[mat].name}`, 'good');
+  }
+
+  onMonsterEvent(m, type, data) {
+    this.combat.onMonsterEvent(m, type, data);
+    const hud = this.hud;
+    switch (type) {
+      case 'notice':
+        hud.notify(`${m.name} 发现了你`, 'bad');
+        break;
+      case 'enrage':
+        hud.notify(`${m.name} 愤怒了！`, 'bad');
+        break;
+      case 'break':
+        this.addMat(m.cfg.mats.fang, 2);
+        if (m.cfg.mats.plate && Math.random() < 0.35) this.addMat(m.cfg.mats.plate, 1);
+        if (data.part !== 'head') this.addMat(m.cfg.mats.scale, 2);
+        hud.notify(`部位破坏：${data.name}`, 'good');
+        break;
+      case 'sever':
+        hud.notify('断尾成功！可剥取尾巴', 'good');
+        break;
+      case 'topple':
+        hud.notify('怪物倒地了！', 'good');
+        break;
+      case 'flee':
+        hud.notify(`${m.name} 逃往北方巢穴`, 'bad');
+        break;
+      case 'sleep':
+        hud.notify(`${m.name} 睡着了`, 'good');
+        break;
+      case 'trapped':
+        hud.notify('陷阱生效！快投掷麻醉玉', 'good');
+        break;
+      case 'tranq':
+        hud.notify(`麻醉玉 ${data} / 2`);
+        break;
+      case 'capture':
+        hud.notify(`捕获成功：${m.name}`, 'good');
+        break;
+      case 'die':
+        hud.notify(`讨伐成功：${m.name}`, 'good');
+        break;
+      default:
+    }
+    if (type === 'die' || type === 'capture') this.checkObjectives();
+  }
+
+  checkObjectives() {
+    if (this.phase !== 'active') return;
+    const q = this.quest;
+    let done = true;
+    for (const t of q.targets) {
+      const list = this.monsters.filter((m) => m.id === t.species);
+      const ok = list.filter((m) => (t.capture ? m.state === 'captured' : !m.alive)).length;
+      if (ok < t.count) done = false;
+    }
+    if (done) {
+      this.phase = 'clear';
+      this.phaseT = 14;
+      this.hud.banner('任务完成', '趁现在剥取素材');
+      this.audio.setMusic('victory');
+      this.audio.play('quest_clear', { vol: 1 });
+      return;
+    }
+    if (q.type === 'capture' && this.monsters.every((m) => m.state === 'dead')) this.fail('目标被讨伐，捕获失败');
+  }
+
+  onFaint() {
+    this.faints++;
+    this.respawnT = 3.4;
+    if (this.faints >= MAX_FAINTS) this.fail('力尽三次');
+    else this.hud.banner('力尽', `剩余机会 ${MAX_FAINTS - this.faints} 次`, true, 2.4);
+  }
+
+  fail(reason) {
+    if (this.phase !== 'active') return;
+    this.phase = 'fail';
+    this.phaseT = 3.2;
+    this.failReason = reason;
+    this.hud.banner('任务失败', reason, true, 3);
+    this.audio.setMusic('defeat');
+    this.audio.play('quest_fail', { vol: 1 });
+  }
+
+  finishQuest(success) {
+    const q = this.quest;
+    const s = this.save;
+    this.input.exitLock();
+    if (success) {
+      for (const k in q.rewards) this.huntMats[k] = (this.huntMats[k] || 0) + q.rewards[k];
+      s.money += q.money;
+      for (const k in this.huntMats) s.mats[k] = (s.mats[k] || 0) + this.huntMats[k];
+      s.cleared[q.id] = true;
+    }
+    s.stats.hunts++;
+    s.stats.time += Math.round(this.huntTime);
+    s.stats.faints += this.faints;
+    for (const it of this.hunter.items) if (it.count !== Infinity) s.items[it.id] = it.count;
+    this.saveNow();
+    this.state = 'result';
+    this.hud.endHunt();
+    this.audio.setMusic('menu');
+    this.hud.showResult({
+      success,
+      quest: q,
+      money: q.money,
+      mats: this.huntMats,
+      time: this.huntTime,
+      faints: this.faints,
+      reason: success ? '' : this.failReason,
+      onNext: () => this.toBoard(),
+    });
+  }
+
+  // ---------------------------------------------------------------- 互动
+  findInteract() {
+    const h = this.hunter.pos;
+    for (const it of this.world.interactables) {
+      if (Math.hypot(h.x - it.pos.x, h.z - it.pos.z) < it.r) return { type: it.type, label: it.label };
+    }
+    for (const m of this.monsters) {
+      if (m.state === 'dead' && m.carves > 0 && Math.hypot(h.x - m.pos.x, h.z - m.pos.z) < m.radius + 3.0) return { type: 'carve', label: `剥取 ${m.name}`, target: m };
+      const tp = m.tailPiece;
+      if (tp && tp.carves > 0 && Math.hypot(h.x - tp.pos.x, h.z - tp.pos.z) < tp.r + 1.4) return { type: 'carve', label: '剥取尾巴', target: tp };
+    }
+    return null;
+  }
+
+  doInteract(it) {
+    const h = this.hunter;
+    if (it.type === 'carve') {
+      h.startCarve(it.target);
+    } else if (it.type === 'supply') {
+      for (const s of h.items) if (s.count !== Infinity) s.count = ITEMS[s.id].count;
+      this.hud.notify('补给完成', 'good');
+      this.audio.play('ui_ok', { vol: 0.7 });
+    } else if (it.type === 'smithy') {
+      this.paused = true;
+      this.input.exitLock();
+      this.openSmithy(() => this.closePause());
+    } else if (it.type === 'tent') {
+      this.fail('返回据点');
+    }
+  }
+
+  toggleLock() {
+    if (this.cam.locked) {
+      this.cam.locked = null;
+      return;
+    }
+    const h = this.hunter;
+    let best = null;
+    let bd = 55;
+    for (const m of this.monsters) {
+      if (!m.targetable) continue;
+      const d = m.pos.distanceTo(h.pos);
+      if (d < bd) {
+        bd = d;
+        best = m;
+      }
+    }
+    this.cam.locked = best;
+    if (best) this.audio.play('ui_ok', { vol: 0.4, pitch: 1.4 });
+  }
+
+  nearestMonster(maxD = 14) {
+    let best = null;
+    let bd = maxD;
+    for (const m of this.monsters) {
+      if (!m.targetable) continue;
+      const d = m.pos.distanceTo(this.hunter.pos);
+      if (d < bd) {
+        bd = d;
+        best = m;
+      }
+    }
+    return best;
+  }
+
+  // ---------------------------------------------------------------- 帧循环
+  frame(t) {
+    requestAnimationFrame((tt) => this.frame(tt));
+    const dt = Math.min(0.05, Math.max(0.001, (t - this.last) / 1000));
+    this.last = t;
+    const input = this.input;
+    input.update(dt);
+    if (input.pressed('mute')) {
+      this.muted = !this.muted;
+      this.applyOptions();
+    }
+    if (input.pressed('toggleInfo')) this.showInfo = !this.showInfo;
+
+    if (this.state === 'hunt') {
+      if (input.pressed('pause') && !this.hud.menuOpen) this.openPause();
+    }
+    // 调试：?fast=N 每个渲染帧内推进 N 次逻辑（无头测试时帧率很低）
+    for (let i = 0; i < this.speed; i++) {
+      if (this.state === 'hunt') {
+        if (!this.paused) this.updateHunt(dt);
+      } else {
+        this.updateMenuScene(dt);
+      }
+    }
+    this.fx.update(this.paused ? 0 : dt);
+    this.render();
+  }
+
+  updateMenuScene(dt) {
+    this.menuYaw += dt * 0.06;
+    const c = this.world.campPos;
+    const fy = this.world.heightAt(c.x, c.z) + 5;
+    this.camera.position.set(c.x + Math.sin(this.menuYaw) * 46, fy + 12, c.z + Math.cos(this.menuYaw) * 46);
+    this.camera.lookAt(c.x, fy + 2, c.z - 30);
+    this.world.update(dt, this.camera.position, this.camera.position, this.fx);
+    this.hunter.rig.root.position.copy(this.world.spawn.pos);
+    this.hunter.rig.root.rotation.y = this.world.spawn.yaw;
+    this.audio.update(dt, { inMenu: true, night: this.world.sky.preset.night });
+  }
+
+  updateHunt(dt) {
+    const h = this.hunter;
+    const input = this.input;
+    if (this.bot) this.bot.update(dt);
+    if (this.god) h.invuln = 1;
+    if (input.pressed('lock')) this.toggleLock();
+    if (this.cam.locked && !this.cam.locked.targetable) this.cam.locked = this.nearestMonster(60);
+    h.target = this.cam.locked || this.nearestMonster(14);
+    h.update(dt, this.cam.camYaw);
+    for (const m of this.monsters) m.update(dt, h);
+    this.combat.update(dt);
+    this.cam.update(dt, h, input);
+    this.world.update(dt, this.camera.position, h.pos, this.fx);
+
+    // 计时与阶段
+    if (this.phase === 'active') {
+      this.questTime -= dt;
+      this.huntTime += dt;
+      if (this.questTime <= 0) this.fail('时间耗尽');
+    } else {
+      this.phaseT -= dt;
+      if (this.phaseT <= 0) {
+        this.finishQuest(this.phase === 'clear');
+        return;
+      }
+    }
+    if (this.respawnT > 0) {
+      this.respawnT -= dt;
+      if (this.respawnT <= 0 && this.phase === 'active') {
+        h.respawn(this.world.spawn.pos, this.world.spawn.yaw);
+        this.cam.locked = null;
+        this.cam.snap(h);
+        this.hud.notify('从营地重新出发');
+      }
+    }
+    // 互动
+    const it = h.state === 'move' ? this.findInteract() : null;
+    this.hud.prompt(it ? `<kbd>E</kbd>${it.label}` : null);
+    if (it && input.pressed('interact')) this.doInteract(it);
+
+    // HUD
+    const near = this.nearestMonster(60);
+    const inBattle = this.monsters.some((m) => m.alive && (m.state === 'combat' || m.state === 'attack' || m.state === 'notice'));
+    const bar = this.cam.locked || near;
+    const status = bar ? { sleep: '睡眠', trapped: '陷阱', topple: '倒地', tranq: '昏睡' }[bar.state] || '' : '';
+    const wt = WEAPON_TYPES[h.weaponType];
+    const lockS = this.cam.locked ? this.hud.project(this.cam.locked.aimPoint) : null;
+    this.hud.update(dt, {
+      hp: h.hp,
+      maxHp: h.maxHp,
+      stamina: h.stamina,
+      maxStamina: h.maxStamina,
+      sharp: h.sharp,
+      maxSharp: h.maxSharp,
+      spirit: h.spirit,
+      spiritLv: h.spiritLv,
+      demon: h.demon,
+      weaponType: h.weaponType,
+      weaponName: h.tier.name,
+      items: h.items,
+      itemIdx: h.itemIdx,
+      time: this.questTime,
+      faints: this.faints,
+      maxFaints: MAX_FAINTS,
+      objective: this.quest.targets.map((t) => `${SPECIES_NAME[t.species]}${t.capture ? '（捕获）' : ''}`).join(' + '),
+      monster: bar ? { name: bar.name, title: bar.title, hp: bar.hp, maxHp: bar.maxHp, enraged: bar.enraged, status, show: inBattle || !!this.cam.locked } : null,
+      lock: lockS ? { x: lockS.x, y: lockS.y, show: lockS.visible } : null,
+      help: this.showInfo ? `<kbd>左键</kbd>攻击 <kbd>右键</kbd>特殊 <kbd>空格</kbd>翻滚 <kbd>Shift</kbd>冲刺<br><kbd>Q</kbd>锁定 <kbd>R</kbd>道具 <kbd>F</kbd>收刀 <kbd>E</kbd>互动 <kbd>Esc</kbd>暂停<br>${wt.help.join('<br>')}` : '',
+      hint: h.state === 'faint' ? '' : '',
+      hunterPos: h.pos,
+      hunterYaw: h.yaw,
+      monsters: this.monsters,
+      world: this.world,
+    });
+
+    // 音频
+    if (this.phase === 'active') this.audio.setMusic(inBattle ? 'battle' : 'explore');
+    this.audio.update(dt, {
+      inBattle,
+      intensity: clamp(1 - (near ? near.pos.distanceTo(h.pos) : 99) / 30, 0, 1),
+      enraged: this.monsters.some((m) => m.enraged),
+      inMenu: false,
+      paused: false,
+      night: this.world.sky.preset.night,
+      lowHp: h.hp / h.maxHp < 0.3,
+      nearMonster: !!near && near.pos.distanceTo(h.pos) < 30,
+    });
+  }
+
+  render() {
+    this.renderer.toneMappingExposure = this.world.sky.preset.exposure;
+    this.world.sky.preRender();
+    if (this.q.bloom || this.q.ao) this.composer.render();
+    else this.renderer.render(this.scene, this.camera);
+  }
+}
+
+// 贴图必须先解码完再建场景，否则未解码的贴图会被采样成黑色
+Promise.all([loadTexAssets(), loadModelAssets()]).then(() => {
+  window.__mh = new Game();
+});

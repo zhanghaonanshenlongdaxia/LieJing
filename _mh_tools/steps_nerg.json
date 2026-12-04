@@ -1,0 +1,44 @@
+[
+  {
+    "eval": "(()=>{const g=__mh;const m=g.monsters[0];g.hunter.pos.set(m.pos.x-11,0,m.pos.z-11);g.cam.locked=m;m._setState('combat');m.cool=99;return {id:m.id,name:m.name,hp:m.maxHp,parts:m.partHp,attacks:m.cfg.attacks}})()",
+    "log": true,
+    "wait": 4,
+    "shot": "nerg"
+  },
+  { "eval": "(()=>{const g=__mh;const m=g.monsters[0];m.cool=99;m._startAttack(m.attacks.hornRush);return m.state})()", "log": true, "wait": 3, "shot": "nerg_rush" },
+  {
+    "eval": "(()=>{const g=__mh;const m=g.monsters[0];m.hp=m.maxHp;m.partHp.head=1;const r=m.takeHit({part:'head',power:60,dmgType:'sever',sharp:5});return {broke:r.broke,state:m.state,broken:m.broken}})()",
+    "log": true,
+    "wait": 2,
+    "shot": "nerg_break"
+  },
+  {
+    "eval": "(()=>{const g=__mh;const m=g.monsters[0];m.hp=m.maxHp;m.partHp.legF=1;const r=m.takeHit({part:'legF',power:60,dmgType:'sever',sharp:5});return {broke:r.broke,state:m.state}})()",
+    "log": true,
+    "wait": 3,
+    "shot": "nerg_topple"
+  },
+  {
+    "eval": "(()=>{const g=__mh;const m=g.monsters[0];m.hp=m.maxHp;m.partHp.tail=1;const r=m.takeHit({part:'tail',power:60,dmgType:'sever',sharp:5});return {sev:r.severed,state:m.state,tail:!!m.tailPiece}})()",
+    "log": true,
+    "wait": 3,
+    "shot": "nerg_tail"
+  },
+  {
+    "eval": "(()=>{const g=__mh;const m=g.monsters[0];const tp=m.tailPiece;g.hunter.pos.set(tp.pos.x+1,0,tp.pos.z+1);g.doCarve(tp);return {carves:tp.carves,mats:g.huntMats}})()",
+    "log": true
+  },
+  {
+    "eval": "(()=>{const g=__mh;const m=g.monsters[0];m.hp=1;const r=m.takeHit({part:'body',power:60,dmgType:'sever',sharp:5});return {killed:r.killed,state:m.state,phase:g.phase}})()",
+    "log": true,
+    "wait": 2,
+    "shot": "nerg_dead"
+  },
+  {
+    "eval": "(()=>{const g=__mh;const m=g.monsters[0];for(let i=0;i<4;i++)g.doCarve(m);return {carves:m.carves,mats:g.huntMats}})()",
+    "log": true,
+    "wait": 12,
+    "shot": "nerg_result"
+  },
+  { "eval": "(()=>{const g=__mh;return {state:g.state,menu:!!g.hud.menu,money:g.save.money,mats:g.save.mats,cleared:g.save.cleared}})()", "log": true }
+]

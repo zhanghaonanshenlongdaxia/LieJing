@@ -1,0 +1,7 @@
+[
+  {
+    "wait": 3,
+    "eval": "(()=>{const g=__mh;const m=g.monsters[0];const h=g.hunter;const f=(v)=>[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];return {mpos:f(m.pos),yaw:+m.yaw.toFixed(2),caps:m.body.capsules.map(c=>({p:c.part,a:f(c.a),b:f(c.b),r:+c.r.toFixed(2)})),hpos:f(h.pos),cfg:{bodyRx:m.cfg.bodyRx,bodyLen:m.cfg.bodyLen,neckLen:m.cfg.neckLen,headLen:m.cfg.headLen,scale:m.cfg.scale}}})()",
+    "log": true
+  }
+]

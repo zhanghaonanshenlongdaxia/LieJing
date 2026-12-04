@@ -1,0 +1,24 @@
+[
+  {
+    "wait": 3,
+    "eval": "(()=>{const g=__mh;const h=g.hunter;const out=[];for(const it of g.world.interactables){h.pos.set(it.pos.x+0.5,0,it.pos.z+0.5);h.state='move';const f=g.findInteract();out.push([it.type,f?f.type:null,f?f.label:null]);}return {list:out,spawn:g.world.spawn.pos.toArray().map(v=>+v.toFixed(1))}})()",
+    "log": true
+  },
+  {
+    "eval": "(()=>{const g=__mh;const h=g.hunter;const sup=g.world.interactables.find(i=>i.type==='supply');h.pos.set(sup.pos.x+0.5,0,sup.pos.z+0.5);h.items[0].count=2;g.doInteract({type:'supply'});return {potion:h.items[0].count}})()",
+    "log": true
+  },
+  {
+    "eval": "(()=>{const g=__mh;const h=g.hunter;const sm=g.world.interactables.find(i=>i.type==='smithy');h.pos.set(sm.pos.x+0.5,0,sm.pos.z+0.5);g.doInteract({type:'smithy'});return {paused:g.paused,menu:!!g.hud.menu}})()",
+    "log": true,
+    "wait": 1,
+    "shot": "camp_smithy"
+  },
+  { "eval": "(()=>{const g=__mh;g.closePause();return {paused:g.paused,menu:!!g.hud.menu}})()", "log": true },
+  {
+    "eval": "(()=>{const g=__mh;const h=g.hunter;const t=g.world.interactables.find(i=>i.type==='tent');h.pos.set(t.pos.x+0.5,0,t.pos.z+0.5);g.doInteract({type:'tent'});return {phase:g.phase,reason:g.failReason}})()",
+    "log": true,
+    "wait": 8
+  },
+  { "eval": "(()=>{const g=__mh;return {state:g.state,menu:!!g.hud.menu,errors:g.errors}})()", "log": true }
+]

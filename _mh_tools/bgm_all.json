@@ -1,0 +1,7 @@
+[
+  { "name": "menu", "seconds": 60, "bpm": 92, "keyscale": "D minor", "seed": 78001, "tags": "epic orchestral adventure game main theme, heroic french horns, sweeping strings, taiko drums, cinematic, instrumental" },
+  { "name": "explore", "seconds": 75, "bpm": 76, "keyscale": "A minor", "seed": 78002, "tags": "calm exploration game soundtrack, soft strings and woodwinds, gentle harp, light percussion, mysterious wilderness, instrumental" },
+  { "name": "battle", "seconds": 75, "bpm": 148, "keyscale": "E minor", "seed": 78003, "tags": "intense monster hunting battle music, fast aggressive orchestral, heavy taiko and brass, driving strings, epic, instrumental" },
+  { "name": "victory", "seconds": 18, "bpm": 120, "keyscale": "D major", "seed": 78004, "tags": "short triumphant victory fanfare, bright brass and strings, celebratory, game jingle, instrumental" },
+  { "name": "defeat", "seconds": 18, "bpm": 70, "keyscale": "C minor", "seed": 78005, "tags": "short somber defeat music, slow low strings, mournful, game over, instrumental" }
+]

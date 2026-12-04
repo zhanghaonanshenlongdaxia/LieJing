@@ -1,0 +1,15 @@
+[
+  { "name": "monster_growl", "seconds": 3, "seed": 1401, "prompt": "large reptile growl, low rumbling throat sound, short, monster sound effect" },
+  { "name": "monster_growl_2", "seconds": 3, "seed": 1402, "prompt": "deep animal growl, menacing snarl, short, monster sound effect" },
+  { "name": "monster_die", "seconds": 4, "seed": 1403, "prompt": "large monster dying roar, long descending groan, monster sound effect" },
+  { "name": "monster_die_2", "seconds": 4, "seed": 1404, "prompt": "giant beast death cry, weakening wail, monster sound effect" },
+  { "name": "roar_small", "seconds": 4, "seed": 1405, "prompt": "small raptor-like monster roar, sharp screeching shriek, monster sound effect" },
+  { "name": "roar_small_2", "seconds": 4, "seed": 1406, "prompt": "aggressive small dinosaur screech, high pitched, monster sound effect" },
+  { "name": "roar_big", "seconds": 5, "seed": 1407, "prompt": "large brute monster roar, deep and powerful, monster sound effect" },
+  { "name": "roar_big_2", "seconds": 5, "seed": 1408, "prompt": "huge beast bellowing roar, low and loud, monster sound effect" },
+  { "name": "roar_elder", "seconds": 6, "seed": 1409, "prompt": "ancient elder dragon roar, enormous and terrifying, long, monster sound effect" },
+  { "name": "roar_elder_2", "seconds": 6, "seed": 1410, "prompt": "colossal dragon roar with rumbling echo, very long, monster sound effect" },
+  { "name": "fire_shoot", "seconds": 3, "seed": 1411, "prompt": "fireball launch, whoosh of flame, short, game sound effect" },
+  { "name": "fire_breath", "seconds": 5, "seed": 1412, "prompt": "continuous fire breath, roaring flames, dragon fire, game sound effect" },
+  { "name": "fire_hit", "seconds": 3, "seed": 1413, "prompt": "fire explosion impact, burst of flame and debris, short, game sound effect" }
+]

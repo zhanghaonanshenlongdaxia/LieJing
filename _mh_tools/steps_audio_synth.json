@@ -1,0 +1,12 @@
+[
+  {
+    "wait": 4,
+    "eval": "(()=>{const g=__mh;g.audio.init();const a=g.audio;a.play('hit_heavy');a.play('step');a.play('roar_elder');a.setMusic('battle');return {useAssets:a.useAssets,loaded:a.loaded,musicSrc:!!a.musicSrc,ambSrc:!!a.ambSrc,errors:g.errors}})()",
+    "log": true
+  },
+  {
+    "wait": 3,
+    "eval": "(()=>{const a=__mh.audio;return {mode:a.mode,step:a.step,errors:__mh.errors}})()",
+    "log": true
+  }
+]

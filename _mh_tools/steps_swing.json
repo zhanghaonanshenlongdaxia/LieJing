@@ -1,0 +1,12 @@
+[
+  {
+    "wait": 3,
+    "eval": "(()=>{const g=__mh;const h=g.hunter;const m=g.monsters[0];m._setState('combat');m.cool=999;h.pos.set(m.pos.x+Math.sin(m.yaw)*3.2,0,m.pos.z+Math.cos(m.yaw)*3.2);h.yaw=Math.atan2(m.pos.x-h.pos.x,m.pos.z-h.pos.z);g.cam.locked=m;return {w:h.weaponType,drawn:h.drawn}})()",
+    "log": true
+  },
+  { "eval": "(()=>{window.__mh.input.tap('attack');return 1})()", "wait": 1, "shot": "swing1" },
+  { "eval": "(()=>{window.__mh.input.tap('attack');return 1})()", "wait": 1, "shot": "swing2" },
+  { "eval": "(()=>{const g=__mh;g.save.weapon='ls';g.applyGear();g.input.tap('attack');return 1})()", "wait": 1, "shot": "ls_swing" },
+  { "eval": "(()=>{const g=__mh;g.save.weapon='db';g.applyGear();g.input.tap('attack');return 1})()", "wait": 1, "shot": "db_swing" },
+  { "eval": "(()=>{const g=__mh;return {errors:g.errors,mhp:Math.round(g.monsters[0].hp),state:g.state}})()", "log": true }
+]

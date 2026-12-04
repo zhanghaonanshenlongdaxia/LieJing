@@ -1,0 +1,16 @@
+[
+  { "wait": 3, "eval": "(()=>{const g=__mh;const h=g.hunter;g.god=false;h.hp=30;h.itemIdx=0;h.useItem();return {state:h.state,hp:Math.round(h.hp)}})()", "log": true },
+  { "wait": 5, "eval": "(()=>{const g=__mh;const h=g.hunter;return {hp:Math.round(h.hp),potion:h.items[0].count,state:h.state}})()", "log": true },
+  { "eval": "(()=>{const g=__mh;const h=g.hunter;h.hp=30;h.itemIdx=1;h.useItem();return h.state})()", "log": true },
+  { "wait": 5, "eval": "(()=>{const g=__mh;const h=g.hunter;return {hp:Math.round(h.hp),mega:h.items[1].count,state:h.state}})()", "log": true },
+  { "eval": "(()=>{const g=__mh;const h=g.hunter;h.hp=60;h.itemIdx=2;h.useItem();return h.state})()", "log": true },
+  { "wait": 4, "eval": "(()=>{const g=__mh;const h=g.hunter;return {hp:Math.round(h.hp),ration:h.items[2].count,state:h.state}})()", "log": true },
+  { "eval": "(()=>{const g=__mh;const h=g.hunter;h.sharp=1;h.itemIdx=3;h.useItem();return {state:h.state,sharp:h.sharp}})()", "log": true },
+  { "wait": 6, "eval": "(()=>{const g=__mh;const h=g.hunter;return {sharp:h.sharp,max:h.maxSharp,state:h.state}})()", "log": true },
+  { "eval": "(()=>{const g=__mh;const h=g.hunter;h.itemIdx=4;h.useItem();return h.state})()", "log": true },
+  { "wait": 5, "eval": "(()=>{const g=__mh;const h=g.hunter;return {traps:g.combat.traps.length,trapCount:h.items[4].count,state:h.state}})()", "log": true },
+  { "eval": "(()=>{const g=__mh;const h=g.hunter;const m=g.monsters[0];h.pos.set(m.pos.x-2.5,0,m.pos.z-2.5);h.yaw=Math.atan2(m.pos.x-h.pos.x,m.pos.z-h.pos.z);h.itemIdx=5;h.useItem();return {state:h.state,mstate:m.state}})()", "log": true },
+  { "wait": 4, "eval": "(()=>{const g=__mh;const h=g.hunter;const m=g.monsters[0];return {bombs:g.combat.bombs.length,tranqCount:h.items[5].count,mstate:m.state,tranqN:m.tranqN}})()", "log": true },
+  { "eval": "(()=>{const g=__mh;const h=g.hunter;h.itemIdx=4;h.items[4].count=0;h.useItem();return {state:h.state,errors:g.errors}})()", "log": true },
+  { "wait": 2, "eval": "(()=>{const g=__mh;const h=g.hunter;return {state:h.state,errors:g.errors}})()", "log": true }
+]

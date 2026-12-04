@@ -1,0 +1,16 @@
+[
+  {
+    "wait": 3,
+    "eval": "(()=>{const g=__mh;const h=g.hunter;const m=g.monsters[0];window.__m=m;window.__hits=[];const od=g.combat.onDamage;g.combat.onDamage=(p,v,w,b)=>{window.__hits.push([Math.round(v),w?1:0,b?1:0]);if(od)od(p,v,w,b)};window.__place=(d)=>{h.pos.set(m.pos.x+Math.sin(m.yaw)*d,0,m.pos.z+Math.cos(m.yaw)*d);h.yaw=Math.atan2(m.pos.x-h.pos.x,m.pos.z-h.pos.z);};m.cool=999;m._setState('combat');window.__t=setInterval(()=>{g.input.tap('attack')},300);window.__place(3);return {w:h.weaponType,atk:h.atk,radius:m.radius}})()",
+    "log": true
+  },
+  { "wait": 5, "eval": "(()=>{const g=__mh;const m=window.__m;const r={d:3,hits:window.__hits.length,sum:window.__hits.reduce((a,b)=>a+b[0],0),hp:Math.round(m.hp),dist:+Math.hypot(m.pos.x-g.hunter.pos.x,m.pos.z-g.hunter.pos.z).toFixed(1),hstate:g.hunter.state};window.__hits=[];return r})()", "log": true },
+  { "eval": "(()=>{window.__place(4.5);return 1})()", "wait": 5 },
+  { "eval": "(()=>{const g=__mh;const m=window.__m;const r={d:4.5,hits:window.__hits.length,sum:window.__hits.reduce((a,b)=>a+b[0],0),hp:Math.round(m.hp),dist:+Math.hypot(m.pos.x-g.hunter.pos.x,m.pos.z-g.hunter.pos.z).toFixed(1),hstate:g.hunter.state};window.__hits=[];return r})()", "log": true },
+  { "eval": "(()=>{window.__place(6.5);return 1})()", "wait": 5 },
+  { "eval": "(()=>{const g=__mh;const m=window.__m;const r={d:6.5,hits:window.__hits.length,sum:window.__hits.reduce((a,b)=>a+b[0],0),hp:Math.round(m.hp),dist:+Math.hypot(m.pos.x-g.hunter.pos.x,m.pos.z-g.hunter.pos.z).toFixed(1),hstate:g.hunter.state};window.__hits=[];return r})()", "log": true },
+  { "eval": "(()=>{const g=__mh;g.save.weapon='ls';g.applyGear();window.__place(3);return {w:g.hunter.weaponType,atk:g.hunter.atk}})()", "log": true, "wait": 5 },
+  { "eval": "(()=>{const g=__mh;const m=window.__m;const r={w:'ls',d:3,hits:window.__hits.length,sum:window.__hits.reduce((a,b)=>a+b[0],0),hp:Math.round(m.hp),dist:+Math.hypot(m.pos.x-g.hunter.pos.x,m.pos.z-g.hunter.pos.z).toFixed(1)};window.__hits=[];return r})()", "log": true },
+  { "eval": "(()=>{const g=__mh;g.save.weapon='db';g.applyGear();window.__place(3);return {w:g.hunter.weaponType,atk:g.hunter.atk}})()", "log": true, "wait": 5 },
+  { "eval": "(()=>{const g=__mh;const m=window.__m;const r={w:'db',d:3,hits:window.__hits.length,sum:window.__hits.reduce((a,b)=>a+b[0],0),hp:Math.round(m.hp),dist:+Math.hypot(m.pos.x-g.hunter.pos.x,m.pos.z-g.hunter.pos.z).toFixed(1)};window.__hits=[];return r})()", "log": true }
+]

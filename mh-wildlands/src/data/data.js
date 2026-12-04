@@ -1,0 +1,193 @@
+// 游戏数据：锋利度、武器/防具、道具、素材、任务
+export const SHARP = [
+  { name: '红', color: '#d9534f', mul: 0.5 },
+  { name: '橙', color: '#e8893a', mul: 0.75 },
+  { name: '黄', color: '#e8c93a', mul: 0.95 },
+  { name: '绿', color: '#5fbf5f', mul: 1.0 },
+  { name: '蓝', color: '#4a9be8', mul: 1.06 },
+  { name: '白', color: '#f2f4f7', mul: 1.12 },
+  { name: '紫', color: '#b07be0', mul: 1.2 },
+];
+
+export const WEAPON_TYPES = {
+  gs: {
+    name: '大剑',
+    desc: '蓄力重击。出手慢、伤害极高，真蓄力斩可造成毁灭性打击。',
+    first: { attack: 'gs_overhead', special: 'gs_sweep' },
+    sharpLoss: 0.45,
+    rollCost: 24,
+    help: ['左键：蓄力斩（按住蓄力）', '右键：横扫斩', '冲刺中左键：肩撞（霸体）'],
+  },
+  ls: {
+    name: '太刀',
+    desc: '攻守兼备。命中积攒气刃槽，释放气刃斩提升练气等级。',
+    first: { attack: 'ls1', special: 'sp1' },
+    sharpLoss: 0.28,
+    rollCost: 20,
+    help: ['左键：四段连斩', '右键：气刃斩（消耗气刃槽）', '翻滚中右键：见切斩（反击）'],
+  },
+  db: {
+    name: '双刀',
+    desc: '鬼人化后连击如风，但会持续消耗耐力。',
+    first: { attack: 'db1', special: 'dbDemon' },
+    sharpLoss: 0.18,
+    rollCost: 16,
+    help: ['左键：六段连斩', '右键：鬼人化开关', '鬼人化中连段后右键：乱舞'],
+  },
+};
+
+export const WEAPON_TIERS = {
+  gs: [
+    { id: 'gs1', name: '骨制大剑', atk: 100, sharp: 3, cost: 0, mats: {} },
+    { id: 'gs2', name: '翠牙大剑', atk: 122, sharp: 4, cost: 1200, mats: { jagras_scale: 4, jagras_fang: 3 } },
+    { id: 'gs3', name: '暴颚大剑', atk: 146, sharp: 4, cost: 3200, mats: { anja_scale: 5, anja_fang: 3 } },
+    { id: 'gs4', name: '炎鳞大剑', atk: 172, sharp: 5, cost: 6800, mats: { rath_scale: 5, rath_plate: 1 } },
+    { id: 'gs5', name: '棘灭大剑', atk: 200, sharp: 6, cost: 12000, mats: { nerg_shell: 5, nerg_horn: 2, nerg_gem: 1 } },
+  ],
+  ls: [
+    { id: 'ls1', name: '骨制太刀', atk: 92, sharp: 3, cost: 0, mats: {} },
+    { id: 'ls2', name: '翠牙太刀', atk: 112, sharp: 4, cost: 1200, mats: { jagras_scale: 4, jagras_fang: 3 } },
+    { id: 'ls3', name: '暴颚太刀', atk: 134, sharp: 4, cost: 3200, mats: { anja_scale: 5, anja_fang: 3 } },
+    { id: 'ls4', name: '炎鳞太刀', atk: 158, sharp: 5, cost: 6800, mats: { rath_scale: 5, rath_plate: 1 } },
+    { id: 'ls5', name: '棘灭太刀', atk: 184, sharp: 6, cost: 12000, mats: { nerg_shell: 5, nerg_horn: 2, nerg_gem: 1 } },
+  ],
+  db: [
+    { id: 'db1', name: '骨制双刀', atk: 118, sharp: 3, cost: 0, mats: {} },
+    { id: 'db2', name: '翠牙双刀', atk: 144, sharp: 4, cost: 1200, mats: { jagras_scale: 4, jagras_fang: 3 } },
+    { id: 'db3', name: '暴颚双刀', atk: 170, sharp: 4, cost: 3200, mats: { anja_scale: 5, anja_fang: 3 } },
+    { id: 'db4', name: '炎鳞双刀', atk: 202, sharp: 5, cost: 6800, mats: { rath_scale: 5, rath_plate: 1 } },
+    { id: 'db5', name: '棘灭双刀', atk: 234, sharp: 6, cost: 12000, mats: { nerg_shell: 5, nerg_horn: 2, nerg_gem: 1 } },
+  ],
+};
+
+export const ARMOR_TIERS = [
+  { id: 'a1', name: '猎人皮甲', def: 100, cost: 0, mats: {} },
+  { id: 'a2', name: '翠牙铠甲', def: 118, cost: 1500, mats: { jagras_scale: 5, jagras_fang: 2 } },
+  { id: 'a3', name: '暴颚铠甲', def: 140, cost: 3600, mats: { anja_scale: 5, anja_fang: 3, anja_plate: 1 } },
+  { id: 'a4', name: '炎鳞铠甲', def: 165, cost: 7500, mats: { rath_scale: 6, rath_shell: 3, rath_plate: 1 } },
+  { id: 'a5', name: '棘灭铠甲', def: 195, cost: 13000, mats: { nerg_shell: 6, nerg_horn: 2, nerg_gem: 1 } },
+];
+
+export const ITEMS = {
+  potion: { name: '回复药', desc: '回复约 40 点体力', count: 8, heal: 40, time: 1.3, sfx: 'drink' },
+  mega: { name: '回复药·大', desc: '回复约 90 点体力', count: 3, heal: 90, time: 1.3, sfx: 'drink' },
+  ration: { name: '携行食料', desc: '回复约 25 点体力，动作更快', count: 5, heal: 25, time: 0.8, sfx: 'eat' },
+  whetstone: { name: '砥石', desc: '恢复武器锋利度', count: Infinity, time: 2.0, sfx: 'sharpen' },
+  trap: { name: '落穴陷阱', desc: '布置陷阱，困住大型怪物', count: 1, time: 1.0, sfx: 'trap_set' },
+  tranq: { name: '捕获用麻醉玉', desc: '令怪物昏睡；配合陷阱即可捕获', count: 3, time: 0.7, sfx: 'throw' },
+};
+export const ITEM_ORDER = ['potion', 'mega', 'ration', 'whetstone', 'trap', 'tranq'];
+
+export const MATERIALS = {
+  jagras_scale: { name: '翠牙龙的鳞', rarity: 1 },
+  jagras_fang: { name: '翠牙龙的牙', rarity: 1 },
+  jagras_tail: { name: '翠牙龙的尾巴', rarity: 2 },
+  anja_scale: { name: '暴颚龙的鳞', rarity: 2 },
+  anja_fang: { name: '暴颚龙的牙', rarity: 2 },
+  anja_plate: { name: '暴颚龙的逆鳞', rarity: 4 },
+  rath_scale: { name: '炎鳞飞龙的鳞', rarity: 3 },
+  rath_shell: { name: '炎鳞飞龙的壳', rarity: 3 },
+  rath_plate: { name: '炎鳞飞龙的逆鳞', rarity: 4 },
+  rath_tail: { name: '炎鳞飞龙的尾巴', rarity: 3 },
+  nerg_shell: { name: '棘灭龙的壳', rarity: 4 },
+  nerg_horn: { name: '棘灭龙的尖角', rarity: 4 },
+  nerg_tail: { name: '棘灭龙的尾巴', rarity: 4 },
+  nerg_gem: { name: '棘灭龙的天鳞', rarity: 5 },
+};
+
+export const SPECIES_NAME = {
+  jagras: '翠牙龙',
+  anja: '暴颚龙',
+  rath: '炎鳞飞龙',
+  nerg: '棘灭龙',
+};
+
+// 报酬：基础素材 + 部位破坏/断尾额外素材在结算时追加
+export const QUESTS = [
+  {
+    id: 'q1',
+    rank: 1,
+    name: '翠牙龙的午后',
+    type: 'hunt',
+    targets: [{ species: 'jagras', count: 1 }],
+    time: 50 * 60,
+    money: 600,
+    desc: '一头翠牙龙在营地北面的林间空地徘徊。趁它还没发现你，先磨好刀。',
+    rewards: { jagras_scale: 3, jagras_fang: 2 },
+    arena: 'A',
+  },
+  {
+    id: 'q2',
+    rank: 2,
+    name: '活捉翠牙龙',
+    type: 'capture',
+    targets: [{ species: 'jagras', count: 1, capture: true }],
+    time: 50 * 60,
+    money: 900,
+    desc: '用落穴陷阱困住翠牙龙，再投掷麻醉玉将其捕获。陷阱与麻醉玉可在补给箱补充。',
+    rewards: { jagras_scale: 4, jagras_fang: 3, jagras_tail: 1 },
+    arena: 'A',
+  },
+  {
+    id: 'q3',
+    rank: 3,
+    name: '暴颚龙来袭',
+    type: 'hunt',
+    targets: [{ species: 'anja', count: 1 }],
+    time: 50 * 60,
+    money: 2600,
+    desc: '体型庞大的暴颚龙占据了大湖南岸。它的后腿是弱点，打瘸后会让它倒地。',
+    rewards: { anja_scale: 4, anja_fang: 3 },
+    arena: 'B',
+  },
+  {
+    id: 'q4',
+    rank: 4,
+    name: '林海的主人',
+    type: 'hunt',
+    targets: [{ species: 'rath', count: 1 }],
+    time: 50 * 60,
+    money: 4800,
+    desc: '炎鳞飞龙在东侧的高地筑巢。留意它的火焰吐息与俯冲攻击。',
+    rewards: { rath_scale: 4, rath_shell: 3 },
+    arena: 'C',
+  },
+  {
+    id: 'q5',
+    rank: 5,
+    name: '破坏的象征',
+    type: 'hunt',
+    targets: [{ species: 'nerg', count: 1 }],
+    time: 50 * 60,
+    money: 9000,
+    desc: '古龙种的棘灭龙出现在北方的巢穴。它的尖角会再生，越战越凶。',
+    rewards: { nerg_shell: 4, nerg_horn: 2 },
+    arena: 'D',
+  },
+  {
+    id: 'q6',
+    rank: 6,
+    name: '双王的盛宴',
+    type: 'hunt',
+    targets: [{ species: 'rath', count: 1 }, { species: 'nerg', count: 1 }],
+    time: 50 * 60,
+    money: 15000,
+    desc: '两头霸主同时现身。这是猎人的终极试炼。',
+    rewards: { rath_scale: 3, rath_plate: 1, nerg_shell: 3, nerg_gem: 1 },
+    arena: 'C',
+  },
+];
+
+export function defaultSave() {
+  return {
+    money: 0,
+    weapon: 'gs',
+    tier: { gs: 0, ls: 0, db: 0 },
+    armor: 0,
+    mats: {},
+    cleared: {},
+    items: { potion: 8, mega: 3, ration: 5, trap: 1, tranq: 3 },
+    options: { sens: 1, invertY: false, master: 0.8, sfx: 0.9, music: 0.6, ambience: 0.7, shake: 1, quality: 'high' },
+    stats: { hunts: 0, time: 0, faints: 0 },
+  };
+}

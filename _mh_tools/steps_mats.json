@@ -1,0 +1,4 @@
+[
+  { "wait": 3, "eval": "(()=>{const g=__mh;const m=g.monsters[0];m.hp=1;m.takeHit({part:'body',power:60,dmgType:'sever',sharp:5});return {phase:g.phase,rewards:g.quest.rewards}})()", "log": true },
+  { "wait": 14, "eval": "(()=>{const g=__mh;return {state:g.state,phase:g.phase,phaseT:g.phaseT,huntMats:g.huntMats,saveMats:g.save.mats,money:g.save.money,errors:g.errors}})()", "log": true }
+]

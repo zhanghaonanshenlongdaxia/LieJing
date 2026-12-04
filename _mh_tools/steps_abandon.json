@@ -1,0 +1,6 @@
+[
+  { "wait": 3, "eval": "(()=>{const g=__mh;g.openPause();const b=document.querySelector('[data-a=abandon]');const r=b.getBoundingClientRect();const cx=r.left+r.width/2,cy=r.top+r.height/2;const top=document.elementFromPoint(cx,cy);return {rect:[Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)],top:top?top.tagName+'.'+top.className+'|'+top.dataset.a:null,paused:g.paused}})()", "log": true },
+  { "eval": "(()=>{const g=__mh;document.querySelector('[data-a=abandon]').click();return {phase:g.phase,paused:g.paused,menu:!!g.hud.menu,reason:g.failReason}})()", "log": true },
+  { "wait": 2, "eval": "(()=>{const g=__mh;return {phase:g.phase,paused:g.paused,menu:!!g.hud.menu,state:g.state}})()", "log": true },
+  { "wait": 8, "eval": "(()=>{const g=__mh;return {state:g.state,phase:g.phase,menu:!!g.hud.menu}})()", "log": true }
+]

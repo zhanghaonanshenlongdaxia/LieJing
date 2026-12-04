@@ -1,0 +1,18 @@
+[
+  { "name": "swing_light", "seconds": 2, "seed": 1101, "prompt": "fast light sword swing whoosh through air, short, game sound effect" },
+  { "name": "swing_light_2", "seconds": 2, "seed": 1102, "prompt": "quick thin blade swipe whoosh, airy, short, game sound effect" },
+  { "name": "swing_heavy", "seconds": 2, "seed": 1103, "prompt": "heavy greatsword swing whoosh through air, deep and powerful, short, game sound effect" },
+  { "name": "swing_heavy_2", "seconds": 2, "seed": 1104, "prompt": "massive blade swing, low whoosh with air pressure, short, game sound effect" },
+  { "name": "swing_spin", "seconds": 2, "seed": 1105, "prompt": "rapid double blade spin whoosh, fast airy swishes, short, game sound effect" },
+  { "name": "hit_light", "seconds": 2, "seed": 1106, "prompt": "sharp blade slicing flesh, wet slice impact, short, game sound effect" },
+  { "name": "hit_light_2", "seconds": 2, "seed": 1107, "prompt": "knife slash cutting through skin, quick slice, short, game sound effect" },
+  { "name": "hit_heavy", "seconds": 2, "seed": 1108, "prompt": "heavy blade smashing into monster hide, meaty thud impact, short, game sound effect" },
+  { "name": "hit_heavy_2", "seconds": 2, "seed": 1109, "prompt": "crushing blow impact on thick hide, deep punchy hit, short, game sound effect" },
+  { "name": "hit_weak", "seconds": 2, "seed": 1110, "prompt": "blade striking a weak point, crunchy crack impact, short, game sound effect" },
+  { "name": "hit_blunt", "seconds": 2, "seed": 1111, "prompt": "dull blunt thud impact, heavy blunt hit, short, game sound effect" },
+  { "name": "hit_bounce", "seconds": 2, "seed": 1112, "prompt": "metal blade bouncing off hard scales, metallic clang, short, game sound effect" },
+  { "name": "guard", "seconds": 2, "seed": 1113, "prompt": "metal shield block clang, short, game sound effect" },
+  { "name": "part_break", "seconds": 2, "seed": 1114, "prompt": "bone and shell cracking apart, crunchy break, short, game sound effect" },
+  { "name": "tail_cut", "seconds": 2, "seed": 1115, "prompt": "blade slicing through a thick tail, wet slice then thud, short, game sound effect" },
+  { "name": "bite", "seconds": 2, "seed": 1116, "prompt": "monster jaws snapping shut, sharp bite snap, short, monster sound effect" }
+]

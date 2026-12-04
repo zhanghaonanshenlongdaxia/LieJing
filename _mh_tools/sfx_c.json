@@ -1,0 +1,14 @@
+[
+  { "name": "drink", "seconds": 3, "seed": 1301, "prompt": "drinking a potion, gulps, liquid swallowing, short, game sound effect" },
+  { "name": "eat", "seconds": 3, "seed": 1302, "prompt": "biting and chewing food, crunchy bites, short, game sound effect" },
+  { "name": "sharpen", "seconds": 3, "seed": 1303, "prompt": "sharpening a blade on a whetstone, scraping metal strokes, game sound effect" },
+  { "name": "trap_set", "seconds": 2, "seed": 1304, "prompt": "setting a trap, mechanical click and rope tension, short, game sound effect" },
+  { "name": "trap_snap", "seconds": 2, "seed": 1305, "prompt": "trap snapping shut, sharp metallic snap, short, game sound effect" },
+  { "name": "tranq", "seconds": 3, "seed": 1306, "prompt": "sleeping gas hiss, soft airy burst, short, game sound effect" },
+  { "name": "levelup", "seconds": 3, "seed": 1307, "prompt": "short triumphant chime, bright bell arpeggio, game UI sound", "neg": "speech, vocals, drums, distortion" },
+  { "name": "ui_ok", "seconds": 2, "seed": 1308, "prompt": "short soft UI confirm blip, clean and simple, game interface sound", "neg": "speech, vocals, drums, long reverb" },
+  { "name": "ui_back", "seconds": 2, "seed": 1309, "prompt": "short soft UI cancel blip, lower pitch, clean, game interface sound", "neg": "speech, vocals, drums, long reverb" },
+  { "name": "forge", "seconds": 3, "seed": 1310, "prompt": "hammer striking metal on an anvil, three ringing hits, game sound effect" },
+  { "name": "quest_clear", "seconds": 4, "seed": 1311, "prompt": "short triumphant fanfare, brass and strings, heroic game jingle", "neg": "speech, vocals, singing" },
+  { "name": "quest_fail", "seconds": 4, "seed": 1312, "prompt": "short somber descending failure jingle, low strings, game jingle", "neg": "speech, vocals, singing" }
+]

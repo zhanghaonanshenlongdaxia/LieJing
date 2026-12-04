@@ -1,0 +1,16 @@
+[
+  { "name": "step", "seconds": 2, "seed": 1201, "prompt": "single footstep on grass and dirt, soft, short, game sound effect" },
+  { "name": "step_2", "seconds": 2, "seed": 1202, "prompt": "single boot step on dry ground, soft crunch, short, game sound effect" },
+  { "name": "step_water", "seconds": 2, "seed": 1203, "prompt": "single footstep splashing in shallow water, short, game sound effect" },
+  { "name": "step_heavy", "seconds": 2, "seed": 1204, "prompt": "heavy monster footstep thud on ground, deep impact, short, game sound effect" },
+  { "name": "step_heavy_2", "seconds": 2, "seed": 1205, "prompt": "giant creature stomp, ground shaking thud, short, game sound effect" },
+  { "name": "roll", "seconds": 2, "seed": 1206, "prompt": "cloth and leather armor rustle of a quick dodge roll on dirt, short, game sound effect" },
+  { "name": "land", "seconds": 2, "seed": 1207, "prompt": "jumping landing thud on dirt, short, game sound effect" },
+  { "name": "player_hurt", "seconds": 2, "seed": 1208, "prompt": "short male grunt of pain, hit reaction, game sound effect" },
+  { "name": "player_down", "seconds": 3, "seed": 1209, "prompt": "body falling to the ground with armor clatter, heavy thud, game sound effect" },
+  { "name": "charge", "seconds": 3, "seed": 1210, "prompt": "large monster charging forward, rumbling heavy footsteps, game sound effect" },
+  { "name": "slam", "seconds": 3, "seed": 1211, "prompt": "massive body slam into the ground, heavy impact with debris, game sound effect" },
+  { "name": "wing", "seconds": 3, "seed": 1212, "prompt": "large leathery wing flap whoosh, heavy wing beat, game sound effect" },
+  { "name": "throw", "seconds": 2, "seed": 1213, "prompt": "throwing a small object, quick whoosh, short, game sound effect" },
+  { "name": "carve", "seconds": 3, "seed": 1214, "prompt": "knife cutting and carving into thick hide, wet slicing, game sound effect" }
+]

@@ -1,0 +1,11 @@
+{
+  "1": { "class_type": "CheckpointLoaderSimple", "inputs": { "ckpt_name": "stable_audio_3_medium.safetensors" } },
+  "2": { "class_type": "CLIPLoader", "inputs": { "clip_name": "t5gemma_b_b_ul2.safetensors", "type": "stable_audio" } },
+  "3": { "class_type": "CLIPTextEncode", "inputs": { "text": "heavy sword whoosh through air, short, punchy, game sound effect", "clip": ["2", 0] } },
+  "4": { "class_type": "CLIPTextEncode", "inputs": { "text": "music, melody, speech, vocals", "clip": ["2", 0] } },
+  "5": { "class_type": "ConditioningStableAudio", "inputs": { "positive": ["3", 0], "negative": ["4", 0], "seconds_start": 0, "seconds_total": 4 } },
+  "6": { "class_type": "EmptyLatentAudio", "inputs": { "seconds": 4, "batch_size": 1 } },
+  "7": { "class_type": "KSampler", "inputs": { "model": ["1", 0], "seed": 1234, "steps": 40, "cfg": 6, "sampler_name": "dpmpp_2m", "scheduler": "karras", "positive": ["5", 0], "negative": ["5", 1], "latent_image": ["6", 0], "denoise": 1 } },
+  "8": { "class_type": "VAEDecodeAudio", "inputs": { "samples": ["7", 0], "vae": ["1", 2] } },
+  "9": { "class_type": "SaveAudio", "inputs": { "audio": ["8", 0], "filename_prefix": "sfx/mh_test" } }
+}

@@ -1,0 +1,32 @@
+[
+  {
+    "eval": "(()=>{const g=__mh; g.save.weapon='db'; g.save.tier.db=1; g.applyGear(); g.startQuest('q4'); const m=g.monsters[0]; g.hunter.pos.set(m.pos.x-9,0,m.pos.z-9); g.cam.locked=m; m._setState('combat'); m.cool=99; return [m.id, g.q.bloom]})()",
+    "log": true,
+    "wait": 5,
+    "shot": "rath"
+  },
+  { "eval": "(()=>{const g=__mh; const m=g.monsters[0]; m._startAttack(m.attacks.dive); return 1})()", "wait": 3, "shot": "rath_air" },
+  { "wait": 3, "shot": "rath_dive" },
+  { "eval": "(()=>{const g=__mh; const m=g.monsters[0]; m._startAttack(m.attacks.fireball); return 1})()", "wait": 3, "shot": "rath_fire" },
+  {
+    "eval": "(()=>{const g=__mh; g.startQuest('q3'); const m=g.monsters[0]; g.hunter.pos.set(m.pos.x-10,0,m.pos.z-10); g.cam.locked=m; m._setState('combat'); m.cool=99; m._startAttack(m.attacks.fireBreath); return m.id})()",
+    "log": true,
+    "wait": 5,
+    "shot": "anja"
+  },
+  {
+    "eval": "(()=>{const g=__mh; g.startQuest('q6'); const m=g.monsters[0]; g.hunter.pos.set(m.pos.x-12,0,m.pos.z-12); g.cam.locked=m; m._setState('combat'); m.cool=99; m._startAttack(m.attacks.hornRush); return m.id})()",
+    "log": true,
+    "wait": 5,
+    "shot": "nerg"
+  },
+  {
+    "eval": "(()=>{const g=__mh; g.startQuest('q2'); const m=g.monsters[0]; m.fled=true; m._setState('combat'); m.cool=99; g.hunter.pos.set(m.pos.x-8,0,m.pos.z-8); g.cam.locked=m; g.combat.addTrap(m.pos); return 1})()",
+    "wait": 4,
+    "shot": "trap"
+  },
+  { "eval": "(()=>{const g=__mh; const m=g.monsters[0]; g.combat.addBomb(m.pos); return m.state})()", "log": true, "wait": 2 },
+  { "eval": "(()=>{const g=__mh; const m=g.monsters[0]; g.combat.addBomb(m.pos); return m.state})()", "log": true, "wait": 3 },
+  { "eval": "(()=>{const g=__mh; return {phase:g.phase, st:g.monsters[0].state}})()", "log": true, "wait": 10, "shot": "capture_result" },
+  { "eval": "(()=>{const g=__mh; return {state:g.state, menu:!!g.hud.menu, money:g.save.money, mats:g.save.mats}})()", "log": true }
+]

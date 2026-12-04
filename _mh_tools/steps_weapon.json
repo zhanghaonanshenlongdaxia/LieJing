@@ -1,0 +1,21 @@
+[
+  {
+    "wait": 6,
+    "eval": "(()=>{const g=__mh;g.speed=0;const ui=document.getElementById('ui');if(ui)ui.style.display='none';window.__w=(type,ox,oy,oz,ty)=>{const g=__mh;const h=g.hunter;h.setWeapon(type,0,0);h.drawn=true;for(let i=0;i<40;i++)h.update(0.016,h.yaw);const grp=h.rig.weapon.group;grp.updateWorldMatrix(true,true);const p=grp.position.clone();grp.getWorldPosition(p);const c=g.camera;c.position.set(p.x+ox,p.y+oy,p.z+oz);c.lookAt(p.x,p.y+ty,p.z);c.updateMatrixWorld();g.world.update(0.016,c.position,h.pos,g.fx);return {type,p:p.toArray().map(v=>+v.toFixed(2)),start:h.rig.bladeStart,end:h.rig.bladeEnd,err:g.errors};};return __w('gs',1.5,0.5,1.5,0.5)})()",
+    "log": true,
+    "wait": 2,
+    "shot": "gs"
+  },
+  {
+    "eval": "(()=>__w('ls',1.5,0.5,1.5,0.5))()",
+    "log": true,
+    "wait": 2,
+    "shot": "ls"
+  },
+  {
+    "eval": "(()=>__w('db',1.1,0.4,1.1,0.2))()",
+    "log": true,
+    "wait": 2,
+    "shot": "db"
+  }
+]

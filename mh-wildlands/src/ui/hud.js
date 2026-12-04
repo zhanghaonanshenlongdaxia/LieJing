@@ -1,0 +1,550 @@
+// HUD 与菜单：全部用 DOM 构建
+import { SHARP, WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, ITEMS, MATERIALS, SPECIES_NAME } from '../data/data.js';
+import { clamp } from '../core/utils.js';
+
+const el = (tag, cls, html) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html !== undefined) e.innerHTML = html;
+  return e;
+};
+const fmtTime = (s) => {
+  s = Math.max(0, Math.floor(s));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+};
+const matChip = (id, have) => {
+  const m = MATERIALS[id];
+  const ok = have === undefined || have >= 1;
+  return `<span class="mat r${m.rarity} ${have === undefined ? '' : ok ? 'ok' : 'no'}">${m.name}${have === undefined ? '' : ` ×${have}`}</span>`;
+};
+
+export class HUD {
+  constructor(root) {
+    this.root = root;
+    this.project = null;
+    this.last = {};
+    this.menu = null;
+    this._build();
+  }
+
+  _build() {
+    const r = this.root;
+    this.hud = el('div', 'hud hidden');
+    this.hud.innerHTML = `
+      <div class="vignette"></div>
+      <div class="hud-tl">
+        <div class="bar hp"><b></b><i></i></div>
+        <div class="bar st"><i></i></div>
+        <div class="bar sharp"><i></i></div>
+        <div class="bar spirit"><i></i><span class="spirit-lv"></span></div>
+        <div class="wpn-name"></div>
+      </div>
+      <div class="monster-bar" style="opacity:0">
+        <div class="nm"></div>
+        <div class="bar"><b></b><i></i></div>
+      </div>
+      <div class="hud-tr">
+        <div class="timer">00:00</div>
+        <div class="faints"></div>
+        <div class="objective"></div>
+        <div class="minimap"><canvas width="168" height="168"></canvas></div>
+      </div>
+      <div class="hud-bl"></div>
+      <div class="hud-br">
+        <div class="item-name"></div>
+        <div class="items"></div>
+      </div>
+      <div class="reticle"></div>
+      <div class="notify"></div>
+      <div class="prompt hidden"></div>
+      <div class="banner"><h2></h2><p></p></div>
+      <div class="hint"></div>`;
+    r.appendChild(this.hud);
+    const q = (s) => this.hud.querySelector(s);
+    this.e = {
+      hp: q('.bar.hp'),
+      hpFill: q('.bar.hp > i'),
+      hpLag: q('.bar.hp > b'),
+      st: q('.bar.st'),
+      stFill: q('.bar.st > i'),
+      sharpFill: q('.bar.sharp > i'),
+      spirit: q('.bar.spirit'),
+      spiritFill: q('.bar.spirit > i'),
+      spiritLv: q('.spirit-lv'),
+      wpn: q('.wpn-name'),
+      mbar: q('.monster-bar'),
+      mname: q('.monster-bar .nm'),
+      mfill: q('.monster-bar .bar > i'),
+      mlag: q('.monster-bar .bar > b'),
+      timer: q('.timer'),
+      faints: q('.faints'),
+      objective: q('.objective'),
+      map: q('.minimap canvas'),
+      help: q('.hud-bl'),
+      itemName: q('.item-name'),
+      items: q('.items'),
+      reticle: q('.reticle'),
+      notify: q('.notify'),
+      prompt: q('.prompt'),
+      banner: q('.banner'),
+      bannerH: q('.banner h2'),
+      bannerP: q('.banner p'),
+      vignette: q('.vignette'),
+      hint: q('.hint'),
+    };
+    this.mapCtx = this.e.map.getContext('2d');
+    this.itemEls = [];
+    for (let i = 0; i < 6; i++) {
+      const d = el('div', 'item', `<span class="k">${i + 1}</span><span class="n"></span><span class="c"></span>`);
+      this.e.items.appendChild(d);
+      this.itemEls.push(d);
+    }
+    this.dmgLayer = el('div');
+    this.dmgLayer.style.cssText = 'position:absolute;inset:0;overflow:hidden';
+    this.hud.appendChild(this.dmgLayer);
+    this.fadeEl = el('div', 'fade');
+    r.appendChild(this.fadeEl);
+    this.menuHost = el('div');
+    r.appendChild(this.menuHost);
+    this.loading = el('div', 'loading', '<h1>猎境</h1><p>WILDLANDS</p><p class="ld">正在生成世界…</p>');
+    r.appendChild(this.loading);
+
+    window.addEventListener('keydown', (e) => {
+      if (!this.menu) return;
+      const f = [...this.menu.querySelectorAll('button, [tabindex="0"]')].filter((x) => !x.disabled);
+      if (!f.length) return;
+      const i = f.indexOf(document.activeElement);
+      const dir = { ArrowDown: 1, ArrowRight: 1, KeyS: 1, KeyD: 1, ArrowUp: -1, ArrowLeft: -1, KeyW: -1, KeyA: -1 }[e.code];
+      if (dir) {
+        e.preventDefault();
+        const n = i < 0 ? 0 : (i + dir + f.length) % f.length;
+        f[n].focus();
+      } else if ((e.code === 'Enter' || e.code === 'Space') && i >= 0 && document.activeElement.tagName !== 'BUTTON') {
+        e.preventDefault();
+        document.activeElement.click();
+      }
+    });
+  }
+
+  setProjector(fn) {
+    this.project = fn;
+  }
+
+  setLoading(text) {
+    this.loading.querySelector('.ld').textContent = text;
+  }
+
+  hideLoading() {
+    this.loading.remove();
+  }
+
+  setFade(a) {
+    this.fadeEl.style.opacity = a;
+  }
+
+  // ------------------------------------------------------------ 菜单
+  _open(cls, html) {
+    this.closeMenu();
+    const m = el('div', `menu ${cls || ''}`, html);
+    this.menuHost.appendChild(m);
+    this.menu = m;
+    const first = m.querySelector('.btn.primary, .quest:not(.locked), .btn');
+    if (first) first.focus();
+    return m;
+  }
+
+  closeMenu() {
+    if (this.menu) {
+      this.menu.remove();
+      this.menu = null;
+    }
+  }
+
+  get menuOpen() {
+    return !!this.menu;
+  }
+
+  showTitle({ hasSave, onStart, onHelp }) {
+    const m = this._open(
+      'clear',
+      `<div class="panel narrow center">
+        <h1>猎境<small>WILDLANDS</small></h1>
+        <p class="sub">程序化生成的狩猎动作游戏 · 全部内容由代码实时生成</p>
+        <div class="mt"><button class="btn primary" data-a="start">${hasSave ? '继续狩猎' : '开始狩猎'}</button></div>
+        <div class="mt"><button class="btn" data-a="help">操作说明</button></div>
+        <p class="sub mt" style="font-size:12px">点击画面锁定鼠标 · 支持手柄</p>
+      </div>`
+    );
+    m.querySelector('[data-a=start]').onclick = onStart;
+    m.querySelector('[data-a=help]').onclick = onHelp;
+  }
+
+  showBoard({ quests, save, onAccept, onSmithy, onHelp, onReset }) {
+    const list = quests
+      .map((q) => {
+        const unlocked = q.rank === 1 || save.cleared[`q${q.rank - 1}`] || q.rank <= Object.keys(save.cleared).length + 1;
+        const done = !!save.cleared[q.id];
+        const tg = q.targets.map((t) => `${SPECIES_NAME[t.species]}${t.capture ? '（捕获）' : ''} ×${t.count}`).join('、');
+        const rw = Object.keys(q.rewards)
+          .map((k) => matChip(k))
+          .join('');
+        return `<div class="quest ${unlocked ? '' : 'locked'}" tabindex="0" data-q="${q.id}">
+          <div class="rk">${q.rank}</div>
+          <div class="grow">
+            <div class="tt">${q.name}${q.type === 'capture' ? '<span class="tag cap">捕获</span>' : ''}</div>
+            <div class="ds">${q.desc}</div>
+            <div class="ds">目标：${tg} · 报酬 ${q.money} 金</div>
+            <div class="mats">${rw}</div>
+          </div>
+          <div class="st ${done ? 'done' : ''}">${done ? '已达成' : unlocked ? '可承接' : '未解锁'}</div>
+        </div>`;
+      })
+      .join('');
+    const m = this._open(
+      '',
+      `<div class="panel">
+        <h2>任务板</h2>
+        <div class="row"><div class="grow sub" style="text-align:left">猎人：${save.stats.hunts} 次狩猎 · 累计 ${fmtTime(save.stats.time)} · 资金 <b class="money">${save.money} 金</b></div>
+          <button class="btn small" data-a="smithy">铁匠铺</button>
+          <button class="btn small" data-a="help">操作说明</button>
+          <button class="btn small" data-a="reset">重置存档</button></div>
+        <h3>委托</h3>
+        ${list}
+      </div>`
+    );
+    m.querySelectorAll('.quest').forEach((d) => {
+      if (d.classList.contains('locked')) return;
+      d.onclick = () => onAccept(d.dataset.q);
+    });
+    m.querySelector('[data-a=smithy]').onclick = onSmithy;
+    m.querySelector('[data-a=help]').onclick = onHelp;
+    m.querySelector('[data-a=reset]').onclick = onReset;
+  }
+
+  showSmithy({ save, onBuy, onEquip, onClose }) {
+    let tab = save.weapon;
+    const render = () => {
+      const tiers = WEAPON_TIERS[tab];
+      const owned = (t, i) => (t === 'armor' ? save.armor >= i : save.tier[t] >= i);
+      const rows = tiers
+        .map((w, i) => {
+          const cur = tab === 'armor' ? save.armor === i : save.weapon === tab && save.tier[tab] === i;
+          const mats = Object.keys(w.mats)
+            .map((k) => matChip(k, save.mats[k] || 0))
+            .join('');
+          const can = owned(tab, i) || (save.money >= w.cost && Object.keys(w.mats).every((k) => (save.mats[k] || 0) >= w.mats[k]));
+          return `<div class="gear ${cur ? 'cur' : ''}">
+            <div class="grow"><div class="nm">${w.name}${cur ? '<span class="tag">装备中</span>' : ''}</div>
+              <div class="stat">${tab === 'armor' ? `防御 <b>${w.def}</b>` : `攻击 <b>${w.atk}</b> · 锋利度 <b>${SHARP[w.sharp].name}</b>`}</div>
+              ${mats ? `<div class="mats">${mats}</div>` : ''}</div>
+            <div class="stat">${w.cost ? `${w.cost} 金` : '初始'}</div>
+            <button class="btn small ${owned(tab, i) ? '' : 'primary'}" data-i="${i}" ${can ? '' : 'disabled'}>${owned(tab, i) ? '装备' : '锻造'}</button>
+          </div>`;
+        })
+        .join('');
+      const m = this._open(
+        '',
+        `<div class="panel">
+          <h2>铁匠铺 <span class="money" style="float:right;font-size:16px">${save.money} 金</span></h2>
+          <div class="tabs">
+            ${['gs', 'ls', 'db']
+              .map((t) => `<div class="tab ${tab === t ? 'on' : ''}" tabindex="0" data-t="${t}">${WEAPON_TYPES[t].name}</div>`)
+              .join('')}
+            <div class="tab ${tab === 'armor' ? 'on' : ''}" tabindex="0" data-t="armor">防具</div>
+          </div>
+          <p class="sub" style="text-align:left">${tab === 'armor' ? '防具可减轻受到的伤害。' : WEAPON_TYPES[tab].desc}</p>
+          ${rows}
+          <h3>持有素材</h3>
+          <div class="mats">${Object.keys(MATERIALS)
+            .filter((k) => save.mats[k] > 0)
+            .map((k) => matChip(k, save.mats[k]))
+            .join('') || '<span class="stat">暂无素材，去狩猎吧。</span>'}</div>
+          <div class="center mt"><button class="btn primary" data-a="close">返回</button></div>
+        </div>`
+      );
+      m.querySelectorAll('.tab').forEach((d) => {
+        d.onclick = () => {
+          tab = d.dataset.t;
+          render();
+        };
+      });
+      m.querySelectorAll('[data-i]').forEach((b) => {
+        b.onclick = () => {
+          const i = +b.dataset.i;
+          if (owned(tab, i)) onEquip(tab, i);
+          else onBuy(tab, i);
+          render();
+        };
+      });
+      m.querySelector('[data-a=close]').onclick = onClose;
+    };
+    render();
+  }
+
+  showResult({ success, quest, money, mats, time, faints, reason, onNext }) {
+    const chips = Object.keys(mats)
+      .map((k) => matChip(k, mats[k]))
+      .join('');
+    const m = this._open(
+      '',
+      `<div class="panel narrow center">
+        <h2 style="color:${success ? 'var(--gold2)' : '#ff8a7a'}">${success ? '任务完成' : '任务失败'}</h2>
+        <p><b>${quest.name}</b></p>
+        ${reason ? `<p class="sub">${reason}</p>` : ''}
+        <p class="sub">用时 ${fmtTime(time)} · 力尽 ${faints} 次</p>
+        ${success ? `<h3>报酬</h3><p class="money">${money} 金</p>` : ''}
+        <h3>获得素材</h3>
+        <div class="mats" style="justify-content:center">${chips || '<span class="stat">无</span>'}</div>
+        <div class="mt"><button class="btn primary" data-a="next">返回任务板</button></div>
+      </div>`
+    );
+    m.querySelector('[data-a=next]').onclick = onNext;
+  }
+
+  showPause({ options, onResume, onAbandon, onHelp, onChange, inHunt }) {
+    const o = options;
+    const m = this._open(
+      '',
+      `<div class="panel narrow">
+        <h2>暂停</h2>
+        <div class="center"><button class="btn primary" data-a="resume">继续</button></div>
+        <h3>选项</h3>
+        <div class="opt"><label>视角灵敏度</label><input type="range" min="0.3" max="2.5" step="0.05" value="${o.sens}" data-o="sens"></div>
+        <div class="opt"><label>反转 Y 轴</label><input type="checkbox" ${o.invertY ? 'checked' : ''} data-o="invertY"></div>
+        <div class="opt"><label>主音量</label><input type="range" min="0" max="1" step="0.05" value="${o.master}" data-o="master"></div>
+        <div class="opt"><label>音乐</label><input type="range" min="0" max="1" step="0.05" value="${o.music}" data-o="music"></div>
+        <div class="opt"><label>音效</label><input type="range" min="0" max="1" step="0.05" value="${o.sfx}" data-o="sfx"></div>
+        <div class="opt"><label>镜头震动</label><input type="range" min="0" max="1.5" step="0.05" value="${o.shake}" data-o="shake"></div>
+        <div class="opt"><label>画质</label><select data-o="quality">
+          ${['high', 'medium', 'low'].map((q) => `<option value="${q}" ${o.quality === q ? 'selected' : ''}>${{ high: '高', medium: '中', low: '低' }[q]}</option>`).join('')}
+        </select></div>
+        <div class="row mt">
+          <button class="btn" data-a="help">操作说明</button>
+          ${inHunt ? '<button class="btn grow" data-a="abandon">放弃任务</button>' : ''}
+        </div>
+      </div>`
+    );
+    m.querySelector('[data-a=resume]').onclick = onResume;
+    m.querySelector('[data-a=help]').onclick = onHelp;
+    const ab = m.querySelector('[data-a=abandon]');
+    if (ab) ab.onclick = onAbandon;
+    m.querySelectorAll('[data-o]').forEach((i) => {
+      i.oninput = () => {
+        const k = i.dataset.o;
+        const v = i.type === 'checkbox' ? i.checked : i.type === 'range' ? +i.value : i.value;
+        onChange(k, v);
+      };
+    });
+  }
+
+  showHelp({ onClose }) {
+    const keys = [
+      ['W A S D', '移动'],
+      ['鼠标', '视角'],
+      ['左键 / J', '攻击（可蓄力、连段）'],
+      ['右键 / K', '特殊招式'],
+      ['空格', '翻滚 / 闪避'],
+      ['Shift', '冲刺（自动收刀）'],
+      ['Q / 中键', '锁定 / 解除锁定'],
+      ['R', '使用当前道具'],
+      ['1 ~ 6 / 滚轮', '选择并使用道具'],
+      ['F', '收刀 / 拔刀'],
+      ['E', '互动（补给、剥取、锻造）'],
+      ['Esc / P', '暂停'],
+      ['Tab', '显示 / 隐藏操作提示'],
+      ['M', '静音'],
+    ];
+    const w = [
+      ['大剑', '左键蓄力斩（按住蓄力，最多三段），右键横扫斩，冲刺中左键肩撞（带霸体）。'],
+      ['太刀', '左键四段连斩，命中积攒气刃槽；右键气刃斩（消耗气刃槽）提升练气等级；翻滚中右键见切斩（带无敌帧）。'],
+      ['双刀', '左键六段连斩；右键开关鬼人化（耗耐力、攻速与伤害提升）；鬼人化连段后右键乱舞。'],
+    ];
+    const m = this._open(
+      '',
+      `<div class="panel">
+        <h2>操作说明</h2>
+        <div class="keys">${keys.map((k) => `<div><span>${k[0]}</span><b>${k[1]}</b></div>`).join('')}</div>
+        <h3>武器</h3>
+        ${w.map((x) => `<p><b class="money">${x[0]}</b>　${x[1]}</p>`).join('')}
+        <h3>狩猎要点</h3>
+        <p>· 锋利度下降会降低伤害，过低时攻击硬部位会弹刀——用砥石打磨。</p>
+        <p>· 攻击头部可破坏角，攻击腿部可使其倒地，斩击尾巴可断尾（断尾后可剥取）。</p>
+        <p>· 怪物残血会逃往北方巢穴并沉睡。捕获任务：先用落穴陷阱困住，再投掷两枚麻醉玉。</p>
+        <div class="center mt"><button class="btn primary" data-a="close">返回</button></div>
+      </div>`
+    );
+    m.querySelector('[data-a=close]').onclick = onClose;
+  }
+
+  // ------------------------------------------------------------ 狩猎 HUD
+  startHunt() {
+    this.hud.classList.remove('hidden');
+    this.last = {};
+    this.e.notify.innerHTML = '';
+    this.e.banner.classList.remove('on');
+  }
+
+  endHunt() {
+    this.hud.classList.add('hidden');
+  }
+
+  notify(text, kind = '') {
+    const d = el('div', kind, text);
+    this.e.notify.appendChild(d);
+    while (this.e.notify.children.length > 4) this.e.notify.firstChild.remove();
+    setTimeout(() => d.remove(), 2700);
+  }
+
+  banner(title, sub = '', bad = false, dur = 3) {
+    const b = this.e.banner;
+    this.e.bannerH.textContent = title;
+    this.e.bannerP.textContent = sub;
+    b.classList.toggle('bad', bad);
+    b.classList.add('on');
+    clearTimeout(this._bt);
+    this._bt = setTimeout(() => b.classList.remove('on'), dur * 1000);
+  }
+
+  prompt(html) {
+    const p = this.e.prompt;
+    if (!html) {
+      p.classList.add('hidden');
+      return;
+    }
+    if (this.last.prompt !== html) {
+      p.innerHTML = html;
+      this.last.prompt = html;
+    }
+    p.classList.remove('hidden');
+  }
+
+  dmg(pos, value, weak, bounced) {
+    if (!this.project) return;
+    const s = this.project(pos);
+    if (!s.visible) return;
+    const d = el('div', `dmg ${weak ? 'weak' : ''} ${bounced ? 'bounce' : ''}`, `${bounced ? '弹刀 ' : ''}${Math.round(value)}`);
+    d.style.left = `${s.x + (Math.random() - 0.5) * 30}px`;
+    d.style.top = `${s.y - 10}px`;
+    this.dmgLayer.appendChild(d);
+    setTimeout(() => d.remove(), 880);
+  }
+
+  update(dt, c) {
+    const e = this.e;
+    const L = this.last;
+    const set = (k, v, fn) => {
+      if (L[k] !== v) {
+        L[k] = v;
+        fn(v);
+      }
+    };
+    const hp = clamp(c.hp / c.maxHp, 0, 1);
+    set('hp', hp.toFixed(3), () => {
+      e.hpFill.style.transform = `scaleX(${hp})`;
+      e.hpLag.style.transform = `scaleX(${hp})`;
+    });
+    set('hpLow', hp < 0.3, (v) => e.hp.classList.toggle('low', v));
+    set('vig', hp < 0.3 ? (0.35 + 0.25 * Math.sin(performance.now() / 260)).toFixed(2) : '0', (v) => (e.vignette.style.opacity = v));
+    const st = clamp(c.stamina / c.maxStamina, 0, 1);
+    set('st', st.toFixed(3), () => (e.stFill.style.transform = `scaleX(${st})`));
+    set('stOut', c.stamina <= 0, (v) => e.st.classList.toggle('out', v));
+    const si = clamp(Math.floor(c.sharp), 0, SHARP.length - 1);
+    set('sharp', `${si}:${(c.sharp / (c.maxSharp + 1)).toFixed(3)}`, () => {
+      e.sharpFill.style.transform = `scaleX(${clamp((c.sharp + 1) / (c.maxSharp + 1), 0, 1)})`;
+      e.sharpFill.style.background = SHARP[si].color;
+    });
+    set('spiritOn', c.weaponType === 'ls', (v) => e.spirit.classList.toggle('hidden', !v));
+    if (c.weaponType === 'ls') {
+      set('spirit', c.spirit.toFixed(2), () => (e.spiritFill.style.transform = `scaleX(${clamp(c.spirit / 3, 0, 1)})`));
+      set('spiritLv', c.spiritLv, (v) => {
+        e.spiritLv.textContent = v > 0 ? `练气 ${'◆'.repeat(v)}` : '';
+        e.spiritFill.style.background = ['#fff2d8', '#ffffff', '#ffd24a', '#ff5a3c'][v];
+      });
+    }
+    set('wpn', `${c.weaponName}|${c.demon}`, () => {
+      e.wpn.innerHTML = `<em>${c.weaponName}</em>${c.demon ? '<span class="demon-tag">鬼人化</span>' : ''}`;
+    });
+    set('time', fmtTime(c.time), (v) => (e.timer.textContent = v));
+    set('timeLow', c.time < 60, (v) => e.timer.classList.toggle('low', v));
+    set('faints', c.faints, (v) => (e.faints.innerHTML = `力尽 <b>${'✕'.repeat(v) || '—'}</b> / ${c.maxFaints}`));
+    set('obj', c.objective, (v) => (e.objective.textContent = v));
+    set('help', c.help, (v) => (e.help.innerHTML = v));
+    set('hint', c.hint || '', (v) => (e.hint.textContent = v));
+    // 道具
+    set('itemIdx', c.itemIdx, (v) => this.itemEls.forEach((d, i) => d.classList.toggle('sel', i === v)));
+    for (let i = 0; i < 6; i++) {
+      const it = c.items[i];
+      const cnt = it.count === Infinity ? '∞' : it.count;
+      set(`it${i}`, `${it.id}|${cnt}`, () => {
+        const d = this.itemEls[i];
+        d.querySelector('.n').textContent = ITEMS[it.id].name.replace('回复药·大', '回复药大').replace('携行食料', '食料').replace('捕获用麻醉玉', '麻醉玉').replace('落穴陷阱', '陷阱');
+        d.querySelector('.c').textContent = cnt;
+        d.classList.toggle('empty', it.count <= 0);
+      });
+    }
+    set('itemName', c.itemIdx, () => {
+      const it = c.items[c.itemIdx];
+      e.itemName.innerHTML = `${ITEMS[it.id].name}<span>${ITEMS[it.id].desc}</span>`;
+    });
+    // 怪物血条
+    const m = c.monster;
+    set('mShow', !!(m && m.show), (v) => (e.mbar.style.opacity = v ? 1 : 0));
+    if (m) {
+      set('mName', `${m.name}|${m.title}|${m.enraged}|${m.status || ''}`, () => {
+        e.mname.innerHTML = `${m.name}<small>${m.title}</small>${m.enraged ? '<span class="rage">愤怒</span>' : ''}${m.status ? `<span class="rage" style="color:#9fd0ff">${m.status}</span>` : ''}`;
+      });
+      const r = clamp(m.hp / m.maxHp, 0, 1);
+      set('mHp', r.toFixed(3), () => {
+        e.mfill.style.transform = `scaleX(${r})`;
+        e.mlag.style.transform = `scaleX(${r})`;
+      });
+    }
+    // 准星
+    if (c.lock && c.lock.show) {
+      e.reticle.style.opacity = 1;
+      e.reticle.style.left = `${c.lock.x}px`;
+      e.reticle.style.top = `${c.lock.y}px`;
+    } else {
+      e.reticle.style.opacity = 0;
+    }
+    this._drawMap(c);
+  }
+
+  _drawMap(c) {
+    const ctx = this.mapCtx;
+    const S = 168;
+    ctx.drawImage(c.world.minimap, 0, 0, S, S);
+    const P = (x, z) => c.world.toMinimap(x, z, S);
+    // 营地
+    const cp = P(c.world.campPos.x, c.world.campPos.z);
+    ctx.fillStyle = '#ffd24a';
+    ctx.fillRect(cp[0] - 3, cp[1] - 3, 6, 6);
+    // 怪物
+    for (const m of c.monsters) {
+      const p = P(m.pos.x, m.pos.z);
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = m.alive ? '#ff4a3a' : '#7a7a7a';
+      ctx.fill();
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    // 猎人
+    const h = P(c.hunterPos.x, c.hunterPos.z);
+    ctx.save();
+    ctx.translate(h[0], h[1]);
+    ctx.rotate(Math.PI - c.hunterYaw);
+    ctx.beginPath();
+    ctx.moveTo(0, -6);
+    ctx.lineTo(4.5, 5);
+    ctx.lineTo(0, 2.5);
+    ctx.lineTo(-4.5, 5);
+    ctx.closePath();
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.strokeStyle = '#000';
+    ctx.stroke();
+    ctx.restore();
+  }
+}

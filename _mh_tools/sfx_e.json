@@ -1,0 +1,4 @@
+[
+  { "name": "amb_day", "seconds": 12, "seed": 1501, "prompt": "gentle forest ambience, soft wind in leaves, distant birds chirping, calm daytime, seamless loop, no music", "neg": "music, melody, speech, vocals, thunder, footsteps" },
+  { "name": "amb_night", "seconds": 12, "seed": 1502, "prompt": "quiet night forest ambience, crickets, soft wind, occasional owl, seamless loop, no music", "neg": "music, melody, speech, vocals, birds chirping loudly" }
+]

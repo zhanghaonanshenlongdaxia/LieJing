@@ -1,0 +1,49 @@
+{
+  "1": { "class_type": "UNETLoader", "inputs": { "unet_name": "acestep_v1.5_turbo.safetensors", "weight_dtype": "default" } },
+  "2": { "class_type": "CLIPLoader", "inputs": { "clip_name": "qwen_0.6b_ace15.safetensors", "type": "ace" } },
+  "3": { "class_type": "VAELoader", "inputs": { "vae_name": "ace_1.5_vae.safetensors" } },
+  "4": {
+    "class_type": "TextEncodeAceStepAudio1.5",
+    "inputs": {
+      "clip": ["2", 0],
+      "tags": "epic orchestral adventure game soundtrack, exploration, calm tension, strings, french horn, light taiko, cinematic, instrumental",
+      "lyrics": "[intro]\n[verse]\nla la la la\n[outro]",
+      "seed": 20261,
+      "bpm": 76,
+      "duration": 20,
+      "timesignature": "4",
+      "language": "en",
+      "keyscale": "D minor",
+      "generate_audio_codes": false,
+      "cfg_scale": 2,
+      "temperature": 0.85,
+      "top_p": 0.9,
+      "top_k": 0,
+      "min_p": 0
+    }
+  },
+  "9": {
+    "class_type": "TextEncodeAceStepAudio1.5",
+    "inputs": {
+      "clip": ["2", 0],
+      "tags": "",
+      "lyrics": "[intro]\n[verse]\nla la la la\n[outro]",
+      "seed": 20261,
+      "bpm": 76,
+      "duration": 20,
+      "timesignature": "4",
+      "language": "en",
+      "keyscale": "D minor",
+      "generate_audio_codes": false,
+      "cfg_scale": 2,
+      "temperature": 0.85,
+      "top_p": 0.9,
+      "top_k": 0,
+      "min_p": 0
+    }
+  },
+  "5": { "class_type": "EmptyAceStep1.5LatentAudio", "inputs": { "seconds": 20, "batch_size": 1 } },
+  "6": { "class_type": "KSampler", "inputs": { "model": ["1", 0], "seed": 20262, "steps": 8, "cfg": 2, "sampler_name": "euler", "scheduler": "simple", "positive": ["4", 0], "negative": ["9", 0], "latent_image": ["5", 0], "denoise": 1 } },
+  "7": { "class_type": "VAEDecodeAudio", "inputs": { "samples": ["6", 0], "vae": ["3", 0] } },
+  "8": { "class_type": "SaveAudio", "inputs": { "audio": ["7", 0], "filename_prefix": "bgm_mh/explore_test" } }
+}

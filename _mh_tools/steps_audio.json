@@ -1,0 +1,16 @@
+[
+  {
+    "wait": 5,
+    "eval": "(()=>{const g=__mh;g.audio.init();return {ready:g.audio.ready,ctx:g.audio.ctx&&g.audio.ctx.state,useAssets:g.audio.useAssets}})()",
+    "log": true
+  },
+  {
+    "wait": 6,
+    "eval": "(()=>{const a=__mh.audio;const bgm={};for(const [k,v] of Object.entries(a.bgmBufs))bgm[k]=+v.buf.duration.toFixed(1);const amb={};for(const [k,v] of Object.entries(a.ambBufs))amb[k]=+v.buf.duration.toFixed(1);return {loaded:a.loaded,failed:a.failed,assetsReady:!!a.assetsReady,bgm,amb,sfxCount:Object.keys(a.sfxBufs).length,ambSrc:!!a.ambSrc,musicSrc:!!a.musicSrc,mode:a.mode}})()",
+    "log": true
+  },
+  {
+    "eval": "(()=>{const a=__mh.audio;a.setMusic('explore');const m1=!!a.musicSrc;a.setMusic('battle');const m2=!!a.musicSrc;a.setMusic('defeat');const m3=!!a.musicSrc;a.setMusic('explore');const names=Object.keys(a.sfxBufs);let ok=0;for(const n of names){if(a._playAsset(n,a.ctx.currentTime+0.01,1,1,0))ok++;}a.play('hit_heavy');a.play('step');return {m1,m2,m3,played:ok,total:names.length,errors:__mh.errors}})()",
+    "log": true
+  }
+]
