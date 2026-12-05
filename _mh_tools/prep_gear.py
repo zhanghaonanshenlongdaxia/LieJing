@@ -22,6 +22,7 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from inspect_glb import read_glb, write_glb  # noqa: E402
+from gen_3d_gear import GEAR  # noqa: E402
 
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -30,6 +31,22 @@ except Exception:
 
 SRC = r"H:\ComfyUI_out_gear"
 DST = r"D:\WebGames\WILDLANDS\mh-wildlands\src\assets\models"
+
+# 按品质给一点主题色偏：AI 上色有时会跑偏（暴颚档发灰），轻��调一下让档位感更明确
+THEME_TINT = {
+    1: (1.00, 0.99, 0.94),  # 骨
+    2: (0.90, 1.00, 0.88),  # 翠牙
+    3: (1.00, 0.92, 0.80),  # 暴颚
+    4: (1.00, 0.84, 0.76),  # 炎鳞
+    5: (0.96, 0.90, 1.04),  # 棘灭
+}
+
+
+def tint_of(gid):
+    g = GEAR.get(gid)
+    if not g:
+        return (1.0, 1.0, 1.0)
+    return THEME_TINT.get(g["quality"], (1.0, 1.0, 1.0))
 
 WEAPON_FIT = {
     "gs": dict(start=0.35, end=1.85),
@@ -104,7 +121,7 @@ def fix_color(C):
     return np.power(C, 1.0 / 1.8).astype(np.float32)
 
 
-def lift_color(C, target=0.82):
+def lift_color(C, target=0.74):
     """把 90 分位亮度拉到 target（只提亮、不压暗），让骨色 / 鳞色接近设定图"""
     if C is None:
         return None
@@ -189,6 +206,8 @@ def prep_weapon(gid):
     C = fix_color(C)
     I, N, flipped = fix_winding(P, N, I)
     C = lift_color(smooth_colors(I, C))
+    t = np.array(tint_of(gid), dtype=np.float32)
+    C = np.clip(C * t, 0, 1).astype(np.float32)
     ax = int(np.argmax(P.max(0) - P.min(0)))
     o = [i for i in range(3) if i != ax]
     w_ax = o[0] if (P[:, o[0]].max() - P[:, o[0]].min()) > (P[:, o[1]].max() - P[:, o[1]].min()) else o[1]
@@ -261,6 +280,8 @@ def prep_armor(gid):
     C = fix_color(C)
     I, N, flipped = fix_winding(P, N, I)
     C = lift_color(smooth_colors(I, C))
+    t = np.array(tint_of(gid), dtype=np.float32)
+    C = np.clip(C * t, 0, 1).astype(np.float32)
     h = float(P[:, 1].max() - P[:, 1].min())
     P = (P - (P.min(0) + P.max(0)) / 2) / max(h, 1e-6)
     out = os.path.join(DST, "gear_" + gid + ".glb")

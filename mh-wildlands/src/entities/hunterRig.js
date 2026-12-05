@@ -698,7 +698,7 @@ export class HunterRig {
           m.metalness = m.userData.perGear ? Math.min(L.metal, 0.35) : L.metal;
           m.roughness = m.userData.perGear ? Math.max(L.rough, 0.5) : L.rough;
           m.emissive.set(L.fx);
-          m.emissiveIntensity = blade ? L.glow * 0.45 : 0;
+          m.emissiveIntensity = blade ? L.glow * 0.22 : 0;
         } else {
           if (blade) {
             setColor(m, L.blade);
