@@ -1,0 +1,5 @@
+[
+  { "wait": 5, "shot": "a_tex" },
+  { "wait": 3, "shot": "b_16k" },
+  { "wait": 3, "shot": "c_vc8k" }
+]

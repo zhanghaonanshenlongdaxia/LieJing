@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<title>装备模型对比</title>
+<style>
+  html,body{margin:0;height:100%;background:#14120f;color:#e8e2d2;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+  #app{position:fixed;inset:0}
+  #labels{position:fixed;left:12px;top:12px;z-index:2;background:rgba(0,0,0,.55);padding:10px 14px;border-radius:6px;border:1px solid #3a332a}
+  #labels b{color:#d8b46a}
+  #hint{position:fixed;right:12px;bottom:12px;color:#8a8175;font-size:12px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="labels">加载中…</div>
+<div id="hint">模型自动缓慢旋转 · 拖动可转视角</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const params = new URLSearchParams(location.search);
+const list = (params.get('models') || '').split(',').filter(Boolean);
+const labels = (params.get('labels') || '').split(',');
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.getElementById('app').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#14120f');
+const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(0, 1.15, 3.6);
+camera.lookAt(0, 1.0, 0);
+const key = new THREE.DirectionalLight(0xfff1d2, 3.0);
+key.position.set(2.2, 3.2, 2.6);
+const rim = new THREE.DirectionalLight(0x9fc4ff, 1.3);
+rim.position.set(-2.4, 1.6, -2.2);
+const front = new THREE.DirectionalLight(0xffffff, 1.6);
+front.position.set(0, 1.0, 4.0);
+scene.add(key, rim, front, new THREE.HemisphereLight(0xcfe6ff, 0x40382c, 0.9));
+const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.6, 0.06, 40), new THREE.MeshStandardMaterial({ color: '#2b241b', roughness: 0.92 }));
+disc.position.y = -0.03;
+scene.add(disc);
+
+const loader = new GLTFLoader();
+const box = new THREE.Box3();
+const size = new THREE.Vector3();
+const center = new THREE.Vector3();
+const items = [];
+
+async function loadOne(url, idx) {
+  const g = await new Promise((res, rej) => loader.load(url, res, undefined, rej));
+  const grp = g.scene;
+  grp.updateMatrixWorld(true);
+  box.setFromObject(grp);
+  box.getSize(size);
+  box.getCenter(center);
+  const s = 2.2 / Math.max(size.x, size.y, size.z, 0.001);
+  const inner = new THREE.Group();
+  inner.add(grp);
+  inner.position.sub(center.multiplyScalar(1));
+  inner.scale.setScalar(s);
+  const holder = new THREE.Group();
+  holder.add(inner);
+  // 刃的平面法线是 X，转 90° 让宽面朝向镜头
+  holder.rotation.y = Math.PI / 2;
+  holder.position.x = (idx - (list.length - 1) / 2) * 1.25;
+  scene.add(holder);
+  items.push(holder);
+  return size.clone().multiplyScalar(s);
+}
+
+const info = [];
+for (let i = 0; i < list.length; i++) {
+  try {
+    const s = await loadOne(list[i], i);
+    info.push(`<div><b>${labels[i] || list[i]}</b><br>尺寸 ${s.x.toFixed(2)} × ${s.y.toFixed(2)} × ${s.z.toFixed(2)}</div>`);
+  } catch (e) {
+    info.push(`<div><b>${labels[i] || list[i]}</b><br>加载失败：${e.message}</div>`);
+  }
+}
+document.getElementById('labels').innerHTML = info.join('');
+
+let rot = 0;
+const clock = new THREE.Clock();
+function tick() {
+  const dt = clock.getDelta();
+  rot += dt * 0.35;
+  items.forEach((h) => (h.rotation.y = Math.PI / 2 + rot));
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+tick();
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>

@@ -289,10 +289,11 @@ function makeAIMaterial(src, role, mats, perGear = false, geo = null) {
   m.userData.role = role;
   m.userData.tex = tex;
   m.userData.vcol = vcol;
+  m.userData.flat = !tex && !vcol; // 既没贴图也没顶点色：整把按档位配色
   m.userData.perGear = perGear;
   if (tex) m.flatShading = false;
+  if (!tex) m.vertexColors = vcol; // 以源模型为准：几何体没有颜色属性时不能开 vertexColors
   if (vcol) {
-    m.vertexColors = true;
     m.color.set('#ffffff');
     m.needsUpdate = true;
   }
@@ -694,7 +695,7 @@ export class HunterRig {
       for (const m of w.mats) {
         const blade = m.userData.role === 'blade';
         if (m.userData.tex || (m.userData.vcol && m.userData.perGear)) {
-          // 专属模型：颜色由 AI 的贴图 / 顶点色决定，档位只加辉光与质感
+          // AI 上过色的部件：保留它自己的颜色，档位只加辉光与质感
           m.metalness = m.userData.perGear ? Math.min(L.metal, 0.35) : L.metal;
           m.roughness = m.userData.perGear ? Math.max(L.rough, 0.5) : L.rough;
           m.emissive.set(L.fx);
@@ -704,6 +705,11 @@ export class HunterRig {
             setColor(m, L.blade);
             m.emissive.set(L.blade);
             m.emissiveIntensity = L.glow;
+          } else if (m.userData.flat) {
+            // 整把都没上色（Hunyuan 2.1 只有形状）：柄用皮革色
+            setColor(m, idx === 0 ? '#c9b68e' : '#4a3728');
+            m.emissive.set('#000000');
+            m.emissiveIntensity = 0;
           } else {
             // 1 档是骨制：柄部也不带金属色，整把按骨色处理（顶点色里的钢灰去掉）
             const bone = idx === 0;

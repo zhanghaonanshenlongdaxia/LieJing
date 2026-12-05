@@ -88,7 +88,7 @@ def node(cls, **inputs):
     return {"class_type": cls, "inputs": inputs}
 
 
-def build_wf(gid, views, faces, seed, single=False):
+def build_wf(gid, views, faces, seed, single=False, tex=False):
     """single=True：只用正面图 + 已装的 Pixal3D 单视角权重（用来在多视角权重到位前验证整条链路）"""
     wf = {
         "unet": node("UNETLoader", unet_name="pixal3d_int8_convrot.safetensors" if single else "pixal3d_multiview_int8_convrot.safetensors",
@@ -136,8 +136,17 @@ def build_wf(gid, views, faces, seed, single=False):
                      sampler_name="euler", scheduler="normal", denoise=1)
     wf["vcol"] = node("VaeDecodeTextureTrellis", samples=["ks4", 0], vae=["vae_tex", 0], shape_subdivides=["mesh", 1])
     wf["dec"] = node("DecimateMesh", mesh=["mesh", 0], target_face_count=faces, placement_mode="midpoint")
-    wf["paint"] = node("PaintMesh", mesh=["dec", 0], voxel_colors=["vcol", 0])
-    wf["smooth"] = node("MeshSmoothNormals", mesh=["paint", 0], crease_angle=180)
+    if tex:
+        # 贴图路线：展开 UV → 从体素颜色烘焙 1024 贴图 → 应用到网格
+        wf["unwrap"] = node("UnwrapMesh", mesh=["dec", 0], segmenter="pec", resolution=2048, padding=4, weld_distance=0.001)
+        wf["bake"] = node("BakeTextureFromVoxel", mesh=["unwrap", 0], voxel_colors=["vcol", 0],
+                          texture_size=1024, reference_mesh=["mesh", 0])
+        wf["apply"] = node("ApplyTextureToMesh", mesh=["unwrap", 0], base_color=["bake", 0])
+        wf["smooth"] = node("MeshSmoothNormals", mesh=["apply", 0], crease_angle=60)
+    else:
+        # 顶点色路线
+        wf["paint"] = node("PaintMesh", mesh=["dec", 0], voxel_colors=["vcol", 0])
+        wf["smooth"] = node("MeshSmoothNormals", mesh=["paint", 0], crease_angle=180)
     wf["file"] = node("MeshToFile3D", mesh=["smooth", 0])
     # SaveGLB 只吃网格 / 3D 文件，不需要 3D 视口状态（Save3DAdvanced 在 API 里要 viewport_state，没法从脚本给）
     wf["save"] = node("SaveGLB", mesh=["file", 0], filename_prefix="mhgear/" + gid)
@@ -157,7 +166,7 @@ def main():
         if gid not in GEAR:
             print("未知装备 id:", gid)
             return 1
-        dst = os.path.join(DEST, gid + ".glb")
+        dst = os.path.join(DEST, gid + (".tex.glb" if "--tex" in sys.argv else ".glb"))
         if os.path.exists(dst) and "--force" not in sys.argv:
             print("=== %s 已有 GLB，跳过" % gid, flush=True)
             continue
@@ -179,7 +188,7 @@ def main():
             continue
         t0 = time.time()
         single = "--single" in sys.argv
-        outs = run(build_wf(gid, views, faces, 42, single=single), front="--front" in sys.argv)
+        outs = run(build_wf(gid, views, faces, 42, single=single, tex="--tex" in sys.argv), front="--front" in sys.argv)
         if outs is None:
             print("多视角重建失败", flush=True)
             bad.append(gid)
@@ -192,7 +201,7 @@ def main():
             bad.append(gid)
             continue
         src = max(cands, key=os.path.getmtime)
-        dst = os.path.join(DEST, gid + ".glb")
+        dst = os.path.join(DEST, gid + (".tex.glb" if "--tex" in sys.argv else ".glb"))
         shutil.copy2(src, dst)
         print("GLB OK %.0fs  %s  %.1f KB" % (time.time() - t0, dst, os.path.getsize(dst) / 1024.0), flush=True)
         ok.append(gid)

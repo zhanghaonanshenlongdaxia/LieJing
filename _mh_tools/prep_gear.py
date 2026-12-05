@@ -43,7 +43,7 @@ THEME_TINT = {
 
 
 def tint_of(gid):
-    g = GEAR.get(gid)
+    g = GEAR.get(gid) or GEAR.get(gid[:3])
     if not g:
         return (1.0, 1.0, 1.0)
     return THEME_TINT.get(g["quality"], (1.0, 1.0, 1.0))
@@ -133,7 +133,7 @@ def lift_color(C, target=0.74):
     return np.clip(C * k, 0, 1).astype(np.float32)
 
 
-def fix_winding(P, N, I):
+def fix_winding(P, N, I, keep_normals=False):
     """统一朝外并重算法线。
 
     重建出来的网格朝向和法线常常对不上（有的三角形是反的，法线也可能整体朝里），
@@ -141,6 +141,7 @@ def fix_winding(P, N, I):
       1. 用有向体积判断整体朝向，体积为负就整体翻面
       2. 逐三角形：面法线和顶点法线反了就翻这个三角形
       3. 最后按面积加权重新计算顶点法线，保证法线和朝向一致
+      keep_normals=True 时保留 AI 原始法线（不重算），棱角更硬
     """
     if I is None:
         return I, None, 0
@@ -156,6 +157,8 @@ def fix_winding(P, N, I):
         bad = (fn * N[I].sum(1)).sum(1) < 0
         I[bad] = I[bad][:, [0, 2, 1]]
         flipped = int(bad.sum())
+    if keep_normals:
+        return I, (N.copy() if N is not None else None), flipped
     tri = P[I]
     fn = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])  # 长度 = 2 × 面积，天然按面积加权
     N2 = np.zeros_like(P)
@@ -204,10 +207,11 @@ def prep_weapon(gid):
     fit = WEAPON_FIT[kind]
     P, N, I, C = read_glb(os.path.join(SRC, gid + ".glb"))
     C = fix_color(C)
-    I, N, flipped = fix_winding(P, N, I)
-    C = lift_color(smooth_colors(I, C))
+    I, N, flipped = fix_winding(P, N, I, keep_normals=('--light' in sys.argv))
+    C = lift_color(smooth_colors(I, C, iters=2 if '--light' in sys.argv else 6))
     t = np.array(tint_of(gid), dtype=np.float32)
-    C = np.clip(C * t, 0, 1).astype(np.float32)
+    if C is not None:
+        C = np.clip(C * t, 0, 1).astype(np.float32)
     ax = int(np.argmax(P.max(0) - P.min(0)))
     o = [i for i in range(3) if i != ax]
     w_ax = o[0] if (P[:, o[0]].max() - P[:, o[0]].min()) > (P[:, o[1]].max() - P[:, o[1]].min()) else o[1]
@@ -278,10 +282,11 @@ def prep_weapon(gid):
 def prep_armor(gid):
     P, N, I, C = read_glb(os.path.join(SRC, gid + ".glb"))
     C = fix_color(C)
-    I, N, flipped = fix_winding(P, N, I)
-    C = lift_color(smooth_colors(I, C))
+    I, N, flipped = fix_winding(P, N, I, keep_normals=('--light' in sys.argv))
+    C = lift_color(smooth_colors(I, C, iters=2 if '--light' in sys.argv else 6))
     t = np.array(tint_of(gid), dtype=np.float32)
-    C = np.clip(C * t, 0, 1).astype(np.float32)
+    if C is not None:
+        C = np.clip(C * t, 0, 1).astype(np.float32)
     h = float(P[:, 1].max() - P[:, 1].min())
     P = (P - (P.min(0) + P.max(0)) / 2) / max(h, 1e-6)
     out = os.path.join(DST, "gear_" + gid + ".glb")
