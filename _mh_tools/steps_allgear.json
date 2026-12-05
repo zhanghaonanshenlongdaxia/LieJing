@@ -1,0 +1,156 @@
+[
+ {
+  "wait": 1,
+  "eval": "(()=>{const g=__mh;g.save.owned={gs:[0,1,2,3,4],ls:[0,1,2,3,4],db:[0,1,2,3,4],armor:[0,1,2,3,4]};g.save.tier={gs:0,ls:0,db:0};g.save.armor=0;g.save.weapon='gs';g.applyGear();g.toBoard();return 1})()",
+  "log": true
+ },
+ {
+  "eval": "(()=>{document.querySelector('[data-a=vault]').click();return 'open'})()",
+  "log": true,
+  "wait": 3
+ },
+ {
+  "eval": "(()=>{document.querySelector('[data-t=gs]').click();return 'gs'})()",
+  "log": true,
+  "wait": 1
+ },
+ {
+  "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];const b=bs[0];if(!b)return 'no btn';if(!b.classList.contains('pv-on'))b.click();return 'gs1'})()",
+  "log": true,
+  "wait": 2,
+  "shot": "all_gs1"
+ },
+ {
+  "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];const b=bs[1];if(!b)return 'no btn';if(!b.classList.contains('pv-on'))b.click();return 'gs2'})()",
+  "log": true,
+  "wait": 2,
+  "shot": "all_gs2"
+ },
+ {
+  "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];const b=bs[2];if(!b)return 'no btn';if(!b.classList.contains('pv-on'))b.click();return 'gs3'})()",
+  "log": true,
+  "wait": 2,
+  "shot": "all_gs3"
+ },
+ {
+  "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];const b=bs[3];if(!b)return 'no btn';if(!b.classList.contains('pv-on'))b.click();return 'gs4'})()",
+  "log": true,
+  "wait": 2,
+  "shot": "all_gs4"
+ },
+ {
+  "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];const b=bs[4];if(!b)return 'no btn';if(!b.classList.contains('pv-on'))b.click();return 'gs5'})()",
+  "log": true,
+  "wait": 2,
+  "shot": "all_gs5"
+ },
+ {
+  "eval": "(()=>{document.querySelector('[data-t=ls]').click();return 'ls'})()",
+  "log": true,
+  "wait": 1
+ },
+ {
+  "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];const b=bs[0];if(!b)return 'no btn';if(!b.classList.contains('pv-on'))b.click();return 'ls1'})()",
+  "log": true,
+  "wait": 2,
+  "shot": "all_ls1"
+ },
+ {
+  "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];const b=bs[1];if(!b)return 'no btn';if(!b.classList.contains('pv-on'))b.click();return 'ls2'})()",
+  "log": true,
+  "wait": 2,
+  "shot": "all_ls2"
+ },
+ {
+  "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];const b=bs[2];if(!b)return 'no btn';if(!b.classList.contains('pv-on'))b.click();return 'ls3'})()",
+  "log": true,
+  "wait": 2,
+  "shot": "all_ls3"
+ },
+ {
+  "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];const b=bs[3];if(!b)return 'no btn';if(!b.classList.contains('pv-on'))b.click();return 'ls4'})()",
+  "log": true,
+  "wait": 2,
+  "shot": "all_ls4"
+ },
+ {
+  "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];const b=bs[4];if(!b)return 'no btn';if(!b.classList.contains('pv-on'))b.click();return 'ls5'})()",
+  "log": true,
+  "wait": 2,
+  "shot": "all_ls5"
+ },
+ {
+  "eval": "(()=>{document.querySelector('[data-t=db]').click();return 'db'})()",
+  "log": true,
+  "wait": 1
+ },
+ {
+  "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];const b=bs[0];if(!b)return 'no btn';if(!b.classList.contains('pv-on'))b.click();return 'db1'})()",
+  "log": true,
+  "wait": 2,
+  "shot": "all_db1"
+ },
+ {
+  "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];const b=bs[1];if(!b)return 'no btn';if(!b.classList.contains('pv-on'))b.click();return 'db2'})()",
+  "log": true,
+  "wait": 2,
+  "shot": "all_db2"
+ },
+ {
+  "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];const b=bs[2];if(!b)return 'no btn';if(!b.classList.contains('pv-on'))b.click();return 'db3'})()",
+  "log": true,
+  "wait": 2,
+  "shot": "all_db3"
+ },
+ {
+  "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];const b=bs[3];if(!b)return 'no btn';if(!b.classList.contains('pv-on'))b.click();return 'db4'})()",
+  "log": true,
+  "wait": 2,
+  "shot": "all_db4"
+ },
+ {
+  "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];const b=bs[4];if(!b)return 'no btn';if(!b.classList.contains('pv-on'))b.click();return 'db5'})()",
+  "log": true,
+  "wait": 2,
+  "shot": "all_db5"
+ },
+ {
+  "eval": "(()=>{document.querySelector('[data-t=armor]').click();return 'armor'})()",
+  "log": true,
+  "wait": 1
+ },
+ {
+  "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];const b=bs[0];if(!b)return 'no btn';if(!b.classList.contains('pv-on'))b.click();return 'armor1'})()",
+  "log": true,
+  "wait": 2,
+  "shot": "all_armor1"
+ },
+ {
+  "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];const b=bs[1];if(!b)return 'no btn';if(!b.classList.contains('pv-on'))b.click();return 'armor2'})()",
+  "log": true,
+  "wait": 2,
+  "shot": "all_armor2"
+ },
+ {
+  "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];const b=bs[2];if(!b)return 'no btn';if(!b.classList.contains('pv-on'))b.click();return 'armor3'})()",
+  "log": true,
+  "wait": 2,
+  "shot": "all_armor3"
+ },
+ {
+  "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];const b=bs[3];if(!b)return 'no btn';if(!b.classList.contains('pv-on'))b.click();return 'armor4'})()",
+  "log": true,
+  "wait": 2,
+  "shot": "all_armor4"
+ },
+ {
+  "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];const b=bs[4];if(!b)return 'no btn';if(!b.classList.contains('pv-on'))b.click();return 'armor5'})()",
+  "log": true,
+  "wait": 2,
+  "shot": "all_armor5"
+ },
+ {
+  "eval": "(()=>{const g=__mh;return {err:g.errors,ai:(g.hunter.rig._aiPieces||[]).length}})()",
+  "log": true
+ }
+]

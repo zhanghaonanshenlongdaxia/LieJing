@@ -873,13 +873,14 @@ body {
   color: var(--dim);
   letter-spacing: 3px;
 }
-/* 铁匠铺：面板收窄，右侧留给 3D 装备预览 */
+/* 铁匠铺 / 装备仓库：面板收窄，右侧留给 3D 装备预览 */
 .menu.smithy .panel {
-  width: min(620px, 92vw);
+  width: min(600px, 92vw);
 }
 .gear-preview {
   position: absolute;
-  right: 30px;
+  /* 贴着居中面板的右边缘放，而不是贴屏幕右边 —— 窄屏时不会盖住面板里的按钮 */
+  left: calc(50% + 312px);
   top: 50%;
   transform: translateY(-50%);
   padding: 10px 10px 4px;
@@ -887,6 +888,17 @@ body {
   border: 1px solid var(--line);
   border-radius: 6px;
   pointer-events: none;
+}
+/* 放不下就缩到右下角 */
+@media (max-width: 1270px) {
+  .gear-preview {
+    left: auto;
+    right: 12px;
+    top: auto;
+    bottom: 12px;
+    transform: scale(0.72);
+    transform-origin: bottom right;
+  }
 }
 .gear-preview canvas {
   display: block;

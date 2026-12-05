@@ -1,4 +1,4 @@
-// 脚本化驱动：node drive.cjs <url> <outPrefix> <steps.json>
+// 脚本化驱动：node drive.cjs <url> <outPrefix> <steps.json> [宽x高]
 // steps: [{wait:秒},{eval:"js",log:true},{key:"Escape"},{click:"selector"},{shot:"name"}]
 const puppeteer = require('puppeteer-core');
 const fs = require('fs');
@@ -7,11 +7,12 @@ const fs = require('fs');
   const url = process.argv[2];
   const out = process.argv[3] || 'shot';
   const steps = JSON.parse(fs.readFileSync(process.argv[4], 'utf8'));
+  const [VW, VH] = (process.argv[5] || '1280x720').split('x').map(Number);
   const browser = await puppeteer.launch({
     executablePath: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     headless: 'new',
-    args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--window-size=1280,720', '--autoplay-policy=no-user-gesture-required'],
-    defaultViewport: { width: 1280, height: 720 },
+    args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', `--window-size=${VW},${VH}`, '--autoplay-policy=no-user-gesture-required'],
+    defaultViewport: { width: VW, height: VH },
   });
   const page = await browser.newPage();
   const logs = [];

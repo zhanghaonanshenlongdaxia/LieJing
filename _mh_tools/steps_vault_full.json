@@ -1,0 +1,6 @@
+[
+  { "wait": 2, "eval": "(()=>{const g=__mh;g.save.money=99999;g.save.owned={gs:[0,1,2,3,4],ls:[0,2],db:[0,1],armor:[0,1,2,3,4]};g.save.tier={gs:3,ls:2,db:1};g.save.armor=2;g.save.weapon='gs';g.applyGear();g.toBoard();return {owned:g.save.owned}})()", "log": true, "wait": 1 },
+  { "eval": "(()=>{const b=document.querySelector('[data-a=vault]');b.click();return 'opened'})()", "log": true, "wait": 3, "shot": "vault_full" },
+  { "eval": "(()=>{const t=document.querySelector('[data-t=armor]');t.click();return 'armor'})()", "log": true, "wait": 2, "shot": "vault_armor" },
+  { "eval": "(()=>{const t=document.querySelector('[data-v=forge]');t.click();return 'forge'})()", "log": true, "wait": 2, "shot": "forge_gs" }
+]
