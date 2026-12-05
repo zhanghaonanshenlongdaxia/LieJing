@@ -695,9 +695,8 @@ export class HunterRig {
       for (const m of w.mats) {
         const blade = m.userData.role === 'blade';
         if (m.userData.tex || (m.userData.vcol && m.userData.perGear)) {
-          // AI 上过色的部件：保留它自己的颜色，档位只加辉光与质感
-          m.metalness = m.userData.perGear ? Math.min(L.metal, 0.35) : L.metal;
-          m.roughness = m.userData.perGear ? Math.max(L.rough, 0.5) : L.rough;
+          // AI 自己的模型：颜色 / 贴图 / 金属度粗糙度全都保持原样，
+          // 档位只追加辉光（特效），不改材质本身
           m.emissive.set(L.fx);
           m.emissiveIntensity = blade ? L.glow * 0.22 : 0;
         } else {
