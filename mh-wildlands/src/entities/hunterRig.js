@@ -343,12 +343,13 @@ export const GEAR_FX = [
   { aura: 32, body: 20, light: 1, pulse: 0.45 },
 ];
 
-// AI 护甲部件（头盔 / 胸甲 / 肩甲 / 腰甲）挂在哪根骨头、放在哪、占多高（预处理按高度等比缩放并居中）
+// AI 护甲部件（头盔 / 胸甲 / 肩甲 / 腰甲）：AI 重建出来的是薄壳、有洞，
+// 所以不隐藏程序化部件，而是把 AI 件放大一点罩在外面 —— 程序化件打底，AI 件负责细节和配色
 const PIECE_FIT = {
-  helm: { node: 'head', pos: [0, 0.07, 0], h: 0.36 },
-  chest: { node: 'chest', pos: [0, 0.13, 0], h: 0.44 },
-  shoulder: { node: 'chest', pos: [0.28, 0.25, 0], h: 0.24, mirror: true },
-  waist: { node: 'hips', pos: [0, -0.07, 0], h: 0.36 },
+  helm: { node: 'head', pos: [0, 0.05, 0], w: 0.33, push: 0.012 },
+  chest: { node: 'chest', pos: [0, 0.13, 0], w: 0.50, push: 0.016 },
+  shoulder: { node: 'chest', pos: [0.285, 0.25, 0], w: 0.31, push: 0.01, mirror: true },
+  waist: { node: 'hips', pos: [0, -0.07, 0], w: 0.45, push: 0.014 },
 };
 
 export class HunterRig {
@@ -607,11 +608,14 @@ export class HunterRig {
     for (const [name, fit] of Object.entries(PIECE_FIT)) {
       const grp = this.pieces[name];
       const ai = MODELS['gear_a' + (idx + 1) + '_' + name];
-      grp.visible = !ai;
-      if (!ai) continue;
+      if (!ai) {
+        grp.visible = true;
+        continue;
+      }
       const box = new THREE.Box3().setFromObject(ai);
+      const w = Math.max(1e-4, box.max.x - box.min.x);
       const h = Math.max(1e-4, box.max.y - box.min.y);
-      const s = fit.h / h;
+      const s = fit.w / w; // 按宽度罩住程序化件
       const ctr = box.getCenter(new THREE.Vector3());
       const add = (sign) => {
         const outer = new THREE.Group();
@@ -639,7 +643,7 @@ export class HunterRig {
           inner.add(c);
         });
         outer.add(inner);
-        outer.position.set(fit.pos[0] * sign, fit.pos[1], fit.pos[2]);
+        outer.position.set(fit.pos[0] * sign, fit.pos[1], fit.pos[2] + fit.push * (sign > 0 ? 1 : -1));
         if (sign < 0) outer.rotation.y = Math.PI; // 肩甲左右各一个，另一侧转 180°
         this[fit.node].add(outer);
         this._aiPieces.push(outer);

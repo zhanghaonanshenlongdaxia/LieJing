@@ -1,0 +1,6 @@
+[
+  { "wait": 2, "eval": "(()=>{const g=__mh;g.startQuest('q1');const h=g.hunter;const m=g.monsters[0];const a=m.home;h.pos.set(a.x-6,0,a.z-6);h.yaw=0.6;g.speed=0;for(let i=0;i<40;i++){h.update(0.016,0);}window.__head=(dx,dy,dz)=>{const p=h.pos;__b.cam(p.x+dx,p.y+dy,p.z+dz,p.x,p.y+1.45,p.z);return {ai:(h.rig._aiPieces||[]).length}};return {state:g.state}})()", "log": true, "wait": 1 },
+  { "eval": "(()=>{return __head(0.9,1.65,1.2)})()", "log": true, "wait": 2, "shot": "head_a1_bone" },
+  { "eval": "(()=>{return __head(-0.7,1.7,-1.0)})()", "log": true, "wait": 2, "shot": "head_a1_bone_back" },
+  { "eval": "(()=>{const h=__mh.hunter;h.setWeapon('gs',2,2);for(let i=0;i<20;i++)h.update(0.016,0);return __head(0.9,1.65,1.2)})()", "log": true, "wait": 2, "shot": "head_a3" }
+]

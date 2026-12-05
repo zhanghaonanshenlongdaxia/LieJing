@@ -37,6 +37,10 @@ WEAPON_FIT = {
     "db": dict(start=0.18, end=0.82),
 }
 
+# 个别武器"最宽处"不是护手（比如刃很宽的棘灭大剑），在这里手工指定护手位置：
+# 从柄尾算起占总长的比例（0~1）。不填就自动找最宽的一段。
+GUARD_FRAC = {}
+
 
 def render_color(P, I, path, C=None, size=420):
     """三视图（带顶点色），用来肉眼判断朝向和上色"""
@@ -145,21 +149,37 @@ def fix_winding(P, N, I):
     return I, N2.astype(np.float32), flipped
 
 
-def find_guard(P, ax, bins=64):
-    """护手 = 沿主轴截面最宽的那一段"""
+def find_guard(P, ax, bins=72):
+    """护手 = 局部最宽、且把模型分成"一长一短"两段（短的是握柄那侧）的截面。
+
+    单纯取全局最宽处不可靠：刃很宽的大剑、柄尾有大配重的剑都会判错。
+    """
     o = [i for i in range(3) if i != ax]
-    lo, hi = P[:, ax].min(), P[:, ax].max()
+    lo, hi = float(P[:, ax].min()), float(P[:, ax].max())
+    total = hi - lo
     edges = np.linspace(lo, hi, bins + 1)
-    best, best_w = 0.0, -1.0
+    w = np.zeros(bins, dtype=np.float32)
     for b in range(bins):
         m = (P[:, ax] >= edges[b]) & (P[:, ax] <= edges[b + 1])
-        if not m.any():
+        if m.any():
+            s = P[m]
+            w[b] = max(s[:, o[0]].max() - s[:, o[0]].min(), s[:, o[1]].max() - s[:, o[1]].min())
+    c = (edges[:-1] + edges[1:]) / 2
+    best = None
+    for i in range(2, bins - 2):
+        if w[i] <= 0:
             continue
-        s = P[m]
-        w = float(max(s[:, o[0]].max() - s[:, o[0]].min(), s[:, o[1]].max() - s[:, o[1]].min()))
-        if w > best_w:
-            best_w, best = w, float((edges[b] + edges[b + 1]) / 2)
-    return best, best_w
+        if w[i] < w[i - 1] or w[i] < w[i + 1] or w[i] < w[i - 2] or w[i] < w[i + 2]:
+            continue  # 不是局部最宽
+        short = min(c[i] - lo, hi - c[i])
+        if short < 0.05 * total or short > 0.45 * total:
+            continue  # 护手两侧必须一长一短
+        if best is None or w[i] > best[0]:
+            best = (float(w[i]), float(c[i]))
+    if best is None:
+        i = int(np.argmax(w))
+        return float(c[i]), float(w[i])
+    return best[1], best[0]
 
 
 def prep_weapon(gid):
@@ -193,6 +213,9 @@ def prep_weapon(gid):
             N[:, 0] *= -1
         guard = -guard
         lo, hi = float(P[:, 1].min()), float(P[:, 1].max())
+    if gid in GUARD_FRAC:
+        guard = lo + (hi - lo) * GUARD_FRAC[gid]
+        print("  手工指定护手 y=%.3f" % guard)
     k = (fit["end"] - fit["start"]) / (hi - guard)
     y0 = fit["start"] - guard * k
     P[:, 1] = P[:, 1] * k + y0
@@ -201,6 +224,19 @@ def prep_weapon(gid):
         P[:, 0] -= (P[m, 0].max() + P[m, 0].min()) / 2
         P[:, 2] -= (P[m, 2].max() + P[m, 2].min()) / 2
     guard_y = fit["start"]
+    # 重建出来的刃常常偏厚（薄刃容易被做成厚条）：量一下刃身的厚 / 宽比，超过 0.4 就沿厚度方向压扁，
+    # 从护手处渐变到刃身，避免护手被压坏
+    bl = fit["end"] - fit["start"]
+    mb = P[:, 1] > guard_y + bl * 0.15
+    if mb.sum() > 50:
+        th = float(P[mb, 0].max() - P[mb, 0].min())
+        wd = float(P[mb, 2].max() - P[mb, 2].min())
+        ratio = th / max(wd, 1e-6)
+        if ratio > 0.4:
+            f = max(0.35, 0.4 / ratio)
+            t = np.clip((P[:, 1] - guard_y) / (bl * 0.15), 0, 1)
+            P[:, 0] *= 1.0 + (f - 1.0) * t
+            print("  刃身厚/宽 %.2f → 沿厚度压到 %.2f" % (ratio, f))
     tri = P[I]
     blade_m = tri[:, :, 1].mean(1) > guard_y
 
