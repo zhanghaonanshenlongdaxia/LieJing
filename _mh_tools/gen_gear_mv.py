@@ -39,15 +39,23 @@ SIDES = ("front", "left", "back", "right")
 def post(url, payload):
     req = urllib.request.Request(url, data=json.dumps(payload).encode(),
                                  headers={"Content-Type": "application/json"})
-    return json.loads(urllib.request.urlopen(req, timeout=300).read().decode())
+    try:
+        return json.loads(urllib.request.urlopen(req, timeout=300).read().decode())
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", "replace")
+        print("HTTP %d: %s" % (e.code, body[:4000]))
+        return {}
 
 
 def get(url):
     return json.loads(urllib.request.urlopen(url, timeout=120).read().decode())
 
 
-def run(wf, timeout=3600):
-    r = post(COMFY + "/prompt", {"prompt": wf, "client_id": "mh-mv-" + uuid.uuid4().hex[:6]})
+def run(wf, timeout=3600, front=False):
+    payload = {"prompt": wf, "client_id": "mh-mv-" + uuid.uuid4().hex[:6]}
+    if front:
+        payload["front"] = True  # 插队到队列最前面（批量出图时用来先跑试点）
+    r = post(COMFY + "/prompt", payload)
     if "prompt_id" not in r:
         print("提交被拒:", json.dumps(r, ensure_ascii=False)[:4000])
         return None
@@ -80,9 +88,11 @@ def node(cls, **inputs):
     return {"class_type": cls, "inputs": inputs}
 
 
-def build_wf(gid, views, faces, seed):
+def build_wf(gid, views, faces, seed, single=False):
+    """single=True：只用正面图 + 已装的 Pixal3D 单视角权重（用来在多视角权重到位前验证整条链路）"""
     wf = {
-        "unet": node("UNETLoader", unet_name="pixal3d_multiview_int8_convrot.safetensors", weight_dtype="default"),
+        "unet": node("UNETLoader", unet_name="pixal3d_int8_convrot.safetensors" if single else "pixal3d_multiview_int8_convrot.safetensors",
+                     weight_dtype="default"),
         "clipv": node("CLIPVisionLoader", clip_name="dino_v3_L_naf_fp32.safetensors"),
         "vae_shape": node("VAELoader", vae_name="trellis_2_shape_vae_bf16.safetensors"),
         "vae_tex": node("VAELoader", vae_name="trellis_2_texture_vae_bf16.safetensors"),
@@ -94,14 +104,18 @@ def build_wf(gid, views, faces, seed):
         "cfg2": node("CFGOverride", model=["unet", 0], cfg=1, start_percent=0.769, end_percent=1),
         "rc2": node("RescaleCFG", model=["cfg2", 0], multiplier=0.5),
     }
-    for s in SIDES:
+    sides = ("front",) if single else SIDES
+    for s in sides:
         wf["img_" + s] = node("LoadImage", image=views[s])
         wf["rm_" + s] = node("RemoveBackground", bg_removal_model=["bgm", 0], image=["img_" + s, 0])
         wf["crop_" + s] = node("ImageCropToMask", images=["img_" + s, 0], masks=["rm_" + s, 0],
-                               width=1024, height=1024, pad_factor=1.1, grow_mask=0)
+                               width=1024, height=1024, pad_factor=1.1, grow_mask=0, background="#000000")
         wf["dbg_" + s] = node("SaveImage", images=["crop_" + s, 0], filename_prefix="mhgear_view/" + gid + "_" + s)
-    wf["cond"] = node("Pixal3DMultiViewConditioning", clip_vision_model=["clipv", 0], fov=20,
-                      front=["crop_front", 0], left=["crop_left", 0], back=["crop_back", 0], right=["crop_right", 0])
+    if single:
+        wf["cond"] = node("Pixal3DConditioning", clip_vision_model=["clipv", 0], image=["crop_front", 0], camera_angle_x=20)
+    else:
+        wf["cond"] = node("Pixal3DMultiViewConditioning", clip_vision_model=["clipv", 0], fov=20,
+                          front=["crop_front", 0], left=["crop_left", 0], back=["crop_back", 0], right=["crop_right", 0])
     wf["ks1"] = node("KSampler", model=["rc1", 0], positive=["cond", 0], negative=["cond", 1],
                      latent_image=["latent", 0], seed=seed, steps=12, cfg=7.5,
                      sampler_name="euler", scheduler="normal", denoise=1)
@@ -121,17 +135,18 @@ def build_wf(gid, views, faces, seed):
                      latent_image=["tex1", 2], seed=seed + 1, steps=12, cfg=1,
                      sampler_name="euler", scheduler="normal", denoise=1)
     wf["vcol"] = node("VaeDecodeTextureTrellis", samples=["ks4", 0], vae=["vae_tex", 0], shape_subdivides=["mesh", 1])
-    wf["dec"] = node("DecimateMesh", mesh=["mesh", 0], target_face_count=faces)
+    wf["dec"] = node("DecimateMesh", mesh=["mesh", 0], target_face_count=faces, placement_mode="midpoint")
     wf["paint"] = node("PaintMesh", mesh=["dec", 0], voxel_colors=["vcol", 0])
     wf["smooth"] = node("MeshSmoothNormals", mesh=["paint", 0], crease_angle=180)
     wf["file"] = node("MeshToFile3D", mesh=["smooth", 0])
-    wf["save"] = node("Save3DAdvanced", model_3d=["file", 0], filename_prefix="mhgear/" + gid, width=512, height=512)
+    # SaveGLB 只吃网格 / 3D 文件，不需要 3D 视口状态（Save3DAdvanced 在 API 里要 viewport_state，没法从脚本给）
+    wf["save"] = node("SaveGLB", mesh=["file", 0], filename_prefix="mhgear/" + gid)
     return wf
 
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("-")]
-    faces = 9000
+    faces = 0
     for a in sys.argv[1:]:
         if a.startswith("--faces="):
             faces = int(a.split("=")[1])
@@ -142,9 +157,16 @@ def main():
         if gid not in GEAR:
             print("未知装备 id:", gid)
             return 1
+        dst = os.path.join(DEST, gid + ".glb")
+        if os.path.exists(dst) and "--force" not in sys.argv:
+            print("=== %s 已有 GLB，跳过" % gid, flush=True)
+            continue
+        if not faces:
+            faces = 5000 if gid.startswith("a") else 8000  # 护甲部件小一点，武器细一点
         print("=== %s  %s（品质 %d）" % (gid, GEAR[gid]["cn"], GEAR[gid]["quality"]), flush=True)
         views = {}
-        for s in SIDES:
+        need = ("front",) if "--single" in sys.argv else SIDES
+        for s in need:
             src = os.path.join(DEST, "%s_%s.png" % (gid, s))
             if not os.path.exists(src):
                 print("缺少视角图 %s，先跑 gen_views.py %s" % (src, gid))
@@ -153,10 +175,11 @@ def main():
             name = "mhmv_%s_%s.png" % (gid, s)
             shutil.copy2(src, os.path.join(INPUT_DIR, name))
             views[s] = name
-        if len(views) != 4:
+        if len(views) != len(need):
             continue
         t0 = time.time()
-        outs = run(build_wf(gid, views, faces, 42))
+        single = "--single" in sys.argv
+        outs = run(build_wf(gid, views, faces, 42, single=single), front="--front" in sys.argv)
         if outs is None:
             print("多视角重建失败", flush=True)
             bad.append(gid)

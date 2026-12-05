@@ -1,0 +1,8 @@
+[
+  { "wait": 2, "eval": "(()=>{const g=__mh;g.toBoard();return {state:g.state}})()", "log": true, "wait": 1 },
+  { "eval": "(()=>{const b=document.querySelector('[data-a=vault]');b.click();return 'opened'})()", "log": true, "wait": 3 },
+  { "eval": "(()=>{const p=__mh.preview;p.rot=2.4;return 1})()", "log": true, "wait": 1, "shot": "t0_asis" },
+  { "eval": "(()=>{const r=__mh.preview.rig;window.__orig=[];r.weapon.group.traverse(o=>{if(o.isMesh){window.__orig.push(o.material);o.material=new o.material.constructor({vertexColors:true,side:2});}});return 1})()", "log": true, "wait": 1, "shot": "t1_std_doubleside" },
+  { "eval": "(()=>{const r=__mh.preview.rig;let i=0;r.weapon.group.traverse(o=>{if(o.isMesh){o.geometry.computeVertexNormals();o.material=window.__orig[i++];o.material.needsUpdate=true;}});return 1})()", "log": true, "wait": 1, "shot": "t2_recomputed_normals" },
+  { "eval": "(()=>{const r=__mh.preview.rig;const out=[];r.weapon.group.traverse(o=>{if(o.isMesh){const c=o.geometry.attributes.color;let s=[0,0,0];for(let k=0;k<c.count;k++){s[0]+=c.getX(k);s[1]+=c.getY(k);s[2]+=c.getZ(k);}out.push({n:c.count,mean:s.map(v=>+(v/c.count).toFixed(3)),normalized:c.normalized,itemSize:c.itemSize,type:c.array.constructor.name,matColor:o.material.color.getHexString(),vc:o.material.vertexColors,emissive:o.material.emissive.getHexString(),ei:o.material.emissiveIntensity})}});return out})()", "log": true }
+]

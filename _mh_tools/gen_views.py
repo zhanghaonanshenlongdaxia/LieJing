@@ -167,6 +167,10 @@ def main():
             return 1
         print("=== %s  %s（品质 %d）" % (gid, GEAR[gid]["cn"], GEAR[gid]["quality"]), flush=True)
         front = os.path.join(DEST, gid + "_front.png")
+        have_all = all(os.path.exists(os.path.join(DEST, "%s_%s.png" % (gid, s))) for s in SIDES)
+        if have_all and "--force" not in sys.argv:
+            print("四视图已齐，跳过", flush=True)
+            continue
         if "--skip-front" in sys.argv and os.path.exists(front):
             print("复用正面图", front, flush=True)
         else:

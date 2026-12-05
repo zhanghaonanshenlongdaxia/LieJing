@@ -1,0 +1,6 @@
+[
+  { "wait": 2, "eval": "(()=>{const g=__mh;g.toBoard();return {state:g.state}})()", "log": true, "wait": 1 },
+  { "eval": "(()=>{const b=document.querySelector('[data-a=vault]');b.click();return 'opened'})()", "log": true, "wait": 2 },
+  { "eval": "(()=>{const g=__mh;const r=g.hunter.rig;let n=0;r.weapon.group.traverse(o=>{if(o.isMesh){o.material.side=2;o.material.needsUpdate=true;n++;}});return {n}})()", "log": true, "wait": 2, "shot": "pv_gs1_doubleside" },
+  { "eval": "(()=>{const g=__mh;const r=g.hunter.rig;const out=[];r.weapon.group.traverse(o=>{if(o.isMesh){const geo=o.geometry;const p=geo.attributes.position,idx=geo.index;let flip=0,tot=0;const a=new (p.array.constructor)(3),b=new (p.array.constructor)(3),c=new (p.array.constructor)(3),n=new (p.array.constructor)(3);for(let t=0;t<idx.count;t+=3){const i0=idx.getX(t),i1=idx.getX(t+1),i2=idx.getX(t+2);a.fromBufferAttribute(p,i0);b.fromBufferAttribute(p,i1);c.fromBufferAttribute(p,i2);n.subVectors(b,a).cross(c.clone().sub(a));const fn=geo.attributes.normal;i0>=0;const vn=o.geometry.attributes.normal;const nx=vn.getX(i0),ny=vn.getY(i0),nz=vn.getZ(i0);if(n.x*nx+n.y*ny+n.z*nz<0)flip++;tot++;}out.push({tris:tot,flipped:flip});}});return out})()", "log": true }
+]

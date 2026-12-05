@@ -1,0 +1,5 @@
+[
+  { "wait": 2, "eval": "(()=>{const g=__mh;g.toBoard();return {state:g.state}})()", "log": true, "wait": 1 },
+  { "eval": "(()=>{const b=document.querySelector('[data-a=vault]');b.click();return 'opened'})()", "log": true, "wait": 3, "shot": "pv_gs1" },
+  { "eval": "(()=>{const g=__mh;const r=g.hunter.rig;const out=[];r.weapon.group.traverse(o=>{if(o.isMesh){const m=o.material;out.push({vc:m.vertexColors,hasColorAttr:!!o.geometry.attributes.color,col0:o.geometry.attributes.color?Array.from(o.geometry.attributes.color.array.slice(0,6)).map(v=>+v.toFixed(2)):null,map:!!m.map,color:m.color.getHexString(),metal:m.metalness,rough:m.roughness,flat:m.flatShading,role:m.userData.role,perGear:m.userData.perGear,vcol:m.userData.vcol,side:m.side})}});return out})()", "log": true }
+]

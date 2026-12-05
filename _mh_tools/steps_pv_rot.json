@@ -1,0 +1,10 @@
+[
+  { "wait": 2, "eval": "(()=>{const g=__mh;g.toBoard();return {state:g.state}})()", "log": true, "wait": 1 },
+  { "eval": "(()=>{const b=document.querySelector('[data-a=vault]');b.click();return 'opened'})()", "log": true, "wait": 3 },
+  { "eval": "(()=>{const p=__mh.preview;p.rot=0.0;return 1})()", "log": true, "wait": 1, "shot": "rot_000" },
+  { "eval": "(()=>{const p=__mh.preview;p.rot=0.8;return 1})()", "log": true, "wait": 1, "shot": "rot_045" },
+  { "eval": "(()=>{const p=__mh.preview;p.rot=1.6;return 1})()", "log": true, "wait": 1, "shot": "rot_090" },
+  { "eval": "(()=>{const p=__mh.preview;p.rot=2.4;return 1})()", "log": true, "wait": 1, "shot": "rot_135" },
+  { "eval": "(()=>{const p=__mh.preview;p.rot=3.2;return 1})()", "log": true, "wait": 1, "shot": "rot_180" },
+  { "eval": "(()=>{const p=__mh.preview;p.rot=4.0;return 1})()", "log": true, "wait": 1, "shot": "rot_225" }
+]

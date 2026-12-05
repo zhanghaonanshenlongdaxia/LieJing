@@ -71,6 +71,22 @@ def render_color(P, I, path, C=None, size=420):
     img.save(path)
 
 
+def smooth_colors(I, C, iters=6, lam=0.6):
+    """AI 的逐顶点上色噪点很多（低模上会出现白点 / 黑斑），沿网格边做几轮拉普拉斯平滑"""
+    if C is None or I is None:
+        return C
+    n = len(C)
+    e = np.concatenate([I[:, [0, 1]], I[:, [1, 2]], I[:, [2, 0]]])
+    deg = np.bincount(e.ravel(), minlength=n).astype(np.float32)
+    deg = np.maximum(deg, 1.0)[:, None]
+    for _ in range(iters):
+        acc = np.zeros_like(C)
+        np.add.at(acc, e[:, 0], C[e[:, 1]])
+        np.add.at(acc, e[:, 1], C[e[:, 0]])
+        C = C * (1 - lam) + (acc / deg) * lam
+    return C
+
+
 def fix_color(C):
     if C is None:
         return None
@@ -79,7 +95,54 @@ def fix_color(C):
         C = C[:, :3]
     if C.max() > 1.5:
         C = C / 255.0
-    return np.clip(C, 0, 1)
+    C = np.clip(C, 0, 1)
+    # AI 上色整体偏暗（和设定图比），提一次 gamma；暗色系的装备不会被拉亮成灰
+    return np.power(C, 1.0 / 1.8).astype(np.float32)
+
+
+def lift_color(C, target=0.82):
+    """把 90 分位亮度拉到 target（只提亮、不压暗），让骨色 / 鳞色接近设定图"""
+    if C is None:
+        return None
+    lum = C.max(axis=1)
+    p90 = float(np.percentile(lum, 90))
+    if p90 <= 1e-4:
+        return C
+    k = max(1.0, target / p90)
+    return np.clip(C * k, 0, 1).astype(np.float32)
+
+
+def fix_winding(P, N, I):
+    """统一朝外并重算法线。
+
+    重建出来的网格朝向和法线常常对不上（有的三角形是反的，法线也可能整体朝里），
+    在游戏里会表现为整体发黑 + 白点。做法：
+      1. 用有向体积判断整体朝向，体积为负就整体翻面
+      2. 逐三角形：面法线和顶点法线反了就翻这个三角形
+      3. 最后按面积加权重新计算顶点法线，保证法线和朝向一致
+    """
+    if I is None:
+        return I, None, 0
+    tri = P[I]
+    vol = float(np.einsum('ij,ij->i', tri[:, 0], np.cross(tri[:, 1], tri[:, 2])).sum() / 6.0)
+    I = I.copy()
+    if vol < 0:
+        I = I[:, [0, 2, 1]]
+    flipped = 0
+    if N is not None:
+        tri = P[I]
+        fn = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+        bad = (fn * N[I].sum(1)).sum(1) < 0
+        I[bad] = I[bad][:, [0, 2, 1]]
+        flipped = int(bad.sum())
+    tri = P[I]
+    fn = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])  # 长度 = 2 × 面积，天然按面积加权
+    N2 = np.zeros_like(P)
+    for k in range(3):
+        np.add.at(N2, I[:, k], fn)
+    ln = np.linalg.norm(N2, axis=1, keepdims=True)
+    N2 = np.where(ln > 1e-9, N2 / np.maximum(ln, 1e-9), N2)
+    return I, N2.astype(np.float32), flipped
 
 
 def find_guard(P, ax, bins=64):
@@ -104,6 +167,8 @@ def prep_weapon(gid):
     fit = WEAPON_FIT[kind]
     P, N, I, C = read_glb(os.path.join(SRC, gid + ".glb"))
     C = fix_color(C)
+    I, N, flipped = fix_winding(P, N, I)
+    C = lift_color(smooth_colors(I, C))
     ax = int(np.argmax(P.max(0) - P.min(0)))
     o = [i for i in range(3) if i != ax]
     w_ax = o[0] if (P[:, o[0]].max() - P[:, o[0]].min()) > (P[:, o[1]].max() - P[:, o[1]].min()) else o[1]
@@ -149,21 +214,24 @@ def prep_weapon(gid):
     out = os.path.join(DST, "gear_" + gid + ".glb")
     write_glb(out, parts)
     render_color(P, I, os.path.join(SRC, gid + "_prep.png"), C)
-    print("  %s  缩放 %.3f  柄尾 y=%.2f 剑尖 y=%.2f  刃 %d / 柄 %d 三角形  %.1f KB"
-          % (gid, k, P[:, 1].min(), P[:, 1].max(), int(blade_m.sum()), int((~blade_m).sum()), os.path.getsize(out) / 1024.0))
+    print("  %s  缩放 %.3f  柄尾 y=%.2f 剑尖 y=%.2f  刃 %d / 柄 %d 三角形  翻转 %d  %.1f KB"
+          % (gid, k, P[:, 1].min(), P[:, 1].max(), int(blade_m.sum()), int((~blade_m).sum()), flipped,
+             os.path.getsize(out) / 1024.0))
     return out
 
 
 def prep_armor(gid):
     P, N, I, C = read_glb(os.path.join(SRC, gid + ".glb"))
     C = fix_color(C)
+    I, N, flipped = fix_winding(P, N, I)
+    C = lift_color(smooth_colors(I, C))
     h = float(P[:, 1].max() - P[:, 1].min())
     P = (P - (P.min(0) + P.max(0)) / 2) / max(h, 1e-6)
     out = os.path.join(DST, "gear_" + gid + ".glb")
     write_glb(out, [(P, N if N is not None else np.zeros_like(P), I, C)])
     render_color(P, I, os.path.join(SRC, gid + "_prep.png"), C)
-    print("  %s  尺寸 %s  %d 三角形  %.1f KB"
-          % (gid, np.round(P.max(0) - P.min(0), 2).tolist(), len(I), os.path.getsize(out) / 1024.0))
+    print("  %s  尺寸 %s  %d 三角形  翻转 %d  %.1f KB"
+          % (gid, np.round(P.max(0) - P.min(0), 2).tolist(), len(I), flipped, os.path.getsize(out) / 1024.0))
     return out
 
 

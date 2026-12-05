@@ -234,7 +234,7 @@ function buildWeapon(type, mats, gearId) {  const g = new THREE.Group();
     const [s, e] = { gs: [0.35, 1.85], ls: [0.3, 1.95], db: [0.18, 0.82] }[type];
     ai.children.forEach((m, i) => {
       const c = m.clone(); // 双刀要建两把，几何体共享即可
-      c.material = makeAIMaterial(m.material, i === 0 ? 'blade' : 'hilt', mats, perGear);
+      c.material = makeAIMaterial(m.material, i === 0 ? 'blade' : 'hilt', mats, perGear, m.geometry);
       used.push(c.material);
       g.add(c);
     });
@@ -282,7 +282,7 @@ function buildWeapon(type, mats, gearId) {  const g = new THREE.Group();
  *  - 什么都没有：刃用 bladeAI、柄用 hiltAI
  * perGear 表示这是"按名称+品质"生成的专属模型，档位只加辉光和金属度，不再改它的颜色
  */
-function makeAIMaterial(src, role, mats, perGear = false) {
+function makeAIMaterial(src, role, mats, perGear = false, geo = null) {
   const tex = !!(src && src.map);
   const vcol = !tex && !!(src && src.vertexColors);
   const m = tex ? src.clone() : (role === 'blade' && !vcol ? mats.bladeAI : mats.hiltAI).clone();
@@ -294,9 +294,16 @@ function makeAIMaterial(src, role, mats, perGear = false) {
   if (vcol) {
     m.vertexColors = true;
     m.color.set('#ffffff');
-    if (m.map) m.color.multiplyScalar(2);
     m.needsUpdate = true;
   }
+  // 没有 UV 的模型不能套细节贴图：采样会落在贴图的一个像素上，把颜色拉暗
+  if (!tex && geo && !geo.attributes.uv) {
+    for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) m[k] = null;
+    m.color.set('#ffffff');
+    m.needsUpdate = true;
+  }
+  // AI 重建的网格朝向不一定全对，双面渲染兜底（这些模型面数很少，开销可忽略）
+  if (!tex) m.side = THREE.DoubleSide;
   return m;
 }
 
@@ -613,12 +620,13 @@ export class HunterRig {
         inner.position.copy(ctr).multiplyScalar(-s);
         ai.children.forEach((m) => {
           const c = m.clone();
-          c.material = makeAIMaterial(m.material, 'armor', this.mats, true);
+          c.material = makeAIMaterial(m.material, 'armor', this.mats, true, m.geometry);
           const mat = c.material;
-          if (mat.userData.tex) {
-            mat.metalness = L.metal;
-            mat.roughness = L.rough;
-            mat.emissive.set(L.plate);
+          if (mat.userData.tex || mat.userData.vcol) {
+            // AI 上过色的部件：保留它自己的颜色，档位只加辉光与质感
+            mat.metalness = Math.min(L.metal, 0.35);
+            mat.roughness = Math.max(L.rough, 0.5);
+            mat.emissive.set(L.fx);
             mat.emissiveIntensity = L.glow * 0.35;
           } else {
             setColor(mat, L.plate);
