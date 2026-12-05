@@ -651,6 +651,35 @@ body {
 .tag.cap {
   background: #7fd0e8;
 }
+/* 装备品质：星标 + 品质名 + 特效名 */
+.gear .nm .q {
+  margin-left: 8px;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--gold2);
+  vertical-align: 1px;
+}
+.tag.qn {
+  color: #e8e2d2;
+  background: rgba(255, 255, 255, 0.14);
+}
+.tag.fx {
+  color: #1b1611;
+  background: #9fd8ff;
+}
+.tabs.sub {
+  margin-top: -4px;
+}
+.tabs.sub .tab {
+  padding: 4px 12px;
+  font-size: 13px;
+}
+.tabs.sub .tab i {
+  margin-left: 6px;
+  font-style: normal;
+  font-size: 11px;
+  opacity: 0.7;
+}
 .mats {
   display: flex;
   flex-wrap: wrap;

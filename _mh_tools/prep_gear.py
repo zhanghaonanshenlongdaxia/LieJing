@@ -1,0 +1,189 @@
+# -*- coding: utf-8 -*-
+"""AI 装备模型预处理：H:\\ComfyUI_out_gear\\<id>.glb → mh-wildlands/src/assets/models/gear_<id>.glb
+
+武器（gs1…db5）：
+  1. 朝向：最长轴转到 +Y（剑身），刃宽转到 Z、厚度转到 X —— 和 hunterRig.js 里 bladeGeo 的约定一致
+  2. 缩放 / 平移：护手落在 bladeStart、剑尖落在 bladeEnd，判定线段不用改
+  3. 拆成两个 primitive：刃 + 柄（游戏里刃按品质加辉光，柄不加）
+  4. 保留 AI 上色的顶点色
+护甲部件（a1_helm / _chest / _shoulder / _waist）：
+  1. 保持 Y 朝上、正面朝 +Z（多视角重建的 front 就是模型的正面）
+  2. 高度归一到 1、居中（游戏里按部位目标高度等比缩放）
+
+用法：
+    python prep_gear.py                # 全部已生成的
+    python prep_gear.py gs1 a1_helm
+"""
+import os
+import sys
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from inspect_glb import read_glb, write_glb  # noqa: E402
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
+SRC = r"H:\ComfyUI_out_gear"
+DST = r"D:\WebGames\WILDLANDS\mh-wildlands\src\assets\models"
+
+WEAPON_FIT = {
+    "gs": dict(start=0.35, end=1.85),
+    "ls": dict(start=0.30, end=1.95),
+    "db": dict(start=0.18, end=0.82),
+}
+
+
+def render_color(P, I, path, C=None, size=420):
+    """三视图（带顶点色），用来肉眼判断朝向和上色"""
+    views = [
+        ("front(-Z)", np.array([[1, 0, 0], [0, 1, 0], [0, 0, 1]], dtype=np.float32)),
+        ("side(-X)", np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]], dtype=np.float32)),
+        ("top(-Y)", np.array([[1, 0, 0], [0, 0, 1], [0, 1, 0]], dtype=np.float32)),
+    ]
+    img = Image.new("RGB", (size * 3, size), (24, 26, 30))
+    dr = ImageDraw.Draw(img)
+    c = (P.min(0) + P.max(0)) / 2
+    span = float((P.max(0) - P.min(0)).max()) * 1.08
+    tri = P[I]
+    fn = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    fn = fn / np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-9)
+    tc = C[I].mean(1) if C is not None else None
+    sc = size / span
+    for vi, (name, R) in enumerate(views):
+        ox = vi * size
+        q = (tri - c) @ R.T
+        n = fn @ R.T
+        shade = np.clip(0.35 + 0.65 * np.abs(n[:, 2]), 0, 1)
+        for t in np.argsort(q[:, :, 2].mean(1)):
+            pts = [(ox + size / 2 + q[t, k, 0] * sc, size / 2 - q[t, k, 1] * sc) for k in range(3)]
+            if tc is not None:
+                col = np.clip(tc[t] * shade[t] * 255, 0, 255).astype(int)
+                dr.polygon(pts, fill=(int(col[0]), int(col[1]), int(col[2])))
+            else:
+                g = int(60 + 170 * shade[t])
+                dr.polygon(pts, fill=(g, g, int(g * 0.95)))
+        dr.text((ox + 8, 8), name, fill=(230, 230, 230))
+    img.save(path)
+
+
+def fix_color(C):
+    if C is None:
+        return None
+    C = np.asarray(C, dtype=np.float32)
+    if C.shape[1] > 3:
+        C = C[:, :3]
+    if C.max() > 1.5:
+        C = C / 255.0
+    return np.clip(C, 0, 1)
+
+
+def find_guard(P, ax, bins=64):
+    """护手 = 沿主轴截面最宽的那一段"""
+    o = [i for i in range(3) if i != ax]
+    lo, hi = P[:, ax].min(), P[:, ax].max()
+    edges = np.linspace(lo, hi, bins + 1)
+    best, best_w = 0.0, -1.0
+    for b in range(bins):
+        m = (P[:, ax] >= edges[b]) & (P[:, ax] <= edges[b + 1])
+        if not m.any():
+            continue
+        s = P[m]
+        w = float(max(s[:, o[0]].max() - s[:, o[0]].min(), s[:, o[1]].max() - s[:, o[1]].min()))
+        if w > best_w:
+            best_w, best = w, float((edges[b] + edges[b + 1]) / 2)
+    return best, best_w
+
+
+def prep_weapon(gid):
+    kind = gid[:2]
+    fit = WEAPON_FIT[kind]
+    P, N, I, C = read_glb(os.path.join(SRC, gid + ".glb"))
+    C = fix_color(C)
+    ax = int(np.argmax(P.max(0) - P.min(0)))
+    o = [i for i in range(3) if i != ax]
+    w_ax = o[0] if (P[:, o[0]].max() - P[:, o[0]].min()) > (P[:, o[1]].max() - P[:, o[1]].min()) else o[1]
+    t_ax = o[0] if w_ax == o[1] else o[1]
+    R = np.zeros((3, 3), dtype=np.float32)
+    R[0, t_ax] = 1.0
+    R[1, ax] = 1.0
+    R[2, w_ax] = 1.0
+    if np.linalg.det(R) < 0:
+        R[0, t_ax] = -1.0
+    P = P @ R.T
+    if N is not None:
+        N = N @ R.T
+    guard, gw = find_guard(P, 1)
+    lo, hi = float(P[:, 1].min()), float(P[:, 1].max())
+    # 剑尖在离护手更远的那一头
+    if (guard - lo) > (hi - guard):
+        P[:, 1] *= -1
+        P[:, 0] *= -1
+        if N is not None:
+            N[:, 1] *= -1
+            N[:, 0] *= -1
+        guard = -guard
+        lo, hi = float(P[:, 1].min()), float(P[:, 1].max())
+    k = (fit["end"] - fit["start"]) / (hi - guard)
+    y0 = fit["start"] - guard * k
+    P[:, 1] = P[:, 1] * k + y0
+    m = np.abs(P[:, 1] - fit["start"]) < 0.12
+    if m.any():
+        P[:, 0] -= (P[m, 0].max() + P[m, 0].min()) / 2
+        P[:, 2] -= (P[m, 2].max() + P[m, 2].min()) / 2
+    guard_y = fit["start"]
+    tri = P[I]
+    blade_m = tri[:, :, 1].mean(1) > guard_y
+
+    def compact(idx):
+        used = np.unique(idx)
+        remap = -np.ones(len(P), dtype=np.int64)
+        remap[used] = np.arange(len(used))
+        return P[used], (N[used] if N is not None else np.zeros((len(used), 3), np.float32)), remap[idx], (C[used] if C is not None else None)
+
+    parts = [compact(I[blade_m]), compact(I[~blade_m])]
+    out = os.path.join(DST, "gear_" + gid + ".glb")
+    write_glb(out, parts)
+    render_color(P, I, os.path.join(SRC, gid + "_prep.png"), C)
+    print("  %s  缩放 %.3f  柄尾 y=%.2f 剑尖 y=%.2f  刃 %d / 柄 %d 三角形  %.1f KB"
+          % (gid, k, P[:, 1].min(), P[:, 1].max(), int(blade_m.sum()), int((~blade_m).sum()), os.path.getsize(out) / 1024.0))
+    return out
+
+
+def prep_armor(gid):
+    P, N, I, C = read_glb(os.path.join(SRC, gid + ".glb"))
+    C = fix_color(C)
+    h = float(P[:, 1].max() - P[:, 1].min())
+    P = (P - (P.min(0) + P.max(0)) / 2) / max(h, 1e-6)
+    out = os.path.join(DST, "gear_" + gid + ".glb")
+    write_glb(out, [(P, N if N is not None else np.zeros_like(P), I, C)])
+    render_color(P, I, os.path.join(SRC, gid + "_prep.png"), C)
+    print("  %s  尺寸 %s  %d 三角形  %.1f KB"
+          % (gid, np.round(P.max(0) - P.min(0), 2).tolist(), len(I), os.path.getsize(out) / 1024.0))
+    return out
+
+
+def main():
+    ids = [a for a in sys.argv[1:] if not a.startswith("-")]
+    if not ids:
+        ids = sorted(f[:-4] for f in os.listdir(SRC) if f.endswith(".glb"))
+    os.makedirs(DST, exist_ok=True)
+    for gid in ids:
+        src = os.path.join(SRC, gid + ".glb")
+        if not os.path.exists(src):
+            print("跳过（还没生成）:", gid)
+            continue
+        print("===", gid)
+        if gid.startswith("a"):
+            prep_armor(gid)
+        else:
+            prep_weapon(gid)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

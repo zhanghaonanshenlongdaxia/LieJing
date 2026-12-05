@@ -1,5 +1,5 @@
 // HUD 与菜单：全部用 DOM 构建
-import { SHARP, WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, ITEMS, MATERIALS, SPECIES_NAME } from '../data/data.js';
+import { SHARP, WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, ITEMS, MATERIALS, SPECIES_NAME, QUALITY_NAME, GEAR_FX_NAME, isOwned } from '../data/data.js';
 import { GFX_SCHEMA } from '../core/gfx.js';
 import { clamp } from '../core/utils.js';
 
@@ -203,7 +203,7 @@ export class HUD {
     m.querySelector('[data-a=settings]').onclick = onSettings;
   }
 
-  showBoard({ quests, save, onAccept, onSmithy, onHelp, onReset }) {
+  showBoard({ quests, save, onAccept, onSmithy, onVault, onHelp, onReset }) {
     const list = quests
       .map((q) => {
         const unlocked = q.rank === 1 || save.cleared[`q${q.rank - 1}`] || q.rank <= Object.keys(save.cleared).length + 1;
@@ -229,6 +229,7 @@ export class HUD {
       `<div class="panel">
         <h2>任务板</h2>
         <div class="row"><div class="grow sub" style="text-align:left">猎人：${save.stats.hunts} 次狩猎 · 累计 ${fmtTime(save.stats.time)} · 资金 <b class="money">${save.money} 金</b></div>
+          <button class="btn small" data-a="vault">装备仓库</button>
           <button class="btn small" data-a="smithy">铁匠铺</button>
           <button class="btn small" data-a="help">操作说明</button>
           <button class="btn small" data-a="reset">重置存档</button></div>
@@ -241,55 +242,85 @@ export class HUD {
       d.onclick = () => onAccept(d.dataset.q);
     });
     m.querySelector('[data-a=smithy]').onclick = onSmithy;
+    if (onVault) m.querySelector('[data-a=vault]').onclick = onVault;
     m.querySelector('[data-a=help]').onclick = onHelp;
     m.querySelector('[data-a=reset]').onclick = onReset;
   }
 
-  showSmithy({ save, onBuy, onEquip, onClose, onPreview }) {
+  /**
+   * 装备面板：mode='forge' 铁匠铺（锻造 + 换装），mode='vault' 装备仓库（只列已拥有的，随时换）
+   * 两个视图共用同一套 3D 预览
+   */
+  showSmithy({ save, onBuy, onEquip, onClose, onPreview, mode = 'forge' }) {
+    let view = mode === 'vault' ? 'vault' : 'forge';
     let tab = save.weapon;
     let pv = null; // 正在预览的 {tab, idx}，没锻造也能先看
+    const owned = (t, i) => isOwned(save, t, i);
+    const isCur = (t, i) => (t === 'armor' ? save.armor === i : save.weapon === t && save.tier[t] === i);
+    const slotName = (t) => (t === 'armor' ? '防具' : WEAPON_TYPES[t].name);
+    const slotCount = (t) => (save.owned && save.owned[t] ? save.owned[t].length : 1);
+    const stars = (i) => '<span class="q">' + '★'.repeat(i + 1) + '</span>';
     const render = () => {
       const tiers = tab === 'armor' ? ARMOR_TIERS : WEAPON_TIERS[tab];
-      const owned = (t, i) => (t === 'armor' ? save.armor >= i : save.tier[t] >= i);
-      const rows = tiers
-        .map((w, i) => {
-          const cur = tab === 'armor' ? save.armor === i : save.weapon === tab && save.tier[tab] === i;
+      const list = tiers.map((_, i) => i).filter((i) => view === 'forge' || owned(tab, i));
+      const rows = list
+        .map((i) => {
+          const w = tiers[i];
+          const cur = isCur(tab, i);
+          const has = owned(tab, i);
           const mats = Object.keys(w.mats)
             .map((k) => matChip(k, save.mats[k] || 0))
             .join('');
-          const can = owned(tab, i) || (save.money >= w.cost && Object.keys(w.mats).every((k) => (save.mats[k] || 0) >= w.mats[k]));
+          const can = has || (save.money >= w.cost && Object.keys(w.mats).every((k) => (save.mats[k] || 0) >= w.mats[k]));
           const pvOn = pv && pv.tab === tab && pv.idx === i;
+          const fx = GEAR_FX_NAME[i + 1];
           return `<div class="gear ${cur ? 'cur' : ''}">
-            <div class="grow"><div class="nm">${w.name}${cur ? '<span class="tag">装备中</span>' : ''}</div>
+            <div class="grow"><div class="nm">${w.name}${cur ? '<span class="tag">装备中</span>' : ''}${stars(i)}<span class="tag qn">${QUALITY_NAME[i + 1]}</span>${fx ? `<span class="tag fx">${fx}</span>` : ''}</div>
               <div class="stat">${tab === 'armor' ? `防御 <b>${w.def}</b>` : `攻击 <b>${w.atk}</b> · 锋利度 <b>${SHARP[w.sharp].name}</b>`}</div>
-              ${mats ? `<div class="mats">${mats}</div>` : ''}</div>
-            <div class="stat">${w.cost ? `${w.cost} 金` : '初始'}</div>
+              ${!has && mats ? `<div class="mats">${mats}</div>` : ''}</div>
+            <div class="stat">${view === 'vault' ? (has ? '已拥有' : '') : w.cost ? `${w.cost} 金` : '初始'}</div>
             <button class="btn small pv ${pvOn ? 'pv-on' : ''}" data-pv="${i}">预览</button>
-            <button class="btn small ${owned(tab, i) ? '' : 'primary'}" data-i="${i}" ${can ? '' : 'disabled'}>${owned(tab, i) ? '装备' : '锻造'}</button>
+            ${cur ? '<button class="btn small" disabled>装备中</button>' : `<button class="btn small ${has ? '' : 'primary'}" data-i="${i}" ${can ? '' : 'disabled'}>${has ? '装备' : '锻造'}</button>`}
           </div>`;
         })
         .join('');
       const m = this._open(
         'smithy',
         `<div class="panel">
-          <h2>铁匠铺 <span class="money" style="float:right;font-size:16px">${save.money} 金</span></h2>
+          <h2>${view === 'vault' ? '装备仓库' : '铁匠铺'} <span class="money" style="float:right;font-size:16px">${save.money} 金</span></h2>
           <div class="tabs">
-            ${['gs', 'ls', 'db']
-              .map((t) => `<div class="tab ${tab === t ? 'on' : ''}" tabindex="0" data-t="${t}">${WEAPON_TYPES[t].name}</div>`)
-              .join('')}
-            <div class="tab ${tab === 'armor' ? 'on' : ''}" tabindex="0" data-t="armor">防具</div>
+            <div class="tab ${view === 'vault' ? 'on' : ''}" tabindex="0" data-v="vault">装备仓库</div>
+            <div class="tab ${view === 'forge' ? 'on' : ''}" tabindex="0" data-v="forge">铁匠铺</div>
           </div>
-          <p class="sub" style="text-align:left">${tab === 'armor' ? '防具可减轻受到的伤害。' : WEAPON_TYPES[tab].desc}</p>
-          ${rows}
-          <h3>持有素材</h3>
+          <div class="tabs sub">
+            ${['gs', 'ls', 'db']
+              .map((t) => `<div class="tab ${tab === t ? 'on' : ''}" tabindex="0" data-t="${t}">${WEAPON_TYPES[t].name}<i>${slotCount(t)}</i></div>`)
+              .join('')}
+            <div class="tab ${tab === 'armor' ? 'on' : ''}" tabindex="0" data-t="armor">防具<i>${slotCount('armor')}</i></div>
+          </div>
+          <p class="sub" style="text-align:left">${
+            view === 'vault'
+              ? `仓库里一共 ${['gs', 'ls', 'db', 'armor'].reduce((a, t) => a + slotCount(t), 0)} 件装备，锻造出来的和一开始就有的都在这里，随时换。`
+              : tab === 'armor'
+                ? '防具可减轻受到的伤害。'
+                : WEAPON_TYPES[tab].desc
+          }</p>
+          ${rows || `<div class="stat">${slotName(tab)}还没有可用的装备，去铁匠铺锻造一件吧。</div>`}
+          ${view === 'forge' ? `<h3>持有素材</h3>
           <div class="mats">${Object.keys(MATERIALS)
             .filter((k) => save.mats[k] > 0)
             .map((k) => matChip(k, save.mats[k]))
-            .join('') || '<span class="stat">暂无素材，去狩猎吧。</span>'}</div>
+            .join('') || '<span class="stat">暂无素材，去狩猎吧。</span>'}</div>` : ''}
           <div class="center mt"><button class="btn primary" data-a="close">返回</button></div>
         </div>`
       );
-      m.querySelectorAll('.tab').forEach((d) => {
+      m.querySelectorAll('[data-v]').forEach((d) => {
+        d.onclick = () => {
+          view = d.dataset.v;
+          render();
+        };
+      });
+      m.querySelectorAll('[data-t]').forEach((d) => {
         d.onclick = () => {
           tab = d.dataset.t;
           render();

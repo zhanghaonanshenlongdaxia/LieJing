@@ -65,12 +65,12 @@ export class GearPreview {
 
   /** 换装：武器类型 / 武器档位 / 护甲档位；pv 非空表示"只是预览，没真装备" */
   setGear(type, tier, armor, pv = null) {
-    this.rig.setWeapon(type);
+    const w = WEAPON_TIERS[type] && WEAPON_TIERS[type][tier];
+    this.rig.setWeapon(type, w ? w.id : '');
     this.rig.setWeaponTier(tier);
     this.rig.setArmorTier(armor);
     this.rig.apply(0);
     if (this.cap) {
-      const w = WEAPON_TIERS[type] && WEAPON_TIERS[type][tier];
       const a = ARMOR_TIERS[armor];
       this.cap.textContent = `${WEAPON_TYPES[type].name} · ${w ? w.name : ''} / ${a ? a.name : ''}${pv ? '　（预览）' : ''}`;
       this.cap.classList.toggle('pv', !!pv);
@@ -81,6 +81,7 @@ export class GearPreview {
     if (!this.alive) return;
     this.rot += 0.006;
     this.rig.root.rotation.y = this.rot;
+    this.rig.updateFx(1 / 60);
     this.renderer.render(this.scene, this.camera);
     this._raf = requestAnimationFrame(this._tick);
   }

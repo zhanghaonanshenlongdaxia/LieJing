@@ -1,0 +1,11 @@
+[
+  { "wait": 2, "eval": "(()=>{const g=__mh;g.save.money=99999;g.save.mats={jagras_scale:99,jagras_fang:99,anja_scale:99,anja_fang:99,anja_plate:99,rath_scale:99,rath_shell:99,rath_plate:99,rath_tail:99,nerg_shell:99,nerg_horn:99,nerg_gem:99};g.toBoard();return {state:g.state,owned:g.save.owned}})()", "log": true, "wait": 1 },
+  { "eval": "(()=>{const b=document.querySelector('[data-a=vault]');if(!b)return 'no vault btn';b.click();return 'opened'})()", "log": true, "wait": 3, "shot": "vault_01_initial" },
+  { "eval": "(()=>{const t=document.querySelector('[data-t=armor]');t.click();return 'armor tab'})()", "log": true, "wait": 2, "shot": "vault_02_armor" },
+  { "eval": "(()=>{const t=document.querySelector('[data-v=forge]');t.click();return 'forge view'})()", "log": true, "wait": 2, "shot": "vault_03_forge" },
+  { "eval": "(()=>{const bs=[...document.querySelectorAll('[data-i]')];const b=bs[1];b.click();return 'buy '+b.textContent})()", "log": true, "wait": 2, "shot": "vault_04_buy_gs2" },
+  { "eval": "(()=>{const t=document.querySelector('[data-v=vault]');t.click();return 'vault view'})()", "log": true, "wait": 2, "shot": "vault_05_after_buy" },
+  { "eval": "(()=>{const g=__mh;return {weapon:g.save.weapon,tier:g.save.tier,armor:g.save.armor,owned:g.save.owned,fx:g.hunter.rig.fxLevel}})()", "log": true },
+  { "eval": "(()=>{const g=__mh;g.hud.closeMenu();if(g.preview){g.preview.dispose();g.preview=null;}g.applyGear();return 'closed'})()", "log": true, "wait": 2 },
+  { "eval": "(()=>{const g=__mh;return {look:g.hunter.rig.look,wfx:(g.hunter.rig._wfx||[]).length,bfx:(g.hunter.rig._bfx||[]).length,bladeMetal:g.hunter.rig.mats.blade.metalness,guardMetal:g.hunter.rig.mats.guard.metalness,plateMetal:g.hunter.rig.armorMats.plate.metalness}})()", "log": true }
+]

@@ -68,6 +68,67 @@ export const ARMOR_TIERS = [
   { id: 'a5', name: '棘灭铠甲', def: 195, cost: 13000, mats: { nerg_shell: 6, nerg_horn: 2, nerg_gem: 1 } },
 ];
 
+// 装备品质：1~5 档，决定特效档位（见 entities/hunterRig.js 的 GEAR_FX）
+export const QUALITY_NAME = ['', '骨质', '良质', '上质', '名匠', '传说'];
+export const GEAR_FX_NAME = ['', '', '微光', '辉光', '余烬', '灵光'];
+export const GEAR_SLOTS = ['gs', 'ls', 'db', 'armor'];
+
+/** 槽位 + 档位 → 装备数据 */
+export function gearOf(slot, i) {
+  return slot === 'armor' ? ARMOR_TIERS[i] : WEAPON_TIERS[slot][i];
+}
+export function gearId(slot, i) {
+  return slot === 'armor' ? ARMOR_TIERS[i].id : WEAPON_TIERS[slot][i].id;
+}
+export function gearQuality(slot, i) {
+  return i + 1;
+}
+
+/** 仓库：每个槽位拥有哪些档位（0 档初始装备人人都有） */
+export function defaultOwned() {
+  return { gs: [0], ls: [0], db: [0], armor: [0] };
+}
+
+/**
+ * 补齐 / 校正仓库数据：
+ *  - 老存档没有 owned：按"已装备档位"推定（旧规则是升档后低档也保留）
+ *  - 已装备的档位必须拥有，否则退回最近的拥有档
+ */
+export function normalizeOwned(save) {
+  const d = defaultOwned();
+  const o = save.owned && typeof save.owned === 'object' ? save.owned : null;
+  const out = {};
+  for (const slot of GEAR_SLOTS) {
+    const max = slot === 'armor' ? ARMOR_TIERS.length : WEAPON_TIERS[slot].length;
+    let list;
+    if (o && Array.isArray(o[slot])) list = o[slot].filter((i) => Number.isInteger(i) && i >= 0 && i < max);
+    else {
+      const cur = slot === 'armor' ? save.armor : save.tier && save.tier[slot];
+      list = [];
+      for (let i = 0; i <= (cur | 0); i++) list.push(i);
+    }
+    if (!list.includes(0)) list.push(0);
+    out[slot] = [...new Set(list)].sort((a, b) => a - b);
+  }
+  save.owned = out;
+  const fix = (slot, cur) => {
+    const list = out[slot];
+    if (list.includes(cur)) return cur;
+    // 往低档找最近的一件
+    let best = list[0];
+    for (const i of list) if (i <= cur) best = i;
+    return best;
+  };
+  save.armor = fix('armor', save.armor | 0);
+  for (const t of ['gs', 'ls', 'db']) save.tier[t] = fix(t, (save.tier && save.tier[t]) | 0);
+  if (!out[save.weapon]) save.weapon = 'gs';
+  return save;
+}
+
+export function isOwned(save, slot, i) {
+  return !!(save.owned && save.owned[slot] && save.owned[slot].includes(i));
+}
+
 export const ITEMS = {
   potion: { name: '回复药', desc: '回复约 40 点体力', count: 8, heal: 40, time: 1.3, sfx: 'drink' },
   mega: { name: '回复药·大', desc: '回复约 90 点体力', count: 3, heal: 90, time: 1.3, sfx: 'drink' },
@@ -184,6 +245,7 @@ export function defaultSave() {
     weapon: 'gs',
     tier: { gs: 0, ls: 0, db: 0 },
     armor: 0,
+    owned: defaultOwned(),
     mats: {},
     cleared: {},
     items: { potion: 8, mega: 3, ration: 5, trap: 1, tranq: 3 },

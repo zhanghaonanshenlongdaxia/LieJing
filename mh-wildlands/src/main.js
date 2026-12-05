@@ -16,7 +16,7 @@ import { Monster } from './entities/monster.js';
 import { Combat } from './entities/combat.js';
 import { HUD } from './ui/hud.js';
 import { Bot } from './dev/bot.js';
-import { QUESTS, ITEMS, ITEM_ORDER, WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, MATERIALS, SPECIES_NAME, defaultSave } from './data/data.js';
+import { QUESTS, ITEMS, ITEM_ORDER, WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, MATERIALS, SPECIES_NAME, defaultSave, normalizeOwned, isOwned } from './data/data.js';
 import { clamp, damp, angleDiff } from './core/utils.js';
 import { GFX_PRESETS, gfxFromSave } from './core/gfx.js';
 import { loadTexAssets } from './core/texAssets.js';
@@ -33,7 +33,8 @@ function loadSave() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return d;
     const s = JSON.parse(raw);
-    return { ...d, ...s, tier: { ...d.tier, ...s.tier }, items: { ...d.items, ...s.items }, options: { ...d.options, ...s.options }, stats: { ...d.stats, ...s.stats } };
+    // 老存档没有仓库字段：normalizeOwned 按已装备档位补出来
+    return normalizeOwned({ ...d, ...s, tier: { ...d.tier, ...s.tier }, items: { ...d.items, ...s.items }, options: { ...d.options, ...s.options }, stats: { ...d.stats, ...s.stats } });
   } catch (e) {
     return d;
   }
@@ -186,6 +187,9 @@ class Game {
     this.world.sky.setShadowQuality(g.shadow);
     this.world.setGroundQuality(['low', 'medium', 'high'][g.ground] || 'medium');
     this.world.setDetailQuality(this.gfxDetail());
+    // 装备特效跟着画质走：低档完全关掉，中档减半，高档 / 自定义全开
+    const q = this.save.options.quality;
+    if (this.hunter) this.hunter.rig.setFxLevel(q === 'low' ? 0 : q === 'medium' ? 1 : 2);
     this.bloom.enabled = g.bloom > 0;
     if (g.bloom > 0) this.bloom.strength = g.bloomStrength;
     this.ao.enabled = g.ao > 0;
@@ -241,6 +245,7 @@ class Game {
       save: this.save,
       onAccept: (id) => this.startQuest(id),
       onSmithy: () => this.openSmithy(() => this.toBoard()),
+      onVault: () => this.openVault(() => this.toBoard()),
       onHelp: () => this.hud.showHelp({ onClose: () => this.toBoard() }),
       onReset: () => {
         this.save = defaultSave();
@@ -285,7 +290,8 @@ class Game {
     });
   }
 
-  openSmithy(onClose) {
+  /** 装备面板：mode='forge' 铁匠铺（锻造 + 换装），mode='vault' 装备仓库（只看已拥有的） */
+  openSmithy(onClose, mode = 'forge') {
     const s = this.save;
     // 3D 预览：独立的小渲染器，显示当前装备（放在面板右侧，不随面板重绘）
     if (this.preview) {
@@ -312,29 +318,34 @@ class Game {
       }
       if (host.parentNode) host.parentNode.removeChild(host);
     };
+    const equip = (tab, i) => {
+      if (tab === 'armor') s.armor = i;
+      else {
+        s.tier[tab] = i;
+        s.weapon = tab;
+      }
+    };
     this.hud.showSmithy({
       save: s,
+      mode,
       onBuy: (tab, i) => {
         const w = tab === 'armor' ? ARMOR_TIERS[i] : WEAPON_TIERS[tab][i];
+        if (isOwned(s, tab, i)) return;
         if (s.money < w.cost || !Object.keys(w.mats).every((k) => (s.mats[k] || 0) >= w.mats[k])) return;
         s.money -= w.cost;
         for (const k in w.mats) s.mats[k] -= w.mats[k];
-        if (tab === 'armor') s.armor = i;
-        else {
-          s.tier[tab] = i;
-          s.weapon = tab;
-        }
+        // 锻造出来的装备进仓库，并顺手穿上
+        if (!s.owned[tab].includes(i)) s.owned[tab].push(i);
+        s.owned[tab].sort((a, b) => a - b);
+        equip(tab, i);
         this.applyGear();
         refresh();
         this.saveNow();
         this.audio.play('forge', { vol: 0.9 });
       },
       onEquip: (tab, i) => {
-        if (tab === 'armor') s.armor = i;
-        else {
-          s.tier[tab] = i;
-          s.weapon = tab;
-        }
+        if (!isOwned(s, tab, i)) return;
+        equip(tab, i);
         this.applyGear();
         refresh();
         this.saveNow();
@@ -346,6 +357,11 @@ class Game {
       },
       onPreview: (pv) => refresh(pv),
     });
+  }
+
+  /** 装备仓库：把锻造出来的和一开始就有的装备都列出来，随时换 */
+  openVault(onClose) {
+    this.openSmithy(onClose, 'vault');
   }
 
   applyGear() {

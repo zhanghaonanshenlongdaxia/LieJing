@@ -19,3 +19,7 @@ mh-wildlands/dist/
 Thumbs.db
 .DS_Store
 *.log
+
+# Python 缓存 / 下载测试产物
+_mh_tools/__pycache__/
+_mh_tools/_dltest/
