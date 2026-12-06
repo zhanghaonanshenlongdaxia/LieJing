@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head><meta charset="utf-8"><title>生成缩略图</title>
+<style>body{margin:0;background:#14151a;color:#ddd;font:12px system-ui}</style></head>
+<body><div id="p">准备中…</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const S = 220;
+const API = 'http://127.0.0.1:8900';
+const list = await (await fetch(API + '/api/models')).json();
+const cands = list.candidates;
+document.getElementById('p').textContent = '0/' + cands.length;
+
+const canvas = document.createElement('canvas');
+canvas.width = S; canvas.height = S;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setSize(S, S, false);
+renderer.setClearColor(0x22242b, 1);
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x3a3020, 1.7));
+const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(2, 3, 2.5); scene.add(key);
+const rim = new THREE.DirectionalLight(0x9ab8ff, 1.0); rim.position.set(-2, 1, -2); scene.add(rim);
+const cam = new THREE.PerspectiveCamera(35, 1, 0.01, 100);
+const loader = new GLTFLoader();
+
+function thinify(mesh, maxTris) {
+  const idx = mesh.geometry.getIndex();
+  if (!idx) return mesh;
+  const total = idx.count;
+  const stride = Math.max(1, Math.ceil(total / 3 / maxTris));
+  const keep = new Uint32Array(Math.ceil(total / stride) * 3);
+  let n = 0;
+  for (let i = 0; i < total && n < keep.length - 2; i += stride) keep[n++] = idx.getX(i);
+  const g = new THREE.BufferGeometry();
+  for (const [name, attr] of Object.entries(mesh.geometry.attributes)) g.setAttribute(name, attr);
+  g.setIndex(new THREE.BufferAttribute(keep.subarray(0, n), 1));
+  const m = new THREE.Mesh(g, mesh.material);
+  m.position.copy(mesh.position); m.quaternion.copy(mesh.quaternion); m.scale.copy(mesh.scale);
+  return m;
+}
+
+function fileUrl(c) { return c.url; }
+
+for (const c of cands) {
+  await new Promise((resolve) => {
+    loader.load(c.url, (gltf) => {
+      let holder = new THREE.Group();
+      let box = new THREE.Box3();
+      gltf.scene.traverse((o) => {
+        if (!o.isMesh) return;
+        const t = thinify(o, 45000);
+        holder.add(t); box.expandByObject(t);
+      });
+      if (!box.isEmpty()) {
+        const ctr = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+        holder.position.sub(ctr);
+        scene.add(holder);
+        const rad = Math.max(size.x, size.y, size.z) / 2 || 0.5;
+        const d = rad * 2.7 + 0.05;
+        cam.position.set(d * 0.62, d * 0.42, d * 0.78);
+        cam.lookAt(0, 0, 0);
+        cam.near = d * 0.01; cam.far = d * 10; cam.updateProjectionMatrix();
+        renderer.render(scene, cam);
+        scene.remove(holder);
+      }
+      const url = canvas.toDataURL('image/png');
+      fetch(API + '/api/thumb', { method: 'POST', body: JSON.stringify({
+        name: c.key.replace(/[:\\/]/g, '_') + '.png', data: url }) }).catch(() => {});
+      document.getElementById('p').textContent = (window.__i = (window.__i || 0) + 1) + '/' + cands.length;
+      resolve();
+    }, undefined, () => {
+      document.getElementById('p').textContent = (window.__i = (window.__i || 0) + 1) + '/' + cands.length + ' (失败:' + c.name + ')';
+      resolve();
+    });
+  });
+}
+document.getElementById('p').textContent = '完成 ' + cands.length;
+window.__thumbDone = true;
+</script>
+</body>
+</html>

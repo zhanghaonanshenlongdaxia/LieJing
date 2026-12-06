@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head><meta charset="utf-8"><title>模型库 · 点选分配</title>
+<style>
+  html, body { margin: 0; background: #14151a; color: #e6e6e6;
+    font: 12px/1.4 system-ui, "Microsoft YaHei", sans-serif; }
+  #grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; padding: 10px; }
+  .item { background: #1c1e24; border: 1px solid #2a2c34; border-radius: 6px; padding: 6px;
+    cursor: pointer; position: relative; }
+  .item:hover { border-color: #d9a441; }
+  .item img { width: 100%; height: 150px; object-fit: contain; background: #22242b; border-radius: 4px; display: block; }
+  .item .n { font-size: 12px; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .o { font-size: 10px; color: #7f8694; }
+  .item .asg { position: absolute; left: 6px; top: 6px; background: #d9a441; color: #1a1408;
+    font-size: 10px; padding: 1px 5px; border-radius: 3px; font-weight: 600; }
+  #bar { position: sticky; top: 0; z-index: 9; background: #14151ae6; padding: 8px 12px;
+    border-bottom: 1px solid #2a2c34; display: flex; gap: 12px; align-items: center; }
+  #bar b { font-size: 14px; }
+  #bar span { color: #9aa0aa; }
+</style>
+</head>
+<body>
+<div id="bar"><b>模型库</b><span>点一个模型 → 旋转查看 → 选槽位分配</span><span id="cnt"></span></div>
+<div id="grid"></div>
+<script type="module">
+const API = 'http://127.0.0.1:8900';
+const res = await (await fetch(API + '/api/models')).json();
+const used = {};
+for (const s of res.slots) if (s.user_key) used[s.user_key] = s;
+document.getElementById('cnt').textContent = res.candidates.length + ' 个模型 · ' +
+  Object.keys(used).length + ' 个已分配';
+const grid = document.getElementById('grid');
+for (const c of res.candidates) {
+  const d = document.createElement('div');
+  d.className = 'item';
+  const thumb = API + '/thumbs/' + encodeURIComponent(c.key.replace(/[:\\/]/g, '_') + '.png');
+  d.innerHTML = (used[c.key] ? '<div class="asg">' + used[c.key].name + '</div>' : '') +
+    '<img src="' + thumb + '" onerror="this.style.visibility=\'hidden\'">' +
+    '<div class="n">' + c.name + '</div><div class="o">' + c.origin + '</div>';
+  d.onclick = () => { location.href = '/dev/one.html?key=' + encodeURIComponent(c.key) + '&u=' + encodeURIComponent(c.url); };
+  grid.appendChild(d);
+}
+</script>
+</body>
+</html>

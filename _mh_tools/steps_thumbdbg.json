@@ -1,0 +1,6 @@
+[
+ {"wait": 12},
+ {"eval": "(window.__err||[]).join(' | ')", "log": true},
+ {"eval": "document.getElementById('p') ? document.getElementById('p').textContent : 'no p'", "log": true},
+ {"eval": "window.__i||0", "log": true}
+]

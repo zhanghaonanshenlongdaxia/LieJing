@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>装备模型分配台</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14151a; color: #e8e8ea;
+    font: 13px/1.5 system-ui, "Microsoft YaHei", sans-serif; }
+  body { display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 14px; padding: 10px 16px;
+    background: #1b1d24; border-bottom: 1px solid #2c2f38; flex: 0 0 auto; }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  header .sp { flex: 1; }
+  button { background: #d9a441; color: #1a1408; border: 0; padding: 7px 14px;
+    border-radius: 4px; font: inherit; font-weight: 600; cursor: pointer; }
+  button.ghost { background: #2b2e37; color: #cfd2d8; font-weight: 400; }
+  #msg { color: #8fd18f; font-size: 13px; }
+  #wrap { display: flex; flex: 1; min-height: 0; }
+  #slots { width: 460px; flex: 0 0 460px; overflow: auto; border-right: 1px solid #2c2f38; padding: 10px 12px; }
+  #lib { flex: 1; overflow: auto; padding: 10px 12px; }
+  h2 { font-size: 13px; color: #9aa0aa; margin: 12px 0 6px; font-weight: 600;
+    text-transform: none; letter-spacing: .5px; }
+  .slot { display: flex; gap: 9px; align-items: center; padding: 6px 8px; margin-bottom: 4px;
+    background: #1e2129; border: 1px solid #2c2f38; border-radius: 5px; cursor: pointer; }
+  .slot:hover { background: #252935; }
+  .slot.sel { border-color: #d9a441; background: #2b2a22; }
+  .slot .thumb { width: 46px; height: 46px; flex: 0 0 46px; background: #17191f;
+    border-radius: 4px; object-fit: contain; }
+  .slot .meta { flex: 1; min-width: 0; }
+  .slot .id { font-weight: 600; }
+  .slot .cur { color: #8d94a0; font-size: 12px; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; }
+  .slot .cur.set { color: #ffd88a; }
+  .slot .x { color: #7b818c; padding: 2px 7px; border-radius: 3px; font-size: 15px; }
+  .slot .x:hover { background: #3a2a2a; color: #e88; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+  .item { background: #1e2129; border: 1px solid #2c2f38; border-radius: 5px; padding: 5px;
+    cursor: grab; }
+  .item:hover { border-color: #d9a441; }
+  .item img { width: 100%; height: 96px; object-fit: contain; background: #17191f; border-radius: 3px; display: block; }
+  .item .n { font-size: 11px; color: #cfd2d8; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; margin-top: 3px; }
+  .item .o { font-size: 10px; color: #7f8694; }
+  .item.used::after { content: "已用"; position: absolute; }
+  .tag { display: inline-block; font-size: 10px; padding: 1px 5px; border-radius: 3px;
+    background: #2f3340; color: #9fb4d8; margin-left: 5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>装备模型分配台</h1>
+  <span class="sp"></span>
+  <span id="msg"></span>
+  <button class="ghost" onclick="exportJson()">导出 JSON</button>
+  <button onclick="save()">保存分配</button>
+</header>
+<div id="wrap">
+  <div id="slots"></div>
+  <div id="lib"></div>
+</div>
+<script>
+const S = { slots: [], cands: [], assign: {}, sel: null };
+const API = 'http://127.0.0.1:8900';   // 分配台后端（保存 / 缩略图）
+const $ = (s) => document.querySelector(s);
+
+async function boot() {
+  const d = await (await fetch(API + '/api/models')).json();
+  S.slots = d.slots; S.cands = d.candidates;
+  for (const s of S.slots) S.assign[s.id] = s.source || '';
+  renderSlots(); renderLib();
+}
+
+function thumbUrl(key) { return API + '/thumbs/' + encodeURIComponent(key.replace(/[:\\/]/g, '_')) + '.png'; }
+
+function renderSlots() {
+  const groups = [['武器', s => s.slot === '大剑' || s.slot === '太刀' || s.slot === '双刀'],
+                  ['头盔', s => s.id.endsWith('_helm')], ['胸甲', s => s.id.endsWith('_chest')],
+                  ['肩甲', s => s.id.endsWith('_shoulder')], ['腰甲', s => s.id.endsWith('_waist')]];
+  const el = $('#slots'); el.innerHTML = '';
+  for (const [title, fn] of groups) {
+    const list = S.slots.filter(fn);
+    if (!list.length) continue;
+    el.insertAdjacentHTML('beforeend', '<h2>' + title + '</h2>');
+    for (const s of list) {
+      const cur = S.assign[s.id] || '';
+      const cand = S.cands.find(c => c.key === cur);
+      const d = document.createElement('div');
+      d.className = 'slot' + (S.sel === s.id ? ' sel' : '');
+      d.dataset.id = s.id;
+      d.innerHTML = '<img class="thumb" src="' + (cur ? thumbUrl(cur) : '') + '">' +
+        '<div class="meta"><div class="id">' + s.id + ' <span style="color:#8d94a0;font-weight:400">' +
+        (s.quality ? '品质' + s.quality : '') + '</span></div>' +
+        '<div class="cur' + (cur ? ' set' : '') + '">' +
+        (cand ? cand.name : (cur || '（未分配 · 用程序化/旧模型）')) + '</div></div>' +
+        '<div class="x" title="清空">✕</div>';
+      d.onclick = (e) => {
+        if (e.target.classList.contains('x')) {
+          S.assign[s.id] = ''; renderSlots(); renderLib(); return;
+        }
+        S.sel = s.id; renderSlots();
+        $('#msg').textContent = '已选中 ' + s.id + '，点右边一个模型就能分配';
+      };
+      d.ondragover = (e) => { e.preventDefault(); d.classList.add('sel'); };
+      d.ondragleave = () => { if (S.sel !== s.id) d.classList.remove('sel'); };
+      d.ondrop = (e) => {
+        e.preventDefault(); d.classList.remove('sel');
+        const k = e.dataTransfer.getData('text/plain');
+        if (!k) return;
+        S.assign[s.id] = k; renderSlots(); renderLib();
+        $('#msg').textContent = s.id + ' → ' + (S.cands.find(c => c.key === k) || {}).name;
+      };
+      el.appendChild(d);
+    }
+  }
+}
+
+function renderLib() {
+  const el = $('#lib'); el.innerHTML = '';
+  const used = new Set(Object.values(S.assign).filter(Boolean));
+  const groups = [['Meshy 导出', c => c.origin === 'Meshy 导出'],
+                  ['本地 TRELLIS 2', c => c.origin === '本地 TRELLIS 2'],
+                  ['本地 Pixal3D（旧）', c => c.origin === '本地 Pixal3D']];
+  for (const [title, fn] of groups) {
+    const list = S.cands.filter(fn);
+    if (!list.length) continue;
+    el.insertAdjacentHTML('beforeend', '<h2>' + title + '（' + list.length + '）</h2><div class="grid"></div>');
+    const grid = el.lastElementChild;
+    for (const c of list) {
+      const it = document.createElement('div');
+      it.className = 'item' + (used.has(c.key) ? ' used' : '');
+      it.draggable = true;
+      it.title = c.file;
+      it.innerHTML = '<img src="' + thumbUrl(c.key) + '" onerror="this.style.visibility=\'hidden\'">' +
+        '<div class="n">' + c.name + '</div><div class="o">' + (used.has(c.key) ? '已被使用' : c.origin) + '</div>';
+      it.onclick = () => {
+        if (!S.sel) { $('#msg').textContent = '先在左边选一个槽位'; return; }
+        S.assign[S.sel] = c.key; renderSlots(); renderLib();
+        $('#msg').textContent = S.sel + ' → ' + c.name;
+      };
+      it.ondragstart = (e) => e.dataTransfer.setData('text/plain', c.key);
+      grid.appendChild(it);
+    }
+  }
+}
+
+async function save() {
+  const payload = { assign: {} };
+  for (const s of S.slots) {
+    const k = S.assign[s.id] || '';
+    payload.assign[s.id] = { source: k && k.startsWith('dl:') ? k.slice(3) : null,
+      key: k, note: k ? ('手动分配：' + k) : '' };
+  }
+  const r = await fetch(API + '/api/save', { method: 'POST', body: JSON.stringify(payload) });
+  const j = await r.json();
+  $('#msg').textContent = j.ok ? ('已保存 ' + j.count + ' 条分配 → _mh_tools/gear_assign.json') : ('保存失败：' + j.err);
+}
+
+function exportJson() {
+  const out = {};
+  for (const s of S.slots) {
+    const k = S.assign[s.id] || '';
+    out[s.id] = { source: k && k.startsWith('dl:') ? k.slice(3) : null, key: k };
+  }
+  const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'gear_assign_user.json'; a.click();
+}
+
+boot();
+</script>
+</body>
+</html>

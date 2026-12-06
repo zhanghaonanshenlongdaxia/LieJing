@@ -2,47 +2,362 @@
   "_说明": "Meshy 导入模型的装备分配表（2026-12-06）。source 为空表示沿用现有本地模型。",
   "_来源": "C:\\Users\\zhn\\Downloads\\*.glb",
   "assign": {
-    "gs1": {"source": "石剑3d模型.glb", "slot": "大剑", "tier": "骨质", "note": "米白骨质厚刃直剑，最接近大剑"},
-    "gs2": {"source": null, "fallback": "src/assets/models/gear_gs2.glb", "note": "Meshy 没有对应的大剑，保留现有本地模型"},
-    "gs3": {"source": null, "fallback": "src/assets/models/gear_gs3.glb", "note": "同上"},
-    "gs4": {"source": null, "fallback": "src/assets/models/gear_gs4.glb", "note": "同上"},
-    "gs5": {"source": null, "fallback": "src/assets/models/gear_gs5.glb", "note": "同上"},
-
-    "ls1": {"source": "剑3d模型.glb", "slot": "太刀", "tier": "骨质", "note": "米白骨质细剑带护手"},
-    "ls2": {"source": "绿鳞剑 3d模型.glb", "slot": "太刀", "tier": "翠牙", "note": "绿色鳞片直剑"},
-    "ls3": {"source": null, "fallback": "H:/ComfyUI_out_gear/ls3t.pixal.glb", "note": "Meshy 没有橙棕色太刀，用本地 TRELLIS 2 产出"},
-    "ls4": {"source": "火焰剑3d模型.glb", "slot": "太刀", "tier": "炎鳞", "note": "红色火焰纹剑"},
-    "ls5": {"source": "奇幻剑3d模型.glb", "slot": "太刀", "tier": "棘灭", "note": "暗紫黑甲壳剑"},
-
-    "db1": {"source": "弯刃匕首3d模型.glb", "slot": "双刀", "tier": "骨质", "note": "米白弯刃匕首"},
-    "db2": {"source": null, "fallback": "H:/ComfyUI_out_gear/db2t.pixal.glb", "note": "Meshy 没有绿鳞匕首，用本地 TRELLIS 2 产出"},
-    "db3": {"source": "龙鳞匕首3d模型.glb", "slot": "双刀", "tier": "暴颚", "note": "橙棕锯齿匕首"},
-    "db4": {"source": "熔岩纹匕首3d模型.glb", "slot": "双刀", "tier": "炎鳞", "note": "红色熔岩纹匕首"},
-    "db5": {"source": "奇幻剑3d模型 (1).glb", "slot": "双刀", "tier": "棘灭", "note": "暗紫黑甲壳短剑"},
-
-    "a1_helm": {"source": "古代头盔3d模型.glb", "slot": "头盔", "tier": "骨质", "note": "米白圆顶头盔"},
-    "a2_helm": {"source": "龙鳞头盔 3d模型.glb", "slot": "头盔", "tier": "翠牙", "note": "绿色鳞片头盔带獠牙"},
-    "a3_helm": {"source": "龙甲头盔3d模型.glb", "slot": "头盔", "tier": "暴颚", "note": "橙棕鳞片头盔"},
-    "a4_helm": {"source": "龙鳞头盔3d模型.glb", "slot": "头盔", "tier": "炎鳞", "note": "红色鳞片头盔"},
-    "a5_helm": {"source": "黑暗头盔3d模型.glb", "slot": "头盔", "tier": "棘灭", "note": "黑紫尖刺头盔；备选：盔甲/角刺头盔/带刺头盔"},
-
-    "a1_chest": {"source": "三维胸甲模型.glb", "slot": "胸甲", "tier": "骨质", "note": "米白骨片胸甲"},
-    "a2_chest": {"source": "龙鳞甲3d模型.glb", "slot": "胸甲", "tier": "翠牙", "note": "绿色鳞片胸甲"},
-    "a3_chest": {"source": null, "note": "缺：Meshy 没有橙棕胸甲，用游戏内程序化件"},
-    "a4_chest": {"source": null, "note": "缺：Meshy 没有红鳞胸甲，用游戏内程序化件"},
-    "a5_chest": {"source": null, "note": "缺：Meshy 没有黑紫胸甲，用游戏内程序化件"},
-
-    "a1_shoulder": {"source": null, "note": "缺：用游戏内程序化件"},
-    "a2_shoulder": {"source": "绿色甲壳生物3d模型.glb", "slot": "肩甲", "tier": "翠牙", "note": "绿色鳞壳，形状偏生物甲，确认后可用"},
-    "a3_shoulder": {"source": "龙甲外壳3d模型.glb", "slot": "肩甲", "tier": "暴颚", "note": "橙棕鳞甲外壳片"},
-    "a4_shoulder": {"source": "巨型护甲3d模型.glb", "slot": "肩甲", "tier": "炎鳞", "note": "橙色大块护甲片"},
-    "a5_shoulder": {"source": null, "note": "缺：用游戏内程序化件"},
-
-    "a1_waist": {"source": "符文项圈3d模型.glb", "slot": "腰甲", "tier": "骨质", "note": "米白骨质符文腰带"},
-    "a2_waist": {"source": "叶鳞腰带3d模型.glb", "slot": "腰甲", "tier": "翠牙", "note": "绿色叶鳞腰带"},
-    "a3_waist": {"source": null, "note": "缺：用游戏内程序化件"},
-    "a4_waist": {"source": "龙鳞护腰3d模型.glb", "slot": "腰甲", "tier": "炎鳞", "note": "红色鳞片护腰"},
-    "a5_waist": {"source": "奇幻项圈3d模型.glb", "slot": "腰甲", "tier": "棘灭", "note": "蓝紫符文项圈"}
+    "gs1": {
+      "source": "石剑3d模型.glb",
+      "slot": "大剑",
+      "tier": "骨质",
+      "note": "米白骨质厚刃直剑，最接近大剑",
+      "user_key": "",
+      "src_path": "C:\\Users\\zhn\\Downloads\\石剑3d模型.glb",
+      "final": "mh-wildlands/src/assets/models/gear_gs1.glb",
+      "quality": 1
+    },
+    "gs2": {
+      "source": null,
+      "fallback": "src/assets/models/gear_gs2.glb",
+      "note": "Meshy 没有对应的大剑，保留现有本地模型",
+      "user_key": "",
+      "src_path": null,
+      "final": null,
+      "quality": 2,
+      "tier": "良质",
+      "slot": "大剑"
+    },
+    "gs3": {
+      "source": null,
+      "fallback": "src/assets/models/gear_gs3.glb",
+      "note": "同上",
+      "user_key": "",
+      "src_path": null,
+      "final": null,
+      "quality": 3,
+      "tier": "上质",
+      "slot": "大剑"
+    },
+    "gs4": {
+      "source": null,
+      "fallback": "src/assets/models/gear_gs4.glb",
+      "note": "同上",
+      "user_key": "",
+      "src_path": null,
+      "final": null,
+      "quality": 4,
+      "tier": "名匠",
+      "slot": "大剑"
+    },
+    "gs5": {
+      "source": null,
+      "fallback": "src/assets/models/gear_gs5.glb",
+      "note": "同上",
+      "user_key": "",
+      "src_path": null,
+      "final": null,
+      "quality": 5,
+      "tier": "传说",
+      "slot": "大剑"
+    },
+    "ls1": {
+      "source": "剑3d模型.glb",
+      "slot": "太刀",
+      "tier": "骨质",
+      "note": "米白骨质细剑带护手",
+      "user_key": "",
+      "src_path": "C:\\Users\\zhn\\Downloads\\剑3d模型.glb",
+      "final": "mh-wildlands/src/assets/models/gear_ls1.glb",
+      "quality": 1
+    },
+    "ls2": {
+      "source": "绿鳞剑 3d模型.glb",
+      "slot": "太刀",
+      "tier": "良质",
+      "note": "绿色鳞片直剑",
+      "user_key": "",
+      "src_path": "C:\\Users\\zhn\\Downloads\\绿鳞剑 3d模型.glb",
+      "final": "mh-wildlands/src/assets/models/gear_ls2.glb",
+      "quality": 2
+    },
+    "ls3": {
+      "source": null,
+      "fallback": "H:/ComfyUI_out_gear/ls3t.pixal.glb",
+      "note": "Meshy 没有橙棕色太刀，用本地 TRELLIS 2 产出",
+      "user_key": "",
+      "src_path": null,
+      "final": null,
+      "quality": 3,
+      "tier": "上质",
+      "slot": "太刀"
+    },
+    "ls4": {
+      "source": "火焰剑3d模型.glb",
+      "slot": "太刀",
+      "tier": "名匠",
+      "note": "红色火焰纹剑",
+      "user_key": "",
+      "src_path": "C:\\Users\\zhn\\Downloads\\火焰剑3d模型.glb",
+      "final": "mh-wildlands/src/assets/models/gear_ls4.glb",
+      "quality": 4
+    },
+    "ls5": {
+      "source": "奇幻剑3d模型.glb",
+      "slot": "太刀",
+      "tier": "传说",
+      "note": "暗紫黑甲壳剑",
+      "user_key": "",
+      "src_path": "C:\\Users\\zhn\\Downloads\\奇幻剑3d模型.glb",
+      "final": "mh-wildlands/src/assets/models/gear_ls5.glb",
+      "quality": 5
+    },
+    "db1": {
+      "source": "弯刃匕首3d模型.glb",
+      "slot": "双刀",
+      "tier": "骨质",
+      "note": "米白弯刃匕首",
+      "user_key": "",
+      "src_path": "C:\\Users\\zhn\\Downloads\\弯刃匕首3d模型.glb",
+      "final": "mh-wildlands/src/assets/models/gear_db1.glb",
+      "quality": 1
+    },
+    "db2": {
+      "source": null,
+      "fallback": "H:/ComfyUI_out_gear/db2t.pixal.glb",
+      "note": "Meshy 没有绿鳞匕首，用本地 TRELLIS 2 产出",
+      "user_key": "",
+      "src_path": null,
+      "final": null,
+      "quality": 2,
+      "tier": "良质",
+      "slot": "双刀"
+    },
+    "db3": {
+      "source": "龙鳞匕首3d模型.glb",
+      "slot": "双刀",
+      "tier": "上质",
+      "note": "橙棕锯齿匕首",
+      "user_key": "",
+      "src_path": "C:\\Users\\zhn\\Downloads\\龙鳞匕首3d模型.glb",
+      "final": "mh-wildlands/src/assets/models/gear_db3.glb",
+      "quality": 3
+    },
+    "db4": {
+      "source": "熔岩纹匕首3d模型.glb",
+      "slot": "双刀",
+      "tier": "名匠",
+      "note": "红色熔岩纹匕首",
+      "user_key": "",
+      "src_path": "C:\\Users\\zhn\\Downloads\\熔岩纹匕首3d模型.glb",
+      "final": "mh-wildlands/src/assets/models/gear_db4.glb",
+      "quality": 4
+    },
+    "db5": {
+      "source": "奇幻剑3d模型 (1).glb",
+      "slot": "双刀",
+      "tier": "传说",
+      "note": "暗紫黑甲壳短剑",
+      "user_key": "",
+      "src_path": "C:\\Users\\zhn\\Downloads\\奇幻剑3d模型 (1).glb",
+      "final": "mh-wildlands/src/assets/models/gear_db5.glb",
+      "quality": 5
+    },
+    "a1_helm": {
+      "source": "古代头盔3d模型.glb",
+      "slot": "头盔",
+      "tier": "骨质",
+      "note": "米白圆顶头盔",
+      "user_key": "",
+      "src_path": "C:\\Users\\zhn\\Downloads\\古代头盔3d模型.glb",
+      "final": "mh-wildlands/src/assets/models/gear_a1_helm.glb",
+      "quality": 1
+    },
+    "a2_helm": {
+      "source": "龙鳞头盔 3d模型.glb",
+      "slot": "头盔",
+      "tier": "良质",
+      "note": "绿色鳞片头盔带獠牙",
+      "user_key": "",
+      "src_path": "C:\\Users\\zhn\\Downloads\\龙鳞头盔 3d模型.glb",
+      "final": "mh-wildlands/src/assets/models/gear_a2_helm.glb",
+      "quality": 2
+    },
+    "a3_helm": {
+      "source": "龙甲头盔3d模型.glb",
+      "slot": "头盔",
+      "tier": "上质",
+      "note": "橙棕鳞片头盔",
+      "user_key": "",
+      "src_path": "C:\\Users\\zhn\\Downloads\\龙甲头盔3d模型.glb",
+      "final": "mh-wildlands/src/assets/models/gear_a3_helm.glb",
+      "quality": 3
+    },
+    "a4_helm": {
+      "source": "龙鳞头盔3d模型.glb",
+      "slot": "头盔",
+      "tier": "名匠",
+      "note": "红色鳞片头盔",
+      "user_key": "",
+      "src_path": "C:\\Users\\zhn\\Downloads\\龙鳞头盔3d模型.glb",
+      "final": "mh-wildlands/src/assets/models/gear_a4_helm.glb",
+      "quality": 4
+    },
+    "a5_helm": {
+      "source": "黑暗头盔3d模型.glb",
+      "slot": "头盔",
+      "tier": "传说",
+      "note": "黑紫尖刺头盔；备选：盔甲/角刺头盔/带刺头盔",
+      "user_key": "",
+      "src_path": "C:\\Users\\zhn\\Downloads\\黑暗头盔3d模型.glb",
+      "final": "mh-wildlands/src/assets/models/gear_a5_helm.glb",
+      "quality": 5
+    },
+    "a1_chest": {
+      "source": "三维胸甲模型.glb",
+      "slot": "胸甲",
+      "tier": "骨质",
+      "note": "米白骨片胸甲",
+      "user_key": "",
+      "src_path": "C:\\Users\\zhn\\Downloads\\三维胸甲模型.glb",
+      "final": "mh-wildlands/src/assets/models/gear_a1_chest.glb",
+      "quality": 1
+    },
+    "a2_chest": {
+      "source": "龙鳞甲3d模型.glb",
+      "slot": "胸甲",
+      "tier": "良质",
+      "note": "绿色鳞片胸甲",
+      "user_key": "",
+      "src_path": "C:\\Users\\zhn\\Downloads\\龙鳞甲3d模型.glb",
+      "final": "mh-wildlands/src/assets/models/gear_a2_chest.glb",
+      "quality": 2
+    },
+    "a3_chest": {
+      "source": null,
+      "note": "缺：Meshy 没有橙棕胸甲，用游戏内程序化件",
+      "user_key": "",
+      "src_path": null,
+      "final": null,
+      "quality": 3,
+      "tier": "上质",
+      "slot": "chest"
+    },
+    "a4_chest": {
+      "source": null,
+      "note": "缺：Meshy 没有红鳞胸甲，用游戏内程序化件",
+      "user_key": "",
+      "src_path": null,
+      "final": null,
+      "quality": 4,
+      "tier": "名匠",
+      "slot": "chest"
+    },
+    "a5_chest": {
+      "source": null,
+      "note": "缺：Meshy 没有黑紫胸甲，用游戏内程序化件",
+      "user_key": "",
+      "src_path": null,
+      "final": null,
+      "quality": 5,
+      "tier": "传说",
+      "slot": "chest"
+    },
+    "a1_shoulder": {
+      "source": null,
+      "note": "缺：用游戏内程序化件",
+      "user_key": "",
+      "src_path": null,
+      "final": null,
+      "quality": 1,
+      "tier": "骨质",
+      "slot": "shoulder"
+    },
+    "a2_shoulder": {
+      "source": "绿色甲壳生物3d模型.glb",
+      "slot": "肩甲",
+      "tier": "良质",
+      "note": "绿色鳞壳，形状偏生物甲，确认后可用",
+      "user_key": "",
+      "src_path": "C:\\Users\\zhn\\Downloads\\绿色甲壳生物3d模型.glb",
+      "final": "mh-wildlands/src/assets/models/gear_a2_shoulder.glb",
+      "quality": 2
+    },
+    "a3_shoulder": {
+      "source": "龙甲外壳3d模型.glb",
+      "slot": "肩甲",
+      "tier": "上质",
+      "note": "橙棕鳞甲外壳片",
+      "user_key": "",
+      "src_path": "C:\\Users\\zhn\\Downloads\\龙甲外壳3d模型.glb",
+      "final": "mh-wildlands/src/assets/models/gear_a3_shoulder.glb",
+      "quality": 3
+    },
+    "a4_shoulder": {
+      "source": "巨型护甲3d模型.glb",
+      "slot": "肩甲",
+      "tier": "名匠",
+      "note": "橙色大块护甲片",
+      "user_key": "",
+      "src_path": "C:\\Users\\zhn\\Downloads\\巨型护甲3d模型.glb",
+      "final": "mh-wildlands/src/assets/models/gear_a4_shoulder.glb",
+      "quality": 4
+    },
+    "a5_shoulder": {
+      "source": null,
+      "note": "缺：用游戏内程序化件",
+      "user_key": "",
+      "src_path": null,
+      "final": null,
+      "quality": 5,
+      "tier": "传说",
+      "slot": "shoulder"
+    },
+    "a1_waist": {
+      "source": "符文项圈3d模型.glb",
+      "slot": "腰甲",
+      "tier": "骨质",
+      "note": "米白骨质符文腰带",
+      "user_key": "",
+      "src_path": "C:\\Users\\zhn\\Downloads\\符文项圈3d模型.glb",
+      "final": "mh-wildlands/src/assets/models/gear_a1_waist.glb",
+      "quality": 1
+    },
+    "a2_waist": {
+      "source": "叶鳞腰带3d模型.glb",
+      "slot": "腰甲",
+      "tier": "良质",
+      "note": "绿色叶鳞腰带",
+      "user_key": "",
+      "src_path": "C:\\Users\\zhn\\Downloads\\叶鳞腰带3d模型.glb",
+      "final": "mh-wildlands/src/assets/models/gear_a2_waist.glb",
+      "quality": 2
+    },
+    "a3_waist": {
+      "source": null,
+      "note": "缺：用游戏内程序化件",
+      "user_key": "",
+      "src_path": null,
+      "final": null,
+      "quality": 3,
+      "tier": "上质",
+      "slot": "waist"
+    },
+    "a4_waist": {
+      "source": "龙鳞护腰3d模型.glb",
+      "slot": "腰甲",
+      "tier": "名匠",
+      "note": "红色鳞片护腰",
+      "user_key": "",
+      "src_path": "C:\\Users\\zhn\\Downloads\\龙鳞护腰3d模型.glb",
+      "final": "mh-wildlands/src/assets/models/gear_a4_waist.glb",
+      "quality": 4
+    },
+    "a5_waist": {
+      "source": "奇幻项圈3d模型.glb",
+      "slot": "腰甲",
+      "tier": "传说",
+      "note": "蓝紫符文项圈",
+      "user_key": "",
+      "src_path": "C:\\Users\\zhn\\Downloads\\奇幻项圈3d模型.glb",
+      "final": "mh-wildlands/src/assets/models/gear_a5_waist.glb",
+      "quality": 5
+    }
   },
   "unassigned": {
     "盔甲3d模型.glb": "黑紫尖刺头盔 —— a5_helm 的备选",

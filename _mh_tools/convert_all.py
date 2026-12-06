@@ -21,8 +21,9 @@ except Exception:
     pass
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = r"D:\WebGames\WILDLANDS"
 DL = r"C:\Users\zhn\Downloads"
-MODELS = r"D:\WebGames\WILDLANDS\mh-wildlands\src\assets\models"
+MODELS = os.path.join(ROOT, "mh-wildlands", "src", "assets", "models")
 ASSIGN = os.path.join(HERE, "gear_assign.json")
 OUT = os.path.join(HERE, "out")
 
@@ -42,13 +43,14 @@ def main():
     for gid, v in d["assign"].items():
         if only and gid not in only:
             continue
-        src_name = v.get("source")
-        if not src_name:
+        src_path = v.get("src_path")
+        final_rel = v.get("final")
+        if not src_path or not final_rel:
             skipped.append(gid)
             continue
-        src = os.path.join(DL, src_name)
+        src = src_path
         if not os.path.exists(src):
-            print("!! 源文件不存在:", src_name)
+            print("!! 源文件不存在:", src)
             failed.append(gid)
             continue
         kind = v.get("slot")
@@ -63,9 +65,9 @@ def main():
             flag, faces = "--" + piece, PIECE_FACES[piece]
         tmp = os.path.join(OUT, gid + "_raw.glb")
         final = os.path.join(OUT, gid + ".glb")
-        print("=== %s  %s  %s" % (gid, src_name, flag), flush=True)
+        print("=== %s  %s  %s" % (gid, os.path.basename(src), flag), flush=True)
         if dry:
-            print("    -> ", final)
+            print("    -> ", final_rel)
             continue
         r = subprocess.run([sys.executable, os.path.join(HERE, "convert_glb.py"), src, tmp, flag,
                             "--faces=%d" % faces], capture_output=True, text=True,
@@ -83,9 +85,8 @@ def main():
             continue
         size = os.path.getsize(final) / 1024.0
         print("   OK  %.0f KB" % size, flush=True)
-        shutil_target = os.path.join(MODELS, "gear_%s.glb" % gid)
         import shutil
-        shutil.copy2(final, shutil_target)
+        shutil.copy2(final, os.path.join(ROOT, final_rel))
         done.append((gid, size))
 
     print("\n完成 %d 件：%s" % (len(done), " ".join(g[0] for g in done)))
