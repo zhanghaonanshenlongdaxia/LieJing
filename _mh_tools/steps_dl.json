@@ -1,0 +1,6 @@
+[
+ {"wait": 5},
+ {"eval": "window.__dlReady === true", "log": true},
+ {"wait": 2},
+ {"shot": "dl"}
+]

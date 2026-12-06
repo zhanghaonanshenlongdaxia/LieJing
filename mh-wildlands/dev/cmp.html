@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>模型对比</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14151a; color: #e6e6e6;
+    font: 13px/1.5 system-ui, "Microsoft YaHei", sans-serif; }
+  #wrap { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, 1fr); height: 100%; }
+  .cell { position: relative; border: 1px solid #2a2c34; overflow: hidden; }
+  .lbl { position: absolute; top: 6px; left: 10px; z-index: 3; background: rgba(0,0,0,.55);
+    padding: 3px 8px; border-radius: 3px; font-size: 13px; }
+  .info { position: absolute; bottom: 6px; left: 10px; z-index: 3; color: #9aa0aa; font-size: 11px; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<div id="wrap"></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const MODELS = [
+  { url: './cmp/ls1p.pixal.glb', name: 'A · Pixal3D 单视图' },
+  { url: './cmp/ls1m.pixal.glb', name: 'B · Pixal3D 多视图（前后左右）' },
+  { url: './cmp/ls1t.pixal.glb', name: 'C · TRELLIS 2 单图' },
+];
+const VIEWS = [
+  { key: 'q', label: '3/4 视角', dir: [1.0, 0.45, 1.0] },
+  { key: 's', label: '侧视（看厚度）', dir: [1.0, 0.05, 0.0] },
+];
+
+const wrap = document.getElementById('wrap');
+const loader = new GLTFLoader();
+
+function makeCell(title) {
+  const cell = document.createElement('div');
+  cell.className = 'cell';
+  const lbl = document.createElement('div');
+  lbl.className = 'lbl'; lbl.textContent = title;
+  const info = document.createElement('div');
+  info.className = 'info';
+  cell.appendChild(lbl); cell.appendChild(info);
+  wrap.appendChild(cell);
+  const canvas = document.createElement('canvas');
+  cell.appendChild(canvas);
+  const r = new THREE.WebGLRenderer({ canvas, antialias: true });
+  r.setPixelRatio(1);
+  r.setClearColor(0x1b1d23, 1);
+  const sc = new THREE.Scene();
+  sc.add(new THREE.HemisphereLight(0xbfd4ff, 0x2b2118, 1.4));
+  const key = new THREE.DirectionalLight(0xffffff, 2.0); key.position.set(2, 3, 2); sc.add(key);
+  const rim = new THREE.DirectionalLight(0x88aaff, 0.8); rim.position.set(-2, 1, -2); sc.add(rim);
+  const cam = new THREE.PerspectiveCamera(38, 1, 0.01, 100);
+  const ctl = new OrbitControls(cam, canvas);
+  ctl.enableDamping = true;
+  ctl.dampingFactor = 0.08;
+  ctl.minDistance = 0.05;
+  ctl.maxDistance = 20;
+  ctl.target.set(0, 0, 0);
+  return { cell, info, r, sc, cam, ctl, fitted: false };
+}
+
+function fit(c, obj) {
+  const box = new THREE.Box3().setFromObject(obj);
+  const ctr = box.getCenter(new THREE.Vector3());
+  const size = box.getSize(new THREE.Vector3());
+  const rad = Math.max(size.x, size.y, size.z) / 2 || 0.5;
+  obj.position.sub(ctr);
+  return { rad, size };
+}
+
+const cells = [];
+for (const m of MODELS) {
+  for (const v of VIEWS) cells.push({ m, v, ...makeCell(m.name + ' · ' + v.label) });
+}
+
+function sizeAll() {
+  for (const c of cells) {
+    const w = c.cell.clientWidth, h = c.cell.clientHeight - 20;
+    c.r.setSize(w, h, false);
+    c.cam.aspect = w / h; c.cam.updateProjectionMatrix();
+  }
+}
+window.addEventListener('resize', sizeAll);
+sizeAll();
+
+let pending = cells.length;
+for (const c of cells) {
+  loader.load(c.m.url, (gltf) => {
+    const obj = gltf.scene;
+    c.sc.add(obj);
+    const { rad, size } = fit(c, obj);
+    const dir = new THREE.Vector3(...c.v.dir).normalize();
+    const d = rad * 2.5 + 0.05;
+    c.cam.position.copy(dir.multiplyScalar(d));
+    c.cam.lookAt(0, 0, 0);
+    c.cam.near = d * 0.01; c.cam.far = d * 10; c.cam.updateProjectionMatrix();
+    const tris = (gltf.parser ? '' : '');
+    c.info.textContent = '尺寸 ' + [size.x, size.y, size.z].map(v => v.toFixed(2)).join(' × ') + '  包围半径 ' + rad.toFixed(2);
+    c.ready = true;
+    if (--pending === 0) window.__cmpReady = true;
+  }, undefined, (err) => {
+    c.info.textContent = '加载失败: ' + err;
+    if (--pending === 0) window.__cmpReady = true;
+  });
+}
+
+function loop() {
+  for (const c of cells) {
+    if (!c.ready) continue;
+    c.ctl.update();
+    c.r.render(c.sc, c.cam);
+  }
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>

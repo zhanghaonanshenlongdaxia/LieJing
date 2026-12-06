@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="zh">
+<head><meta charset="utf-8" /><title>GLB → 游戏就绪 GLB</title></head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { SimplifyModifier } from 'three/addons/modifiers/SimplifyModifier.js';
+
+const cfg = await (await fetch('/dev/convert_work/cfg.json')).json();
+window.__log = [];
+const log = (m) => { window.__log.push(m); console.log(m); };
+
+const gltf = await new GLTFLoader().loadAsync(cfg.glb);
+log('GLB loaded');
+
+const tex = {};
+function loadTex(url) {
+  return new Promise((res) => {
+    new THREE.TextureLoader().load(url, (t) => res(t), undefined, () => { log('texture failed ' + url); res(null); });
+  });
+}
+for (const [k, url] of Object.entries(cfg.tex || {})) {
+  const t = await loadTex(url);
+  if (!t) continue;
+  t.colorSpace = (k === 'base') ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.needsUpdate = true;
+  tex[k] = t;
+}
+log('textures ' + Object.keys(tex).join(','));
+
+let tris = 0;
+const meshes = [];
+gltf.scene.traverse((o) => {
+  if (!o.isMesh) return;
+  meshes.push(o);
+  tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+});
+log('meshes ' + meshes.length + ' tris ' + tris);
+
+// 合并成一个网格（游戏里每个装备只要一个网格）
+let merged = null;
+if (meshes.length === 1) {
+  merged = meshes[0];
+} else {
+  const geoms = meshes.map((m) => m.geometry.clone());
+  const pos = [], nor = [], uv = [], idx = [];
+  let base = 0;
+  for (const g of geoms) {
+    const p = g.attributes.position, n = g.attributes.normal, t = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) {
+      pos.push(p.getX(i), p.getY(i), p.getZ(i));
+      if (n) nor.push(n.getX(i), n.getY(i), n.getZ(i));
+      else nor.push(0, 1, 0);
+      if (t) uv.push(t.getX(i), t.getY(i));
+      else uv.push(0, 0);
+    }
+    const ix = g.index ? g.index.array : null;
+    if (ix) for (let i = 0; i < ix.length; i++) idx.push(ix[i] + base);
+    else for (let i = 0; i < p.count; i++) idx.push(i + base);
+    base += p.count;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  merged = new THREE.Mesh(g, new THREE.MeshStandardMaterial());
+  for (const m of meshes) { m.geometry.dispose(); }
+}
+log('merged tris ' + ((merged.geometry.index ? merged.geometry.index.count : merged.geometry.attributes.position.count) / 3));
+
+// 快速预降面：体素聚类，再交给 QEM 精修
+function clusterDecimate(geo, targetTris) {
+  const p = geo.attributes.position;
+  const nAttr = geo.attributes.normal;
+  const uvAttr = geo.attributes.uv;
+  const idx = geo.index ? geo.index.array : null;
+  const vcount = p.count;
+  const tcount = idx ? idx.length / 3 : vcount / 3;
+  if (tcount <= targetTris * 1.2) return geo;
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox;
+  const size = new THREE.Vector3(); bb.getSize(size);
+  const maxDim = Math.max(size.x, size.y, size.z) || 1;
+  let cells = Math.max(4, Math.round(Math.cbrt(targetTris)));
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const cell = maxDim / cells;
+    const map = new Map();
+    const rep = new Map();
+    const vmap = new Int32Array(vcount);
+    for (let i = 0; i < vcount; i++) {
+      const ix = Math.floor((p.getX(i) - bb.min.x) / cell);
+      const iy = Math.floor((p.getY(i) - bb.min.y) / cell);
+      const iz = Math.floor((p.getZ(i) - bb.min.z) / cell);
+      const key = ix + ',' + iy + ',' + iz;
+      let id = map.get(key);
+      if (id === undefined) {
+        id = map.size;
+        map.set(key, id);
+        rep.set(id, { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, u: 0, v: 0, c: 0 });
+      }
+      vmap[i] = id;
+      const r = rep.get(id);
+      r.x += p.getX(i); r.y += p.getY(i); r.z += p.getZ(i);
+      if (nAttr) { r.nx += nAttr.getX(i); r.ny += nAttr.getY(i); r.nz += nAttr.getZ(i); }
+      if (uvAttr) { r.u += uvAttr.getX(i); r.v += uvAttr.getY(i); }
+      r.c++;
+    }
+    const nCells = map.size;
+    const nPos = new Float32Array(nCells * 3);
+    const nNor = new Float32Array(nCells * 3);
+    const nUv = new Float32Array(nCells * 2);
+    for (const [id, r] of rep) {
+      nPos[id * 3] = r.x / r.c; nPos[id * 3 + 1] = r.y / r.c; nPos[id * 3 + 2] = r.z / r.c;
+      const ln = Math.hypot(r.nx, r.ny, r.nz) || 1;
+      nNor[id * 3] = r.nx / ln; nNor[id * 3 + 1] = r.ny / ln; nNor[id * 3 + 2] = r.nz / ln;
+      nUv[id * 2] = r.u / r.c; nUv[id * 2 + 1] = r.v / r.c;
+    }
+    const outIdx = [];
+    for (let t = 0; t < tcount; t++) {
+      const a = idx ? idx[t * 3] : t * 3;
+      const b = idx ? idx[t * 3 + 1] : t * 3 + 1;
+      const c = idx ? idx[t * 3 + 2] : t * 3 + 2;
+      const ia = vmap[a], ib = vmap[b], ic = vmap[c];
+      if (ia === ib || ib === ic || ia === ic) continue;
+      outIdx.push(ia, ib, ic);
+    }
+    const g2 = new THREE.BufferGeometry();
+    g2.setAttribute('position', new THREE.BufferAttribute(nPos, 3));
+    g2.setAttribute('normal', new THREE.BufferAttribute(nNor, 3));
+    g2.setAttribute('uv', new THREE.BufferAttribute(nUv, 2));
+    g2.setIndex(outIdx);
+    const got = outIdx.length / 3;
+    if (got <= targetTris * 1.3 || attempt === 9) {
+      log('clustered ' + tcount + ' -> ' + got + ' tris');
+      return g2;
+    }
+    // 网格越细三角形越少：按比例调整格子数（不要加 0.9 的收缩系数，会一下降过头）
+    cells = Math.max(4, Math.round(cells * Math.cbrt(got / targetTris)));
+  }
+  return geo;
+}
+
+function computeNormals(geo) {
+  const p = geo.attributes.position;
+  const idx = geo.index;
+  const n = new Float32Array(p.count * 3);
+  const tri = idx ? idx.array : null;
+  const tcount = tri ? tri.length / 3 : p.count / 3;
+  for (let t = 0; t < tcount; t++) {
+    const a = tri ? tri[t * 3] : t * 3;
+    const b = tri ? tri[t * 3 + 1] : t * 3 + 1;
+    const c = tri ? tri[t * 3 + 2] : t * 3 + 2;
+    const ax = p.getX(a), ay = p.getY(a), az = p.getZ(a);
+    const ux = p.getX(b) - ax, uy = p.getY(b) - ay, uz = p.getZ(b) - az;
+    const vx = p.getX(c) - ax, vy = p.getY(c) - ay, vz = p.getZ(c) - az;
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    for (const i of [a, b, c]) { n[i * 3] += nx; n[i * 3 + 1] += ny; n[i * 3 + 2] += nz; }
+  }
+  for (let i = 0; i < p.count; i++) {
+    const l = Math.hypot(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]) || 1;
+    n[i * 3] /= l; n[i * 3 + 1] /= l; n[i * 3 + 2] /= l;
+  }
+  geo.setAttribute('normal', new THREE.BufferAttribute(n, 3));
+  return geo;
+}
+
+if (cfg.faces > 0) {
+  // cluster=0 时跳过体素聚类，直接让 meshoptimizer 的 QEM 处理（薄模型聚类容易降过头）
+  if (cfg.cluster !== 0) {
+    merged.geometry = clusterDecimate(merged.geometry, Math.max(2000, Math.floor(cfg.faces * 6)));
+    computeNormals(merged.geometry);
+  }
+  // 注意：这个 three 版本的 SimplifyModifier.modify() 是 async，
+  // 且 count 的语义是"要移除的顶点数"（不是旧版的目标面数），要自己换算。
+  const posCount = merged.geometry.attributes.position.count;
+  const idxCount = merged.geometry.index ? merged.geometry.index.count : posCount;
+  const curTris = idxCount / 3;
+  const ratio = Math.min(1, Math.max(0.02, cfg.faces / curTris));
+  const removeCount = Math.max(1, Math.floor(posCount * (1 - ratio)));
+  const simp = new SimplifyModifier();
+  const s = await simp.modify(merged.geometry, removeCount);
+  merged.geometry = s;
+  computeNormals(merged.geometry);
+  log('simplified ' + curTris + ' -> ' + (s.index ? s.index.count : s.attributes.position.count) / 3 + ' tris');
+}
+
+const mat = new THREE.MeshStandardMaterial({ metalness: 1, roughness: 1 });
+if (tex.base) mat.map = tex.base;
+if (tex.normal) mat.normalMap = tex.normal;
+if (tex.orm) {
+  mat.roughnessMap = tex.orm;
+  mat.metalnessMap = tex.orm;
+  mat.aoMap = tex.orm;
+}
+merged.material = mat;
+
+// 朝向：长轴转到 Y
+merged.geometry.computeBoundingBox();
+let bb = merged.geometry.boundingBox;
+const size = bb.getSize(new THREE.Vector3());
+const ax = size.x > size.y && size.x > size.z ? 0 : (size.y > size.z ? 1 : 2);
+if (ax === 0) merged.geometry.rotateZ(Math.PI / 2);
+else if (ax === 2) merged.geometry.rotateX(-Math.PI / 2);
+merged.geometry.computeBoundingBox();
+bb = merged.geometry.boundingBox;
+const sx = bb.max.x - bb.min.x, sz = bb.max.z - bb.min.z;
+// 武器：刃宽沿 Z、厚度沿 X；护甲：宽沿 X（游戏里按 X 宽度罩到程序化件上）、前后沿 Z
+if (cfg.kind === 'armor') {
+  if (sz > sx) merged.geometry.rotateY(Math.PI / 2);
+} else {
+  if (sx > sz) merged.geometry.rotateY(Math.PI / 2);
+}
+merged.geometry.computeBoundingBox();
+bb = merged.geometry.boundingBox;
+
+const ARMOR = { helm: 0.36, chest: 0.44, shoulder: 0.24, waist: 0.36 };
+if (cfg.kind === 'armor') {
+  const h = ARMOR[cfg.piece] || 0.36;
+  const k = h / (bb.max.y - bb.min.y);
+  merged.geometry.translate(0, -(bb.min.y + bb.max.y) / 2, 0);
+  merged.geometry.scale(k, k, k);
+  // XZ 居中
+  merged.geometry.computeBoundingBox();
+  bb = merged.geometry.boundingBox;
+  merged.geometry.translate(-(bb.min.x + bb.max.x) / 2, 0, -(bb.min.z + bb.max.z) / 2);
+  log('armor piece=' + cfg.piece + ' scaled ' + k.toFixed(3));
+} else {
+  const FIT = { gs: [0.35, 1.85], ls: [0.30, 1.95], db: [0.18, 0.82] };
+  const [bs, be] = FIT[cfg.kind] || FIT.gs;
+  const P = merged.geometry.attributes.position.array;
+  // 护手：局部最宽且把模型分成一长一短的截面
+  function findGuard() {
+    const bins = 72;
+    const lo = bb.min.y, hi = bb.max.y;
+    const w = new Float32Array(bins);
+    const edges = [];
+    for (let i = 0; i <= bins; i++) edges.push(lo + (hi - lo) * i / bins);
+    for (let i = 0; i < bins; i++) {
+      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+      for (let k = 0; k < P.length; k += 3) {
+        const y = P[k + 1];
+        if (y >= edges[i] && y < edges[i + 1]) {
+          if (P[k] < x0) x0 = P[k]; if (P[k] > x1) x1 = P[k];
+          if (P[k + 2] < z0) z0 = P[k + 2]; if (P[k + 2] > z1) z1 = P[k + 2];
+        }
+      }
+      w[i] = x1 > x0 ? Math.max(x1 - x0, z1 - z0) : 0;
+    }
+    let best = null;
+    for (let i = 2; i < bins - 2; i++) {
+      if (w[i] <= 0) continue;
+      if (w[i] < w[i - 1] || w[i] < w[i + 1] || w[i] < w[i - 2] || w[i] < w[i + 2]) continue;
+      const c = (edges[i] + edges[i + 1]) / 2;
+      const short = Math.min(c - lo, hi - c);
+      if (short < 0.05 * (hi - lo) || short > 0.45 * (hi - lo)) continue;
+      if (!best || w[i] > best[0]) best = [w[i], c];
+    }
+    if (!best) { let bi = 0; for (let i = 1; i < bins; i++) if (w[i] > w[bi]) bi = i; return (edges[bi] + edges[bi + 1]) / 2; }
+    return best[1];
+  }
+  const guard = findGuard();
+  const lo = bb.min.y, hi = bb.max.y;
+  const tipUp = (hi - guard) >= (guard - lo);
+  const bladeLen = tipUp ? (hi - guard) : (guard - lo);
+  const k = (be - bs) / bladeLen;
+  // 剑尖朝下时要绕 X 转 180°，转完护手的 Y 位置也变了 —— 必须重新定位
+  if (!tipUp) {
+    merged.geometry.rotateX(Math.PI);
+    merged.geometry.computeBoundingBox();
+    bb = merged.geometry.boundingBox;
+  }
+  merged.geometry.scale(k, k, k);
+  // 缩放后重新找一次护手（用当前几何的坐标），再把它落到 bs
+  merged.geometry.computeBoundingBox();
+  bb = merged.geometry.boundingBox;
+  const guard2 = findGuard();
+  merged.geometry.translate(0, bs - guard2, 0);
+  merged.geometry.computeBoundingBox();
+  bb = merged.geometry.boundingBox;
+  const tipY = Math.max(bb.max.y, bb.min.y);
+  log('weapon kind=' + cfg.kind + ' scaled ' + k.toFixed(3) + ' guard=' + guard2.toFixed(3) +
+      ' tip=' + tipY.toFixed(3) + ' (目标 ' + be + ')');
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, cnt = 0;
+  const P2 = merged.geometry.attributes.position.array;
+  for (let k2 = 0; k2 < P2.length; k2 += 3) {
+    const y = P2[k2 + 1];
+    if (Math.abs(y - bs) < 0.12) {
+      x0 = Math.min(x0, P2[k2]); x1 = Math.max(x1, P2[k2]);
+      z0 = Math.min(z0, P2[k2 + 2]); z1 = Math.max(z1, P2[k2 + 2]); cnt++;
+    }
+  }
+  if (cnt) merged.geometry.translate(-(x0 + x1) / 2, 0, -(z0 + z1) / 2);
+  log('weapon kind=' + cfg.kind + ' scaled ' + k.toFixed(3) + ' guard=' + guard.toFixed(3));
+}
+merged.geometry.computeBoundingBox();
+
+const exporter = new GLTFExporter();
+const glb = await exporter.parseAsync(merged, { binary: true, onlyVisible: true });
+const bytes = new Uint8Array(glb);
+let bin = '';
+const chunk = 0x8000;
+for (let i = 0; i < bytes.length; i += chunk) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+window.__glbB64 = btoa(bin);
+window.__done = true;
+window.__size = bytes.length;
+log('exported ' + bytes.length + ' bytes');
+</script>
+</body>
+</html>

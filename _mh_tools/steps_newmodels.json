@@ -1,0 +1,9 @@
+[
+ { "wait": 4 },
+ { "eval": "(()=>{const g=__mh;g.startQuest('q1');const h=g.hunter;h.pos.set(0,0,0);h.yaw=0;g.speed=0;for(let i=0;i<30;i++){h.update(0.016,0);}window.__set=(t,ti,ai)=>{h.setWeapon(t,ti,ai);for(let i=0;i<20;i++)h.update(0.016,0);return 1};window.__armor=(i)=>{h.rig.setArmorTier(i);for(let i2=0;i2<20;i2++)h.update(0.016,0);return 1};window.__cam=(dist,ang,hh)=>{const r=h.rig;const w=r.weapon.group;w.updateWorldMatrix(true,false);const e=w.matrixWorld.elements;let x=[e[0],e[1],e[2]];const l=Math.hypot(x[0],x[1],x[2]);x=x.map(v=>v/l);const mx=(h.bA.x+h.bB.x)/2,my=(h.bA.y+h.bB.y)/2,mz=(h.bA.z+h.bB.z)/2;__b.cam(mx+x[0]*dist+Math.cos(ang||0)*dist*0.6,my+x[1]*dist+(hh||1.0),mz+x[2]*dist+Math.sin(ang||0)*dist*0.6,mx,my,mz);return {x:x.map(v=>+v.toFixed(2))}};return {ok:1}})()", "log": true, "wait": 1 },
+ { "eval": "(()=>{__set('ls',0,0);__armor(0);__cam(2.2,0.6,0.7);return 1})()", "log": true, "wait": 2, "shot": "new_t1" },
+ { "eval": "(()=>{__set('ls',4,0);__armor(4);__cam(2.2,0.6,0.7);return 1})()", "log": true, "wait": 2, "shot": "new_t5" },
+ { "eval": "(()=>{__set('db',4,0);__armor(4);__cam(2.0,1.2,0.7);return 1})()", "log": true, "wait": 2, "shot": "new_db5" },
+ { "eval": "(()=>{__set('gs',0,0);__armor(0);__cam(2.6,0.8,0.8);return 1})()", "log": true, "wait": 2, "shot": "new_gs1" },
+ { "eval": "(()=>{const h=__mh.hunter;const r=h.rig;const out=[];r.weapon.group.traverse(o=>{if(o.isMesh){out.push({tex:!!o.material.map,metal:o.material.metalness,rough:o.material.roughness})}});return out})()", "log": true }
+]

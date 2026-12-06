@@ -65,10 +65,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { WEAPON_TIERS, ARMOR_TIERS, GEAR_FX_NAME, QUALITY_NAME } from '/src/data/data.js';
 
-const SLOT = { gs: '大剑', ls: '太刀', db: '双刀', armor: '防具' };
+const SLOT = { gs: '大剑', ls: '太刀', db: '双刀', armor: '防具', '对比': '生成路线对比' };
 const PIECES = { helm: '头盔', chest: '胸甲', shoulder: '肩甲' };
 
-// 装备清单：武器 15 件 + 护甲部件 15 件
+// 同一件装备的多种生成路线，用来横向对比
+// （ls1m / ls1b 那批本地 Pixal3D、TRELLIS 对照件已删，ls1 现在是 Meshy 版）
+const VARIANTS = [
+  { id: 'ls1', name: '骨制太刀 · Meshy 版', slot: '对比', tier: 0, kind: 'weapon' },
+];
 const LIST = [];
 for (const [slot, tiers] of Object.entries(WEAPON_TIERS)) {
   tiers.forEach((t, i) => LIST.push({ id: t.id, name: t.name, slot, tier: i, kind: 'weapon' }));
@@ -76,6 +80,7 @@ for (const [slot, tiers] of Object.entries(WEAPON_TIERS)) {
 ARMOR_TIERS.forEach((t, i) => {
   for (const p of Object.keys(PIECES)) LIST.push({ id: `a${i + 1}_${p}`, name: `${t.name}·${PIECES[p]}`, slot: 'armor', tier: i, kind: 'armor' });
 });
+LIST.push(...VARIANTS);
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -167,7 +172,7 @@ function updateCount() {
 }
 
 const tabsEl = document.getElementById('tabs');
-for (const [key, label] of [['all', '全部'], ['gs', '大剑'], ['ls', '太刀'], ['db', '双刀'], ['armor', '防具']]) {
+for (const [key, label] of [['all', '全部'], ['gs', '大剑'], ['ls', '太刀'], ['db', '双刀'], ['armor', '防具'], ['对比', '路线对比']]) {
   const b = document.createElement('div');
   b.className = 'tab' + (key === 'all' ? ' on' : '');
   b.textContent = label;

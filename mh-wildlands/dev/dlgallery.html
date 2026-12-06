@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>下载的模型 - 彩色总览 v2</title>
+<style>
+  html, body { margin: 0; background: #14151a; color: #e6e6e6;
+    font: 12px/1.4 system-ui, "Microsoft YaHei", sans-serif; }
+  #grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 6px; }
+  .cell { position: relative; background: #1c1e24; border: 1px solid #2a2c34; }
+  .cell canvas { display: block; width: 100%; height: 250px; }
+  .lbl { position: absolute; left: 6px; top: 4px; z-index: 2; background: rgba(0,0,0,.55);
+    padding: 2px 6px; border-radius: 3px; color: #ffd88a; font-size: 12px; }
+  .meta { position: absolute; left: 6px; bottom: 4px; z-index: 2; color: #9aa0aa; font-size: 11px; }
+  #prog { position: fixed; right: 8px; top: 8px; background: #000a; padding: 4px 8px; z-index: 9; }
+</style>
+</head>
+<body>
+<div id="prog">加载中 0/0</div>
+<div id="grid"></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const list = await (await fetch('./dl_list.json')).json();
+const grid = document.getElementById('grid');
+const prog = document.getElementById('prog');
+const loader = new GLTFLoader();
+const SIZE = 250;
+
+// 只用一个 WebGL 上下文，逐个模型渲染后拷进 2D 画布
+const work = document.createElement('canvas');
+work.width = SIZE; work.height = SIZE;
+const renderer = new THREE.WebGLRenderer({ canvas: work, antialias: true });
+renderer.setSize(SIZE, SIZE, false);
+renderer.setClearColor(0x22242b, 1);
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x3a3020, 1.6));
+const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(2, 3, 2.5); scene.add(key);
+const rim = new THREE.DirectionalLight(0x9ab8ff, 1.0); rim.position.set(-2, 1, -2); scene.add(rim);
+const cam = new THREE.PerspectiveCamera(35, 1, 0.01, 100);
+
+// 预览用：抽样三角面（200 万面全渲染在软件光栅下太慢）
+function thinify(mesh, maxTris) {
+  const idx = mesh.geometry.getIndex();
+  const pos = mesh.geometry.getAttribute('position');
+  if (!idx) return mesh;
+  const total = idx.count;
+  const stride = Math.max(1, Math.ceil(total / 3 / maxTris));
+  const keep = new Uint32Array(Math.ceil(total / stride) * 3);
+  let n = 0;
+  for (let i = 0; i < total; i += stride) {
+    keep[n++] = idx.getX(i);
+    if (n >= keep.length) break;
+  }
+  const g = new THREE.BufferGeometry();
+  // 所有属性都要带上（uv / normal），否则材质采样不到贴图
+  for (const [name, attr] of Object.entries(mesh.geometry.attributes)) g.setAttribute(name, attr);
+  g.setIndex(new THREE.BufferAttribute(keep.subarray(0, n), 1));
+  const m = new THREE.Mesh(g, mesh.material);
+  m.position.copy(mesh.position); m.quaternion.copy(mesh.quaternion); m.scale.copy(mesh.scale);
+  return m;
+}
+
+for (let i = 0; i < list.length; i++) {
+  const item = list[i];
+  const cell = document.createElement('div');
+  cell.className = 'cell';
+  const c2 = document.createElement('canvas');
+  c2.width = SIZE; c2.height = SIZE;
+  const lbl = document.createElement('div'); lbl.className = 'lbl'; lbl.textContent = item.name;
+  const meta = document.createElement('div'); meta.className = 'meta'; meta.textContent = item.mb + ' MB';
+  cell.appendChild(c2); cell.appendChild(lbl); cell.appendChild(meta);
+  grid.appendChild(cell);
+
+  await new Promise((resolve) => {
+    loader.load(item.url, (gltf) => {
+      let holder = new THREE.Group();
+      let box = new THREE.Box3();
+      gltf.scene.traverse((o) => {
+        if (o.isMesh) {
+          const t = thinify(o, 60000);
+          holder.add(t);
+          box.expandByObject(t);
+        }
+      });
+      const ctr = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      holder.position.sub(ctr);
+      scene.add(holder);
+      const rad = Math.max(size.x, size.y, size.z) / 2 || 0.5;
+      const d = rad * 2.7 + 0.05;
+      cam.position.set(d * 0.62, d * 0.42, d * 0.78);
+      cam.lookAt(0, 0, 0);
+      cam.near = d * 0.01; cam.far = d * 10; cam.updateProjectionMatrix();
+      renderer.render(scene, cam);
+      c2.getContext('2d').drawImage(work, 0, 0);
+      scene.remove(holder);
+      holder.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); } });
+      meta.textContent = item.mb + ' MB · ' + size.x.toFixed(2) + '×' + size.y.toFixed(2) + '×' + size.z.toFixed(2);
+      prog.textContent = (i + 1) + '/' + list.length;
+      resolve();
+    }, undefined, () => { meta.textContent = '加载失败'; prog.textContent = (i + 1) + '/' + list.length; resolve(); });
+  });
+  await new Promise((r) => setTimeout(r, 30));
+}
+window.__dlReady = true;
+prog.textContent = '完成 ' + list.length;
+</script>
+</body>
+</html>

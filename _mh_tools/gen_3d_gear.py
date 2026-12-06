@@ -75,10 +75,12 @@ def _add(gid, cn, quality, kind, shape):
 _WSHAPE = {
     "gs": ("side view", "a fantasy greatsword with a very wide heavy {mat} blade, {craft}, "
                        "thick crossguard and leather wrapped grip, blade pointing up"),
-    "ls": ("side view", "a long slender katana sword with a slightly curved thin {mat} blade, {craft}, "
-                       "small round guard and long wrapped handle, blade pointing up"),
-    "db": ("side view", "a short straight sword with a narrow double-edged {mat} blade pointing up, {craft}, "
-                       "simple small crossguard, short thin leather-wrapped grip at the bottom"),
+    # 太刀 / 双刀：提示词里不能出现 thin / slender / narrow —— AI 会照着画成纸片，
+    # 重建出来也是细条，烘焙出来的颜色还会跑偏成木头色。要"宽厚、结实"。
+    "ls": ("side view", "a fantasy katana with a broad thick sturdy {mat} blade, {craft}, "
+                       "round guard and long wrapped handle, blade pointing up"),
+    "db": ("side view", "a fantasy short sword with a broad thick sturdy {mat} blade pointing up, {craft}, "
+                       "simple crossguard, short thick leather-wrapped grip at the bottom"),
 }
 for _t, _names in (("gs", ["骨制大剑", "翠牙大剑", "暴颚大剑", "炎鳞大剑", "棘灭大剑"]),
                     ("ls", ["骨制太刀", "翠牙太刀", "暴颚太刀", "炎鳞太刀", "棘灭太刀"]),

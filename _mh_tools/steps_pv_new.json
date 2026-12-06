@@ -1,0 +1,9 @@
+[
+ { "wait": 4 },
+ { "eval": "(()=>{const g=__mh;g.toBoard();document.querySelector('[data-a=vault]').click();return 1})()", "log": true, "wait": 3 },
+ { "eval": "(()=>{__mh.preview.setGear('ls',0,0);return 'ls1'})()", "log": true, "wait": 2, "shot": "pv_ls1" },
+ { "eval": "(()=>{__mh.preview.setGear('ls',4,4);return 'ls5'})()", "log": true, "wait": 2, "shot": "pv_ls5" },
+ { "eval": "(()=>{__mh.preview.setGear('db',4,4);return 'db5'})()", "log": true, "wait": 2, "shot": "pv_db5" },
+ { "eval": "(()=>{__mh.preview.setGear('gs',0,0);return 'gs1'})()", "log": true, "wait": 2, "shot": "pv_gs1" },
+ { "eval": "(()=>{__mh.preview.setGear('db',0,0);return 'db1'})()", "log": true, "wait": 2, "shot": "pv_db1" }
+]

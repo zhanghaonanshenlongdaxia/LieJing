@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>TRELLIS 2 批量模型</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14151a; color: #e6e6e6;
+    font: 12px/1.4 system-ui, "Microsoft YaHei", sans-serif; }
+  #wrap { display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(2, 1fr); height: 100%; }
+  .cell { position: relative; border: 1px solid #2a2c34; overflow: hidden; }
+  .lbl { position: absolute; top: 5px; left: 8px; z-index: 3; background: rgba(0,0,0,.6);
+    padding: 2px 7px; border-radius: 3px; }
+  .info { position: absolute; bottom: 5px; left: 8px; z-index: 3; color: #98a0ac; font-size: 11px; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<div id="wrap"></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const IDS = ['ls1','ls2','ls3','ls4','ls5','db1','db2','db3','db4','db5'];
+const NAME = {
+  ls1: 'ls1 骨制太刀', ls2: 'ls2 翠牙太刀', ls3: 'ls3 暴颚太刀', ls4: 'ls4 炎鳞太刀', ls5: 'ls5 棘灭太刀',
+  db1: 'db1 骨制双刀', db2: 'db2 翠牙双刀', db3: 'db3 暴颚双刀', db4: 'db4 炎鳞双刀', db5: 'db5 棘灭双刀',
+};
+const wrap = document.getElementById('wrap');
+const loader = new GLTFLoader();
+
+function cell(title) {
+  const c = document.createElement('div'); c.className = 'cell';
+  const l = document.createElement('div'); l.className = 'lbl'; l.textContent = title;
+  const i = document.createElement('div'); i.className = 'info';
+  const canvas = document.createElement('canvas');
+  c.appendChild(l); c.appendChild(i); c.appendChild(canvas); wrap.appendChild(c);
+  const r = new THREE.WebGLRenderer({ canvas, antialias: true });
+  r.setPixelRatio(1); r.setClearColor(0x1b1d23, 1);
+  const sc = new THREE.Scene();
+  sc.add(new THREE.HemisphereLight(0xbfd4ff, 0x2b2118, 1.5));
+  const k = new THREE.DirectionalLight(0xffffff, 2.2); k.position.set(2, 3, 2); sc.add(k);
+  const rim = new THREE.DirectionalLight(0x88aaff, 0.9); rim.position.set(-2, 1, -2); sc.add(rim);
+  const cam = new THREE.PerspectiveCamera(38, 1, 0.01, 100);
+  const ctl = new OrbitControls(cam, canvas);
+  ctl.enableDamping = true; ctl.dampingFactor = 0.08;
+  ctl.minDistance = 0.05; ctl.maxDistance = 20;
+  return { c, i, r, sc, cam, ctl };
+}
+
+const cells = IDS.map((id) => ({ id, ...cell(NAME[id]) }));
+function sizeAll() {
+  for (const c of cells) {
+    const w = c.c.clientWidth, h = c.c.clientHeight - 16;
+    c.r.setSize(w, h, false); c.cam.aspect = w / h; c.cam.updateProjectionMatrix();
+  }
+}
+window.addEventListener('resize', sizeAll); sizeAll();
+
+let pending = cells.length;
+for (const c of cells) {
+  loader.load('./cmp/' + c.id + 't.pixal.glb', (gltf) => {
+    const obj = gltf.scene; c.sc.add(obj);
+    const box = new THREE.Box3().setFromObject(obj);
+    const ctr = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    obj.position.sub(ctr);
+    const rad = Math.max(size.x, size.y, size.z) / 2 || 0.5;
+    const d = rad * 2.6 + 0.05;
+    c.cam.position.set(d * 0.75, d * 0.35, d * 0.75);
+    c.cam.lookAt(0, 0, 0);
+    c.cam.near = d * 0.01; c.cam.far = d * 10; c.cam.updateProjectionMatrix();
+    c.i.textContent = [size.x, size.y, size.z].map(v => v.toFixed(2)).join(' × ');
+    c.ready = true;
+    if (--pending === 0) window.__cmpReady = true;
+  }, undefined, (err) => { c.i.textContent = '加载失败'; if (--pending === 0) window.__cmpReady = true; });
+}
+
+function loop() {
+  for (const c of cells) { if (!c.ready) continue; c.ctl.update(); c.r.render(c.sc, c.cam); }
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>

@@ -23,3 +23,20 @@ Thumbs.db
 # Python 缓存 / 下载测试产物
 _mh_tools/__pycache__/
 _mh_tools/_dltest/
+
+# 验证截图（根目录 shots/）
+shots/
+
+# 装备参考图（127 MB，可由 H:\ComfyUI_out_gear 重新生成）
+参考图_Meshy/
+
+# 转换中间产物（GLB 转换的原始/成品副本）
+_mh_tools/out/
+_mh_tools/meshy_test/
+mh-wildlands/dev/cmp/
+mh-wildlands/dev/dl_list.json
+
+mh-wildlands/dev/convert_work/*.glb
+mh-wildlands/dev/convert_work/*.jpg
+mh-wildlands/dev/convert_work/cfg.json
+mh-wildlands/dev/convert_work/*.fbx

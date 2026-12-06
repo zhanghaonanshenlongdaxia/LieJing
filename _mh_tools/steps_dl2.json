@@ -1,0 +1,12 @@
+[
+ {"wait": 60},
+ {"eval": "window.__dlReady === true", "log": true},
+ {"wait": 120},
+ {"eval": "window.__dlReady === true", "log": true},
+ {"wait": 120},
+ {"eval": "window.__dlReady === true", "log": true},
+ {"wait": 60},
+ {"eval": "window.__dlReady === true", "log": true},
+ {"wait": 2},
+ {"shot": "dl"}
+]

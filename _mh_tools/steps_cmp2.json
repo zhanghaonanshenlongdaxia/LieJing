@@ -1,0 +1,6 @@
+[
+ {"wait": 3},
+ {"eval": "window.__cmpReady === true", "log": true},
+ {"wait": 3},
+ {"shot": "cmp"}
+]

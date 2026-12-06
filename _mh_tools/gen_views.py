@@ -168,8 +168,14 @@ def main():
         print("=== %s  %s（品质 %d）" % (gid, GEAR[gid]["cn"], GEAR[gid]["quality"]), flush=True)
         front = os.path.join(DEST, gid + "_front.png")
         have_all = all(os.path.exists(os.path.join(DEST, "%s_%s.png" % (gid, s))) for s in SIDES)
-        if have_all and "--force" not in sys.argv:
+        if have_all and "--force" not in sys.argv and "--front-only" not in sys.argv:
             print("四视图已齐，跳过", flush=True)
+            continue
+        if "--front-only" in sys.argv:
+            # 只重出正面图（单视图重建只需要正面）
+            t0 = time.time()
+            p = gen_front(gid)
+            print("正面图 %s %.0fs" % ("OK" if p else "失败", time.time() - t0), flush=True)
             continue
         if "--skip-front" in sys.argv and os.path.exists(front):
             print("复用正面图", front, flush=True)

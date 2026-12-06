@@ -39,7 +39,10 @@ ARMOR_H = {"helm": 0.36, "chest": 0.44, "shoulder": 0.24, "waist": 0.36}
 # 武器的刃段（判定线段，rig 里用它算命中）
 WEAPON_FIT = {"gs": (0.35, 1.85), "ls": (0.30, 1.95), "db": (0.18, 0.82)}
 
-TEX_SIZE = {"base": 512, "other": 256}
+TEX_SIZE = {"base": 512, "other": 512}        # 武器：basecolor 512 / 法线 512
+TEX_SIZE_ARMOR = {"base": 512, "other": 256}   # 护甲部件小一点，省体积
+USE_DESIGN = "--design" in sys.argv            # 用正面设定图做投影贴图
+NO_NORMAL = "--nonormal" in sys.argv          # 只留 basecolor，不要法线贴图
 
 
 def read_accessor(js, binbuf, idx):
@@ -58,8 +61,49 @@ def rot_y(deg):
     return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]], dtype=np.float32)
 
 
-def shrink_image(raw, size, as_png=False):
+def load_design(gid):
+    """取 AI 生成的正面设定图，裁到物体范围。返回 (PIL 图像, 原始像素 bbox)"""
+    from PIL import Image
+    p = os.path.join(SRC, "%s_front.png" % gid)
+    if not os.path.exists(p):
+        return None, None
+    im = Image.open(p).convert("RGB")
+    a = np.asarray(im, dtype=np.float32) / 255.0
+    mask = (1.0 - a.min(axis=2)) > 0.06          # 非白 = 物体
+    ys, xs = np.where(mask)
+    if len(xs) == 0:
+        return None, None
+    pad = 4
+    x0 = max(0, int(xs.min()) - pad); x1 = min(im.size[0], int(xs.max()) + pad)
+    y0 = max(0, int(ys.min()) - pad); y1 = min(im.size[1], int(ys.max()) + pad)
+    return im.crop((x0, y0, x1, y1)), (x0, y0, x1, y1)
+
+
+def design_uv(P, gid):
+    """把设定图按正面投影贴到模型上：模型 Y = 图的竖直方向，模型 Z = 图的水平方向"""
+    im, bbox = load_design(gid)
+    if im is None:
+        return None, None
+    zmin, zmax = float(P[:, 2].min()), float(P[:, 2].max())
+    ymin, ymax = float(P[:, 1].min()), float(P[:, 1].max())
+    if zmax - zmin < 1e-5 or ymax - ymin < 1e-5:
+        return None, None
+    u = (P[:, 2] - zmin) / (zmax - zmin)
+    v = (P[:, 1] - ymin) / (ymax - ymin)
+    UV = np.stack([u, v], axis=1).astype(np.float32)
+    return im, UV
+
+
+def shrink_image(raw, size, as_png=False, normal=False):
     img = Image.open(BytesIO(raw)).convert("RGB")
+    if normal:
+        # 法线贴图的图集空隙是黑的（0,0,0），当成法线就是"光从背面来"→ 表面发黑出条纹。
+        # 切线空间法线的 Z 分量恒 ≥ 0，所以 Z 很小的像素一定是背景，填成中性法线 (0.5,0.5,1)。
+        a = np.asarray(img, dtype=np.float32) / 255.0
+        bg = a[:, :, 2] < 0.30
+        if bg.any():
+            a[bg] = np.array([0.5, 0.5, 1.0], dtype=np.float32)
+            img = Image.fromarray((a * 255).astype(np.uint8), "RGB")
     if max(img.size) > size:
         img = img.resize((size, size), Image.LANCZOS)
     buf = BytesIO()
@@ -70,7 +114,7 @@ def shrink_image(raw, size, as_png=False):
     return buf.getvalue(), "image/jpeg"
 
 
-def build_glb(path, P, N, UV, I, images):
+def build_glb(path, P, N, UV, I, images, with_normal=True):
     """images: [(bytes, mime)]，顺序 baseColor / metallicRoughness(+AO) / normal"""
     views, accessors, prims, chunks = [], [], [], []
     off = 0
@@ -97,23 +141,30 @@ def build_glb(path, P, N, UV, I, images):
         "NORMAL": push(N, 5126, "VEC3"),
         "TEXCOORD_0": push(UV, 5126, "VEC2"),
     }
-    prims.append({"attributes": attrs, "indices": push(I.reshape(-1), 5125, "SCALAR"), "mode": 4, "material": 0})
+    # 顶点数 < 65536 时索引用 uint16，体积省一半
+    if len(P) < 65536:
+        idx = push(I.reshape(-1), 5123, "SCALAR")
+    else:
+        idx = push(I.reshape(-1), 5125, "SCALAR")
+    prims.append({"attributes": attrs, "indices": idx, "mode": 4, "material": 0})
 
     img_views = []
     for raw, mime in images:
         _add(raw)
         img_views.append(len(views) - 1)
 
+    # 只保留 basecolor + 法线两张贴图：ORM（AO/粗糙/金属）改成常数，
+    # 省体积而且对这种低模装备观感没影响
     mat = {
         "pbrMetallicRoughness": {
             "baseColorTexture": {"index": 0, "texCoord": 0},
-            "metallicRoughnessTexture": {"index": 1, "texCoord": 0},
-            "metallicFactor": 1.0, "roughnessFactor": 1.0,
+            "metallicFactor": 0.15, "roughnessFactor": 0.72,
         },
-        "occlusionTexture": {"index": 1, "texCoord": 0, "strength": 1.0},
-        "normalTexture": {"index": 2, "texCoord": 0, "scale": 1.0},
         "doubleSided": True,
     }
+    n_img = 2 if with_normal else 1
+    if with_normal:
+        mat["normalTexture"] = {"index": 1, "texCoord": 0, "scale": 1.0}
     js = {
         "asset": {"version": "2.0", "generator": "mh-gear-final"},
         "scene": 0,
@@ -121,9 +172,9 @@ def build_glb(path, P, N, UV, I, images):
         "nodes": [{"mesh": 0}],
         "meshes": [{"primitives": prims}],
         "materials": [mat],
-        "textures": [{"source": i, "sampler": 0} for i in range(len(img_views))],
+        "textures": [{"source": i, "sampler": 0} for i in range(min(n_img, len(img_views)))],
         "samplers": [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}],
-        "images": [{"bufferView": v, "mimeType": m[1]} for v, m in zip(img_views, images)],
+        "images": [{"bufferView": v, "mimeType": m[1]} for v, m in list(zip(img_views, images))[:n_img]],
         "accessors": accessors,
         "bufferViews": views,
         "buffers": [{"byteLength": 0}],
@@ -151,19 +202,12 @@ def process(gid):
     UV = read_accessor(js, binbuf, at["TEXCOORD_0"]) if "TEXCOORD_0" in at else None
     I = read_accessor(js, binbuf, prim["indices"]).reshape(-1, 3).astype(np.uint32)
 
-    # 贴图：base / ORM / normal
+    # 贴图：优先用 AI 生成的正面设定图做平面投影（颜色和设计图完全一致）；
+    # 没有设定图就退回重建阶段烘焙的 basecolor
     imgs = []
+    ts = TEX_SIZE_ARMOR if (gid.startswith("a") and "_" in gid) else TEX_SIZE
     src_imgs = js.get("images", [])
-    for k, im in enumerate(src_imgs[:3]):
-        bv = js["bufferViews"][im["bufferView"]]
-        raw = binbuf[bv.get("byteOffset", 0): bv.get("byteOffset", 0) + bv["byteLength"]]
-        size = TEX_SIZE["base"] if k == 0 else TEX_SIZE["other"]
-        as_png = (k == 1)  # ORM 保留 PNG（R=AO/G=粗糙/B=金属，JPEG 会振铃）
-        out, mime = shrink_image(raw, size, as_png)
-        imgs.append((out, mime))
-        print("   贴图%d %s → %.0f KB" % (k, mime, len(out) / 1024.0))
-    while len(imgs) < 3:
-        imgs.append(imgs[-1])
+    proj_im, proj_uv = (None, None)
 
     # 1) 长轴转到 Y；2) 刃宽转到 Z
     ext = P.max(0) - P.min(0)
@@ -212,8 +256,44 @@ def process(gid):
         if m.any():
             P[:, 0] -= (P[m, 0].max() + P[m, 0].min()) / 2
             P[:, 2] -= (P[m, 2].max() + P[m, 2].min()) / 2
+        # 风格化加宽：现实太刀的刃只有剑长的 4%，但游戏是夸张的美术风格（大剑刃宽接近剑长的 30%），
+        # 细刃直接用会在游戏里细得像针。这里把刃身（护手以上）加宽到至少 MIN_BLADE_RATIO。
+        MIN_BLADE_RATIO = 0.13
+        blade_m = P[:, 1] > start_y + 0.06
+        if blade_m.sum() > 50:
+            bw = float(P[blade_m, 2].max() - P[blade_m, 2].min())
+            bh = float(P[blade_m, 1].max() - P[blade_m, 1].min())
+            if bh > 1e-4 and bw / bh < MIN_BLADE_RATIO:
+                f = MIN_BLADE_RATIO * bh / max(bw, 1e-6)
+                t = np.clip((P[:, 1] - start_y) / 0.10, 0, 1)  # 护手附近渐变，护手本身不变形
+                P[:, 2] *= (1.0 + (f - 1.0) * t)
+                print("   刃太细：宽/长 %.3f → 加宽到 %.3f（×%.2f）" % (bw / bh, MIN_BLADE_RATIO, f))
 
-    # 4) 焊接重复顶点（位置+法线+UV 相同即合并），体积能小一半
+    # 4) 贴图：优先用 AI 生成的正面设定图做平面投影（颜色和设计图完全一致）
+    if USE_DESIGN:
+        proj_im, proj_uv = design_uv(P, gid)
+        if proj_im is not None:
+            buf = BytesIO()
+            d = proj_im.resize((ts["base"], ts["base"]), Image.LANCZOS)
+            d.save(buf, format="JPEG", quality=90, optimize=True)
+            imgs.append((buf.getvalue(), "image/jpeg"))
+            UV = proj_uv
+            print("   用正面设定图做投影贴图 %dx%d → %.0f KB" % (ts["base"], ts["base"], len(imgs[0][0]) / 1024.0))
+    if not imgs:
+        picks = [(0, ts["base"])] if NO_NORMAL else [(0, ts["base"]), (2, ts["other"])]
+        for k, size in picks:
+            if k >= len(src_imgs):
+                break
+            im = src_imgs[k]
+            bv = js["bufferViews"][im["bufferView"]]
+            raw = binbuf[bv.get("byteOffset", 0): bv.get("byteOffset", 0) + bv["byteLength"]]
+            out, mime = shrink_image(raw, size, False, normal=(k == 2))
+            imgs.append((out, mime))
+            print("   贴图%d %s → %.0f KB" % (k, mime, len(out) / 1024.0))
+    while len(imgs) < 2:
+        imgs.append(imgs[-1])
+
+    # 5) 焊接重复顶点（位置+法线+UV 相同即合并），体积能小一半
     if UV is None:
         UV = np.zeros((len(P), 2), dtype=np.float32)
     key = np.concatenate([P, N, UV], axis=1)
@@ -227,7 +307,7 @@ def process(gid):
 
     out = os.path.join(DST, "gear_" + gid + ".glb")
     os.makedirs(DST, exist_ok=True)
-    build_glb(out, P, N, UV, I, imgs)
+    build_glb(out, P, N, UV, I, imgs, with_normal=(len(imgs) > 1))
     print("  %s  三角 %d  顶点 %d→%d  等比 %.3f  宽 %.3f  长 %.3f  →  %.0f KB"
           % (gid, len(I), before, len(P), k,
              float(P[:, 2].max() - P[:, 2].min()), float(P[:, 1].max() - P[:, 1].min()),

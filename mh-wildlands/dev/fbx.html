@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<title>Meshy FBX 预览</title>
+<style>
+  html,body{margin:0;height:100%;background:#14120f;color:#e8e2d2;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+  #app{position:fixed;inset:0}
+  #info{position:fixed;left:12px;top:12px;z-index:2;background:rgba(0,0,0,.6);padding:10px 14px;border-radius:6px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="info">加载中…</div>
+<script type="module">
+import * as THREE from 'three';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { TextureLoader } from 'three';
+
+const base = '/dev/meshy/Meshy_AI_Voidspike_Greatsword_20261205_texture';
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.getElementById('app').appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#14120f');
+const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 200);
+const key = new THREE.DirectionalLight(0xfff1d2, 2.8); key.position.set(2, 3, 2.4);
+const rim = new THREE.DirectionalLight(0x9fc4ff, 1.2); rim.position.set(-2.4, 1.4, -2.2);
+scene.add(key, rim, new THREE.HemisphereLight(0xcfe6ff, 0x40382c, 0.8));
+
+const loader = new FBXLoader();
+loader.load(base + '.fbx', (fbx) => {
+  const tex = new TextureLoader();
+  const map = tex.load(base + '.png');
+  map.colorSpace = THREE.SRGBColorSpace;
+  const nrm = tex.load(base + '_normal.png');
+  const met = tex.load(base + '_metallic.png');
+  const rgh = tex.load(base + '_roughness.png');
+  fbx.traverse((o) => {
+    if (o.isMesh) {
+      o.material.map = map; o.material.normalMap = nrm;
+      o.material.metalnessMap = met; o.material.roughnessMap = rgh;
+      o.material.metalness = 1; o.material.roughness = 1;
+      o.material.needsUpdate = true;
+    }
+  });
+  scene.add(fbx);
+  const box = new THREE.Box3().setFromObject(fbx);
+  const size = new THREE.Vector3(); box.getSize(size);
+  const ctr = new THREE.Vector3(); box.getCenter(ctr);
+  const s = 2.2 / Math.max(size.x, size.y, size.z);
+  fbx.scale.setScalar(s);
+  fbx.position.set(-ctr.x * s, -ctr.y * s, -ctr.z * s);
+  camera.position.set(0, 0.1, 2.2);
+  camera.lookAt(0, 0, 0);
+  let tris = 0, meshes = 0;
+  fbx.traverse((o) => { if (o.isMesh) { meshes++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; } });
+  document.getElementById('info').innerHTML = `<b>Meshy 大剑</b>　尺寸 ${size.x.toFixed(2)} × ${size.y.toFixed(2)} × ${size.z.toFixed(2)}<br>网格 ${meshes} 个 / ${tris} 三角面 · 贴图 4 张 2048²`;
+}, undefined, (e) => { document.getElementById('info').textContent = '加载失败: ' + e; });
+
+let rot = 0;
+const clock = new THREE.Clock();
+function tick() {
+  const dt = clock.getDelta();
+  rot += dt * 0.4;
+  scene.rotation.y = rot;
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+tick();
+</script>
+</body>
+</html>
