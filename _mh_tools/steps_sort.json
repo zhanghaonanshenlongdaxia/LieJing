@@ -1,0 +1,11 @@
+[
+ {"wait": 3},
+ {"eval": "[...document.querySelectorAll('#grid .sec b')].map(b=>b.textContent + ':' + b.nextElementSibling.textContent).join(' | ')", "log": true},
+ {"shot": "top"},
+ {"eval": "(()=>{window.scrollTo(0, document.body.scrollHeight * 0.45); return 'scrolled';})()", "log": true},
+ {"wait": 1},
+ {"shot": "mid"},
+ {"eval": "(()=>{window.scrollTo(0, document.body.scrollHeight); return 'bottom';})()", "log": true},
+ {"wait": 1},
+ {"shot": "bottom"}
+]

@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { clamp } from '../core/utils.js';
 import { applyDetail } from '../core/texAssets.js';
 import { MODELS } from '../core/modelAssets.js';
+import { PIECE_ORIENT } from '../data/pieceOrient.js';
+import { PIECE_ORIENT_USER } from '../data/pieceOrientUser.js';
 
 // 姿态向量布局
 export const P = {
@@ -334,6 +336,12 @@ const WEAPON_LOOKS = [
   { blade: '#c8a0ff', guard: '#2c2a33', glow: 0.6, metal: 0.75, rough: 0.25, fx: '#b070ff' },
 ];
 
+// 武器上的闪光统一关掉：刃部自发光、护手那颗发光宝石、沿刃上升的光点、武器点光源、呼吸辉光都不做。
+// 护甲的特效不动。想恢复把这里改成 true。
+const WEAPON_GLOW = false;
+// 护甲身上的光尘（3 档起绕身上升的光点）也关掉；护甲的呼吸辉光保留。想恢复改成 true。
+const ARMOR_DUST = false;
+
 // 品质特效档位：按"名称和品质"逐档加强（1 档骨制没有任何特效）
 export const GEAR_FX = [
   { aura: 0, body: 0, light: 0, pulse: 0 },
@@ -348,10 +356,51 @@ export const GEAR_FX = [
 // 所以不隐藏程序化部件，而是把 AI 件放大一点罩在外面 —— 程序化件打底，AI 件负责细节和配色
 const PIECE_FIT = {
   helm: { node: 'head', pos: [0, 0.05, 0], w: 0.33, push: 0.012 },
-  chest: { node: 'chest', pos: [0, 0.13, 0], w: 0.50, push: 0.016 },
+  chest: { node: 'chest', pos: [0, 0.09, 0], w: 0.50, push: 0.016 },
   shoulder: { node: 'chest', pos: [0.285, 0.25, 0], w: 0.31, push: 0.01, mirror: true },
   waist: { node: 'hips', pos: [0, -0.07, 0], w: 0.45, push: 0.014 },
 };
+
+// 有 AI 盔甲部件时：把被它罩住的程序化件（部件组 + 身体本体）收进 AI 部件的包围盒里，
+// 免得方块边角从 AI 盔甲的薄壳里穿出来；没有 AI 部件的档位恢复原样。
+// 用"按包围盒自适应"而不是固定比例：各档 AI 件形状差很多（有的胸甲其实是头盔改的），固定比例收不干净。
+const FIT_MARGIN = 0.92;
+const FIT_MIN = 0.7; // 再小就会把打底件压成一条、把里面的身体露出来，宁可留一点穿模
+// 哪些部件在有 AI 件时把程序化部件组隐藏：目前不用（隐藏后 AI 壳的破洞里只剩肉色身体）
+const HIDE_GROUP = {};
+// 胸甲固定缩到这个比例：AI 胸甲有的整片罩住躯干、有的正面破了个大洞，
+// 按包围盒自适应挡不住从开口露出来，隐藏又会让洞里空掉 —— 固定收小最稳
+const GROUP_SHRINK = { chest: 0.7 };
+// 腰甲的 AI 件多是环/腰带，本来就套在胯部外面：程序化腰带/裙甲保持在原位（不收拢），
+// 只把胯部那块身体本体收进 AI 件的包围盒里，免得从环里鼓出来
+const KEEP_GROUP = { waist: true };
+const SKIN_UNDER = { helm: ['head'], chest: ['chest', 'belly'], shoulder: [], waist: ['hips'] };
+
+function restoreProc(o) {
+  if (!o || !o.userData._p0) return;
+  o.position.copy(o.userData._p0);
+  o.scale.setScalar(1);
+}
+
+function fitUnder(o, box, fixedK = 0) {
+  if (!o) return;
+  if (!o.userData._p0) o.userData._p0 = o.position.clone();
+  restoreProc(o);
+  const b = new THREE.Box3().setFromObject(o);
+  if (b.isEmpty()) return;
+  let k = fixedK;
+  if (k <= 0) {
+    const s = b.getSize(new THREE.Vector3());
+    const t = box.getSize(new THREE.Vector3());
+    k = Math.max(FIT_MIN, Math.min(1, t.x / Math.max(1e-4, s.x), t.y / Math.max(1e-4, s.y), t.z / Math.max(1e-4, s.z)) * FIT_MARGIN);
+  }
+  if (k >= 0.999) return;
+  const c = b.getCenter(new THREE.Vector3());
+  if (o.parent) o.parent.worldToLocal(c);
+  o.scale.setScalar(k);
+  // 以自身包围盒中心为轴缩小，位置跟着修正
+  o.position.copy(o.userData._p0).multiplyScalar(k).addScaledVector(c, 1 - k);
+}
 
 export class HunterRig {
   constructor() {
@@ -446,10 +495,13 @@ export class HunterRig {
     const shoulder = piece('shoulder', this.chest);
     const helm = piece('helm', this.head);
 
-    // 身体本体（始终可见，AI 部件盖在上面）
-    part(this.hips, new THREE.BoxGeometry(0.32, 0.2, 0.2), M.skin, 0, 0, 0);
-    part(this.chest, new THREE.BoxGeometry(0.36, 0.3, 0.2), M.skin, 0, 0.13, 0);
-    part(this.head, new THREE.SphereGeometry(0.115, 10, 8), M.skin, 0, 0.06, 0);
+    // 身体本体（始终可见，AI 部件盖在上面）。留好句柄：有 AI 盔甲时要把它们缩小，免得从盔甲里穿出来
+    this._skin = {
+      hips: part(this.hips, new THREE.BoxGeometry(0.32, 0.2, 0.2), M.skin, 0, 0, 0),
+      chest: part(this.chest, new THREE.BoxGeometry(0.36, 0.3, 0.2), M.skin, 0, 0.13, 0),
+      head: part(this.head, new THREE.SphereGeometry(0.115, 10, 8), M.skin, 0, 0.06, 0),
+      belly: null, // 下面"腰腹"那一块
+    };
     // 骨盆与裙甲
     part(waist, new THREE.BoxGeometry(0.34, 0.2, 0.22), A.leather, 0, 0, 0);
     part(waist, new THREE.BoxGeometry(0.37, 0.06, 0.25), A.trim, 0, 0.09, 0);
@@ -458,7 +510,7 @@ export class HunterRig {
     part(waist, new THREE.BoxGeometry(0.2, 0.3, 0.03), A.cloth, 0, -0.16, -0.12, 0.12, 0, 0);
     part(waist, new THREE.BoxGeometry(0.14, 0.22, 0.03), A.cloth, 0, -0.13, 0.12, -0.1, 0, 0);
     // 腰腹
-    part(this.spine, new THREE.BoxGeometry(0.3, 0.24, 0.19), A.leather, 0, 0.1, 0);
+    this._skin.belly = part(this.spine, new THREE.BoxGeometry(0.3, 0.24, 0.19), A.leather, 0, 0.1, 0);
     // 胸甲
     part(chest, new THREE.BoxGeometry(0.42, 0.32, 0.26), A.plate, 0, 0.13, 0);
     part(chest, new THREE.BoxGeometry(0.3, 0.2, 0.06), A.bone, 0, 0.15, 0.13);
@@ -606,55 +658,105 @@ export class HunterRig {
     this._aiPieces = [];
     if (!this.pieces) return;
     const L = ARMOR_LOOKS[idx];
+    // 量包围盒时先把根节点转正：旋转会让 AABB 虚胖，比例就量不准了
+    const rotY = this.root.rotation.y;
+    this.root.rotation.y = 0;
+    this.root.updateWorldMatrix(true, true);
     for (const [name, fit] of Object.entries(PIECE_FIT)) {
       const grp = this.pieces[name];
       const ai = MODELS['gear_a' + (idx + 1) + '_' + name];
       if (!ai) {
         grp.visible = true;
+        restoreProc(grp);
+        for (const k of SKIN_UNDER[name] || []) restoreProc(this._skin[k]);
         continue;
       }
-      const box = new THREE.Box3().setFromObject(ai);
-      const w = Math.max(1e-4, box.max.x - box.min.x);
-      const h = Math.max(1e-4, box.max.y - box.min.y);
-      const s = fit.w / w; // 按宽度罩住程序化件
+      // 朝向修正：先把部件转到"该朝的方向"再量包围盒（头盔露面区朝前、肩甲凸面朝外、腰甲放平）
+      const pid = 'a' + (idx + 1) + '_' + name;
+      const orient = PIECE_ORIENT[pid];
+      const rot = new THREE.Group();
+      const q = new THREE.Quaternion();
+      if (orient && orient.quat) q.fromArray(orient.quat);
+      // 朝向微调台（dev/orient.html）保存的手动角度：先按自动朝向摆好，再绕人物坐标系转
+      const tune = PIECE_ORIENT_USER[pid];
+      if (tune && (tune.rx || tune.ry || tune.rz)) {
+        const d = new THREE.Quaternion().setFromEuler(new THREE.Euler(
+          THREE.MathUtils.degToRad(tune.rx || 0),
+          THREE.MathUtils.degToRad(tune.ry || 0),
+          THREE.MathUtils.degToRad(tune.rz || 0), 'XYZ'));
+        q.premultiply(d);   // d * q：自动朝向先作用，手动微调后作用
+      }
+      rot.quaternion.copy(q);
+      ai.children.forEach((m) => {
+        const c = m.clone();
+        c.material = makeAIMaterial(m.material, 'armor', this.mats, true, m.geometry);
+        const mat = c.material;
+        if (mat.userData.tex || mat.userData.vcol) {
+          // AI 上过色的部件：保留它自己的颜色，档位只加辉光与质感
+          mat.metalness = Math.min(L.metal, 0.35);
+          mat.roughness = Math.max(L.rough, 0.5);
+          mat.emissive.set(L.fx);
+          mat.emissiveIntensity = L.glow * 0.35;
+        } else {
+          setColor(mat, L.plate);
+          mat.metalness = L.metal;
+          mat.roughness = L.rough;
+          mat.emissive.set(L.plate);
+          mat.emissiveIntensity = L.glow * 0.6;
+        }
+        mat.userData.glowBase = mat.emissiveIntensity;
+        rot.add(c);
+      });
+      rot.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(rot);
+      // 按水平方向最大的一边缩放（原来只看 X）：部件转正之后 X 可能正好是薄的那一面，
+      // 那样会把盾牌之类的薄片放大好几倍
+      const w = Math.max(1e-4, Math.max(box.max.x - box.min.x, box.max.z - box.min.z));
+      // 微调台保存的整体缩放倍数（默认 1）
+      const sMul = (tune && tune.s) ? tune.s : 1;
+      const s = (fit.w / w) * sMul;
       const ctr = box.getCenter(new THREE.Vector3());
+      const under = new THREE.Box3(); // 这一档 AI 部件实际占的范围
       const add = (sign) => {
         const outer = new THREE.Group();
         const inner = new THREE.Group();
         inner.scale.setScalar(s);
         inner.position.copy(ctr).multiplyScalar(-s);
-        ai.children.forEach((m) => {
-          const c = m.clone();
-          c.material = makeAIMaterial(m.material, 'armor', this.mats, true, m.geometry);
-          const mat = c.material;
-          if (mat.userData.tex || mat.userData.vcol) {
-            // AI 上过色的部件：保留它自己的颜色，档位只加辉光与质感
-            mat.metalness = Math.min(L.metal, 0.35);
-            mat.roughness = Math.max(L.rough, 0.5);
-            mat.emissive.set(L.fx);
-            mat.emissiveIntensity = L.glow * 0.35;
-          } else {
-            setColor(mat, L.plate);
-            mat.metalness = L.metal;
-            mat.roughness = L.rough;
-            mat.emissive.set(L.plate);
-            mat.emissiveIntensity = L.glow * 0.6;
-          }
-          mat.userData.glowBase = mat.emissiveIntensity;
-          inner.add(c);
-        });
+        inner.add(rot.clone());
         outer.add(inner);
-        outer.position.set(fit.pos[0] * sign, fit.pos[1], fit.pos[2] + fit.push * (sign > 0 ? 1 : -1));
-        if (sign < 0) outer.rotation.y = Math.PI; // 肩甲左右各一个，另一侧转 180°
+        // 微调台保存的位置偏移（米）：X 方向按左右对称处理，这样肩甲两侧一起往外/往里
+        const ox = (tune && tune.px) ? tune.px : 0;
+        const oy = (tune && tune.py) ? tune.py : 0;
+        const oz = (tune && tune.pz) ? tune.pz : 0;
+        outer.position.set((fit.pos[0] + ox) * sign, fit.pos[1] + oy, fit.pos[2] + fit.push + oz);
+        // 另一侧用镜像（绕 X 翻），不再绕 Y 转 180°——那样会把前后也一起翻掉
+        if (sign < 0) outer.scale.x = -1;
         this[fit.node].add(outer);
         this._aiPieces.push(outer);
+        under.union(new THREE.Box3().setFromObject(outer));
       };
       add(1);
       if (fit.mirror) add(-1);
+      // 有 AI 部件：程序化部件组和被罩住的身体本体都收进 AI 件的包围盒里，只做打底、不再和盔甲穿插
+      if (!under.isEmpty()) {
+        if (HIDE_GROUP[name]) {
+          grp.visible = false;
+          restoreProc(grp);
+        } else if (KEEP_GROUP[name]) {
+          grp.visible = true;
+          restoreProc(grp);
+        } else {
+          grp.visible = true;
+          fitUnder(grp, under, GROUP_SHRINK[name] || 0);
+        }
+        for (const k of SKIN_UNDER[name] || []) fitUnder(this._skin[k], under);
+      }
     }
+    this.root.rotation.y = rotY;
+    this.root.updateWorldMatrix(true, true);
   }
 
-  /** 护甲特效：3 档起身体周围有光点，5 档再加呼吸辉光 */
+  /** 护甲特效：3 档起身体周围有光点，5 档再加呼吸辉光（光尘按要求关掉，只留辉光） */
   _buildArmorFx(idx) {
     for (const o of this._bfx || []) {
       if (o.parent) o.parent.remove(o);
@@ -663,7 +765,7 @@ export class HunterRig {
     }
     this._bfx = [];
     const F = GEAR_FX[idx + 1];
-    const n = this.fxLevel === 0 ? 0 : Math.round(F.body * (this.fxLevel === 1 ? 0.5 : 1));
+    const n = (!ARMOR_DUST || this.fxLevel === 0) ? 0 : Math.round(F.body * (this.fxLevel === 1 ? 0.5 : 1));
     if (n > 0 && this.chest) {
       const p = makeMotes(n, 0.62, 0.75, ARMOR_LOOKS[idx].fx, 0.045);
       p.position.y = -0.3;
@@ -678,13 +780,14 @@ export class HunterRig {
     idx = clamp(idx | 0, 0, WEAPON_LOOKS.length - 1);
     this.look.weapon = idx;
     const L = WEAPON_LOOKS[idx];
+    const glow = WEAPON_GLOW ? L.glow : 0; // 武器闪光关掉后，刃部自发光一律为 0
     for (const m of [this.mats.blade, this.mats.bladeAI]) {
       setColor(m, L.blade);
       m.metalness = L.metal;
       m.roughness = L.rough;
       m.emissive.set(L.blade);
-      m.emissiveIntensity = L.glow;
-      m.userData.glowBase = L.glow;
+      m.emissiveIntensity = glow;
+      m.userData.glowBase = glow;
     }
     setColor(this.mats.guard, L.guard);
     this.mats.guard.metalness = L.metal;
@@ -698,12 +801,12 @@ export class HunterRig {
           // AI 自己的模型：颜色 / 贴图 / 金属度粗糙度全都保持原样，
           // 档位只追加辉光（特效），不改材质本身
           m.emissive.set(L.fx);
-          m.emissiveIntensity = blade ? L.glow * 0.22 : 0;
+          m.emissiveIntensity = blade ? glow * 0.22 : 0;
         } else {
           if (blade) {
             setColor(m, L.blade);
             m.emissive.set(L.blade);
-            m.emissiveIntensity = L.glow;
+            m.emissiveIntensity = glow;
           } else if (m.userData.flat) {
             // 整把都没上色（Hunyuan 2.1 只有形状）：柄用皮革色
             setColor(m, idx === 0 ? '#c9b68e' : '#4a3728');
@@ -729,6 +832,11 @@ export class HunterRig {
 
   _buildWeaponFx(idx) {
     this._clearWeaponFx();
+    if (!WEAPON_GLOW) {
+      // 武器闪光关掉：宝石、光点、点光源都不建，呼吸辉光也停
+      this._weaponPulse = 0;
+      return;
+    }
     const L = WEAPON_LOOKS[idx];
     const F = GEAR_FX[idx + 1];
     if (!this.weapon) return;

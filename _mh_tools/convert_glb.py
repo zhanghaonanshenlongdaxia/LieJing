@@ -137,6 +137,7 @@ def main():
     kind = "armor"
     piece = "helm"
     faces = 8000
+    faces_given = False
     cluster = 0        # 0 = 跳过体素聚类，直接 QEM（薄模型聚类容易降过头）
     for a in sys.argv[1:]:
         if a.startswith("--gs"):
@@ -155,9 +156,10 @@ def main():
             kind, piece = "armor", "waist"
         elif a.startswith("--faces="):
             faces = int(a.split("=")[1])
+            faces_given = True
         elif a.startswith("--cluster="):
             cluster = int(a.split("=")[1])
-    if kind != "armor":
+    if kind != "armor" and not faces_given:
         faces = 12000
     # 敦实的护甲件先做体素聚类（200 万面直接 QEM 压不到目标），细长的武器直接 QEM
     # （薄模型聚类会把面数降过头）

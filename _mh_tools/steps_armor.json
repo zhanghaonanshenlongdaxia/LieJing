@@ -1,0 +1,39 @@
+[
+ {
+  "wait": 1,
+  "eval": "(()=>{const g=__mh;g.save.owned={gs:[0,1,2,3,4],ls:[0,1,2,3,4],db:[0,1,2,3,4],armor:[0,1,2,3,4]};g.save.tier={gs:0,ls:0,db:0};g.save.armor=0;g.save.weapon='gs';g.applyGear();g.toBoard();return 1})()",
+  "log": true
+ },
+ {
+  "eval": "(()=>{document.querySelector('[data-a=vault]').click();return 'open'})()",
+  "log": true,
+  "wait": 3
+ },
+ {
+  "eval": "(()=>{document.querySelector('[data-t=armor]').click();return 'armor'})()",
+  "log": true,
+  "wait": 1
+ },
+ {
+  "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];const b=bs[0];if(!b)return 'no btn';if(!b.classList.contains('pv-on'))b.click();return 'armor1'})()",
+  "log": true,
+  "wait": 3,
+  "shot": "a1"
+ },
+ {
+  "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];const b=bs[2];if(!b)return 'no btn';if(!b.classList.contains('pv-on'))b.click();return 'armor3'})()",
+  "log": true,
+  "wait": 3,
+  "shot": "a3"
+ },
+ {
+  "eval": "(()=>{const bs=[...document.querySelectorAll('[data-pv]')];const b=bs[3];if(!b)return 'no btn';if(!b.classList.contains('pv-on'))b.click();return 'armor4'})()",
+  "log": true,
+  "wait": 3,
+  "shot": "a4"
+ },
+ {
+  "eval": "(()=>{return {err:__mh.errors, ai:(__mh.hunter.rig._aiPieces||[]).length}})()",
+  "log": true
+ }
+]

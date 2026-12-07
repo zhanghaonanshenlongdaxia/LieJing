@@ -1,0 +1,15 @@
+[
+ {
+  "wait": 1,
+  "eval": "(()=>{const g=__mh;g.save.owned={gs:[0,1,2,3,4],ls:[0,1,2,3,4],db:[0,1,2,3,4],armor:[0,1,2,3,4]};g.save.tier={gs:0,ls:0,db:0};g.save.armor=0;g.save.weapon='gs';g.applyGear();g.toBoard();return 1})()",
+  "log": true
+ },
+ {
+  "eval": "(()=>{const g=__mh;const h=g.hunter;const dump=()=>(h.rig._aiPieces||[]).map(p=>{const b=new (p.geometry?Object:Object)();return {name:p.name||'', parent:(p.parent&&p.parent.name)||'', tris:p.geometry?(p.geometry.index?p.geometry.index.count/3:p.geometry.attributes.position.count/3):0};});const out={};for(const t of [0,2,3]){h.setArmor?h.setArmor(t):0;for(let i=0;i<20;i++)h.update(0.016,0);out['tier'+t]=dump();}return out;})()",
+  "log": true
+ },
+ {
+  "eval": "(()=>{return {err:__mh.errors}})()",
+  "log": true
+ }
+]

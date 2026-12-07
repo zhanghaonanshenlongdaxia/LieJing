@@ -2,6 +2,7 @@
 import { SHARP, WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, ITEMS, MATERIALS, SPECIES_NAME, QUALITY_NAME, GEAR_FX_NAME, isOwned } from '../data/data.js';
 import { GFX_SCHEMA } from '../core/gfx.js';
 import { clamp } from '../core/utils.js';
+import { TOUCH_BUTTONS } from '../core/touch.js';
 
 const el = (tag, cls, html) => {
   const e = document.createElement(tag);
@@ -374,12 +375,19 @@ export class HUD {
     m.querySelector('[data-a=next]').onclick = onNext;
   }
 
-  showPause({ options, onResume, onAbandon, onHelp, onSettings, inHunt }) {
+  showPause({ options, onResume, onAbandon, onHelp, onSettings, inHunt, preset, onQuality }) {
+    const q = preset || 'high';
     const m = this._open(
       '',
       `<div class="panel narrow">
         <h2>暂停</h2>
         <div class="center"><button class="btn primary" data-a="resume">继续</button></div>
+        <h3>画质</h3>
+        <div class="row">
+          <button class="btn grow ${q === 'low' ? 'primary' : ''}" data-q="low">低</button>
+          <button class="btn grow ${q === 'medium' ? 'primary' : ''}" data-q="medium">中</button>
+          <button class="btn grow ${q === 'high' ? 'primary' : ''}" data-q="high">高</button>
+        </div>
         <h3>菜单</h3>
         <div class="row mt">
           <button class="btn grow" data-a="settings">设置</button>
@@ -393,10 +401,22 @@ export class HUD {
     m.querySelector('[data-a=settings]').onclick = onSettings;
     const ab = m.querySelector('[data-a=abandon]');
     if (ab) ab.onclick = onAbandon;
+    if (onQuality) {
+      m.querySelectorAll('[data-q]').forEach((b) => {
+        b.onclick = () => {
+          onQuality(b.dataset.q);
+          m.querySelectorAll('[data-q]').forEach((x) => x.classList.toggle('primary', x === b));
+        };
+      });
+    }
   }
 
-  /** 设置面板：画面 / 声音 / 操作 三个页签 */
-  showSettings({ options, gfx, preset, onChange, onPreset, onClose, backLabel = '返回' }) {
+  /** 设置面板：画面 / 声音 / 操作 / 触屏 / 存档 五个页签 */
+  showSettings({
+    options, gfx, preset, onChange, onPreset, onClose, backLabel = '返回',
+    touchLayout, canEditLayout, onLayoutChange, onEditLayout, onResetLayout,
+    onExportSave, onImportSave, onResetSave,
+  }) {
     let tab = 'gfx';
     const row = (label, inner) => `<div class="opt wide"><label>${label}</label>${inner}</div>`;
     const pct = (v) => `${Math.round(v * 100)}%`;
@@ -436,12 +456,45 @@ export class HUD {
       row('音效', `<input type="range" min="0" max="1" step="0.05" value="${options.sfx}" data-o="sfx"><span class="v">${pct(options.sfx)}</span>`) +
       row('环境声', `<input type="range" min="0" max="1" step="0.05" value="${options.ambience}" data-o="ambience"><span class="v">${pct(options.ambience)}</span>`);
     const ctrlBody = () =>
+      row('操作模式', `<select data-o="controlMode">${
+        [['auto', '自动（触屏设备用手机）'], ['desktop', '电脑（键鼠 / 手柄）'], ['mobile', '手机（摇杆 + 触屏键）']]
+          .map(([v, l]) => `<option value="${v}" ${(options.controlMode || 'auto') === v ? 'selected' : ''}>${l}</option>`).join('')
+      }</select>`) +
       row('视角灵敏度', `<input type="range" min="0.3" max="2.5" step="0.05" value="${options.sens}" data-o="sens"><span class="v">${options.sens.toFixed(2)}</span>`) +
+      row('触屏视角灵敏度', `<input type="range" min="0.3" max="2.5" step="0.05" value="${options.touchSens || 1}" data-o="touchSens"><span class="v">${(options.touchSens || 1).toFixed(2)}</span>`) +
       row('反转 Y 轴', `<input type="checkbox" ${options.invertY ? 'checked' : ''} data-o="invertY">`) +
-      row('镜头震动', `<input type="range" min="0" max="1.5" step="0.05" value="${options.shake}" data-o="shake"><span class="v">${options.shake.toFixed(2)}</span>`);
+      row('镜头震动', `<input type="range" min="0" max="1.5" step="0.05" value="${options.shake}" data-o="shake"><span class="v">${options.shake.toFixed(2)}</span>`) +
+      row('手机震动反馈', `<input type="checkbox" ${options.haptic !== false ? 'checked' : ''} data-o="haptic">`);
+
+    // 触屏按键：显示开关 + 大小；位置要进"布局编辑"拖
+    const touchBody = () => {
+      const L = touchLayout || {};
+      const rows = TOUCH_BUTTONS.map((b) => {
+        const v = L[b.id] || { s: 1, on: true };
+        return `<div class="opt wide"><label>${b.label}</label>` +
+          `<input type="checkbox" ${v.on !== false ? 'checked' : ''} data-tb="${b.id}.on" title="显示">` +
+          `<input type="range" min="0.5" max="2" step="0.05" value="${v.s || 1}" data-tb="${b.id}.s"><span class="v">${(v.s || 1).toFixed(2)}×</span></div>`;
+      }).join('');
+      return (
+        `<p class="dim">这里调手机触屏按键：勾选 = 是否显示，滑杆 = 大小。位置要进「布局编辑」直接拖。</p>` +
+        `<div class="row mt"><button class="btn grow" data-a="editLayout" ${canEditLayout ? '' : 'disabled'}>布局编辑（拖动按键）</button>` +
+        `<button class="btn grow" data-a="resetLayout">恢复默认布局</button></div>` +
+        (canEditLayout ? '' : '<p class="dim">狩猎中不能编辑布局，先回营地或标题界面。</p>') +
+        rows
+      );
+    };
+
+    // 存档：导出 / 导入 / 清空
+    const saveBody = () =>
+      `<p class="dim">存档保存在这台设备的浏览器里。换设备或清缓存前可以先导出一份。</p>` +
+      `<div class="row mt"><button class="btn grow" data-a="exportSave">导出存档</button>` +
+      `<button class="btn grow" data-a="importSave">导入存档</button>` +
+      `<button class="btn grow" data-a="resetSave">清空存档</button></div>` +
+      `<input type="file" accept="application/json,.json" data-a="importFile" style="display:none">` +
+      `<p class="dim">导入会覆盖当前存档并重新载入游戏。</p>`;
 
     const render = () => {
-      const body = tab === 'gfx' ? gfxBody() : tab === 'audio' ? audioBody() : ctrlBody();
+      const body = tab === 'gfx' ? gfxBody() : tab === 'audio' ? audioBody() : tab === 'touch' ? touchBody() : tab === 'save' ? saveBody() : ctrlBody();
       const m = this._open(
         '',
         `<div class="panel">
@@ -450,6 +503,8 @@ export class HUD {
             <div class="tab ${tab === 'gfx' ? 'on' : ''}" tabindex="0" data-tab="gfx">画面</div>
             <div class="tab ${tab === 'audio' ? 'on' : ''}" tabindex="0" data-tab="audio">声音</div>
             <div class="tab ${tab === 'ctrl' ? 'on' : ''}" tabindex="0" data-tab="ctrl">操作</div>
+            <div class="tab ${tab === 'touch' ? 'on' : ''}" tabindex="0" data-tab="touch">触屏</div>
+            <div class="tab ${tab === 'save' ? 'on' : ''}" tabindex="0" data-tab="save">存档</div>
           </div>
           <div class="opts">${body}</div>
           <div class="center mt"><button class="btn primary" data-a="close">${backLabel}</button></div>
@@ -481,17 +536,47 @@ export class HUD {
       m.querySelectorAll('[data-o]').forEach((i) => {
         i.oninput = () => {
           const k = i.dataset.o;
-          const v = i.type === 'checkbox' ? i.checked : +i.value;
+          // 下拉框给字符串（操作模式），复选框给布尔，其余是数字
+          const v = i.type === 'checkbox' ? i.checked : i.tagName === 'SELECT' ? i.value : +i.value;
           const vs = i.parentElement.querySelector('.v');
-          if (vs && i.type === 'range') vs.textContent = k === 'sens' || k === 'shake' ? (+v).toFixed(2) : pct(v);
+          if (vs && i.type === 'range') vs.textContent = k === 'sens' || k === 'shake' || k === 'touchSens' ? (+v).toFixed(2) : pct(v);
           onChange(k, v);
         };
+        // 下拉框在部分浏览器只触发 change，不触发 input
+        if (i.tagName === 'SELECT') i.onchange = i.oninput;
       });
       const ps = m.querySelector('[data-p=preset]');
       if (ps) {
         ps.onchange = () => {
           onPreset(ps.value);
           render();
+        };
+      }
+      // 触屏按键的显示开关 / 大小
+      m.querySelectorAll('[data-tb]').forEach((i) => {
+        const [id, field] = i.dataset.tb.split('.');
+        i.oninput = () => {
+          const v = i.type === 'checkbox' ? i.checked : +i.value;
+          const vs = i.parentElement.querySelector('.v');
+          if (vs && i.type === 'range') vs.textContent = v.toFixed(2) + '×';
+          if (onLayoutChange) onLayoutChange(id, field, v);
+        };
+      });
+      const bind = (sel, fn) => {
+        const b = m.querySelector(sel);
+        if (b && fn) b.onclick = fn;
+      };
+      bind('[data-a=editLayout]', canEditLayout && onEditLayout ? () => onEditLayout() : null);
+      bind('[data-a=resetLayout]', onResetLayout ? () => { onResetLayout(); render(); } : null);
+      bind('[data-a=exportSave]', onExportSave ? () => onExportSave() : null);
+      bind('[data-a=resetSave]', onResetSave ? () => onResetSave() : null);
+      const file = m.querySelector('[data-a=importFile]');
+      bind('[data-a=importSave]', onImportSave && file ? () => file.click() : null);
+      if (file && onImportSave) {
+        file.onchange = () => {
+          const f = file.files && file.files[0];
+          if (f) onImportSave(f);
+          file.value = '';
         };
       }
       m.querySelector('[data-a=close]').onclick = onClose;
@@ -516,6 +601,20 @@ export class HUD {
       ['Tab', '显示 / 隐藏操作提示'],
       ['M', '静音'],
     ];
+    const touchKeys = [
+      ['左下摇杆', '移动（按住拖动）'],
+      ['右半屏拖动', '视角'],
+      ['攻击', '攻击（可蓄力、连段）'],
+      ['特殊', '特殊招式'],
+      ['翻滚', '翻滚 / 闪避'],
+      ['疾跑', '冲刺（按住）'],
+      ['锁定', '锁定 / 解除锁定'],
+      ['道具 / ◀ ▶', '使用当前道具 / 切换道具'],
+      ['收刀', '收刀 / 拔刀'],
+      ['互动', '互动（补给、剥取、锻造）'],
+      ['暂停', '暂停菜单'],
+      ['信息 / 静音 / 全屏', '操作提示 / 静音 / 全屏'],
+    ];
     const w = [
       ['大剑', '左键蓄力斩（按住蓄力，最多三段），右键横扫斩，冲刺中左键肩撞（带霸体）。'],
       ['太刀', '左键四段连斩，命中积攒气刃槽；右键气刃斩（消耗气刃槽）提升练气等级；翻滚中右键见切斩（带无敌帧）。'],
@@ -525,7 +624,12 @@ export class HUD {
       '',
       `<div class="panel">
         <h2>操作说明</h2>
+        <h3>电脑（键鼠 / 手柄）</h3>
         <div class="keys">${keys.map((k) => `<div><span>${k[0]}</span><b>${k[1]}</b></div>`).join('')}</div>
+        <h3>手机（触屏）</h3>
+        <div class="keys">${touchKeys.map((k) => `<div><span>${k[0]}</span><b>${k[1]}</b></div>`).join('')}</div>
+        <p>· 手机模式在「设置 → 操作 → 操作模式」里切换；选「自动」时触屏设备会自己用手机模式。</p>
+        <p>· 建议横屏；右上角「全屏」可以进全屏并尝试锁定横屏。</p>
         <h3>武器</h3>
         ${w.map((x) => `<p><b class="money">${x[0]}</b>　${x[1]}</p>`).join('')}
         <h3>狩猎要点</h3>

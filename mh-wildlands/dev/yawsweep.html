@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head><meta charset="utf-8"><title>部件朝向扫描</title>
+<style>
+  html,body{margin:0;height:100%;background:#15161b;color:#e6e6e8;font:12px/1.4 system-ui,"Microsoft YaHei",sans-serif}
+  #tag{position:absolute;left:10px;top:8px;z-index:5;font-size:14px;font-weight:600}
+  .lab{position:absolute;z-index:5;color:#ffd88a;font-size:13px;pointer-events:none}
+  canvas{display:block}
+</style></head>
+<body>
+<div id="tag">部件朝向扫描</div>
+<script type="module">
+import * as THREE from 'three';
+import { HunterRig } from '/src/entities/hunterRig.js';
+import { WEAPON_TIERS, ARMOR_TIERS } from '/src/data/data.js';
+import { loadTexAssets } from '/src/core/texAssets.js';
+import { loadModelAssets } from '/src/core/modelAssets.js';
+import { PIECE_ORIENT } from '/src/data/pieceOrient.js';
+import { PIECE_ORIENT_USER } from '/src/data/pieceOrientUser.js';
+
+const q = new URLSearchParams(location.search);
+const pid = q.get('pid') || 'a5_helm';
+const tierIdx = +(q.get('a') || (parseInt(pid.slice(1), 10) - 1));
+const yaws = (q.get('yaws') || '0,90,180,270').split(',').map(Number);
+const rolls = (q.get('rolls') || '0').split(',').map(Number);
+const viewRot = +(q.get('rot') || 0);
+const zoom = +(q.get('zoom') || 0.75);
+const camY = +(q.get('camy') || 1.22);
+const lookY = +(q.get('cy') || 1.05);
+const noweapon = q.get('noweapon') !== '0';
+// 调试用：notune=1 忽略微调台保存的手动调整；tune=pid:rx,ry,rz,s,px,py,pz 临时指定某件的调整
+if (q.get('notune') === '1') {
+  for (const k of Object.keys(PIECE_ORIENT_USER)) delete PIECE_ORIENT_USER[k];
+}
+if (q.get('tune')) {
+  const [tpid, vals] = q.get('tune').split(':');
+  const [trx, try_, trz, ts, tpx, tpy, tpz] = vals.split(',').map(Number);
+  PIECE_ORIENT_USER[tpid] = { rx: trx || 0, ry: try_ || 0, rz: trz || 0, s: ts || 1, px: tpx || 0, py: tpy || 0, pz: tpz || 0 };
+}
+
+document.getElementById('tag').textContent =
+  `朝向扫描 · ${pid}（列 = 绕 Y 转角，${rolls.length > 1 ? '行 = 绕 X 转角' : '固定 roll ' + rolls[0]}；视角转角 ${viewRot}）`;
+
+await Promise.all([loadTexAssets(), loadModelAssets()]);
+
+const W = innerWidth, H = innerHeight;
+const cols = yaws.length, rows = rolls.length;
+const cw = Math.floor(W / cols), ch = Math.floor(H / rows);
+const canvas = document.createElement('canvas');
+document.body.appendChild(canvas);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H, false);
+renderer.setScissorTest(true);
+renderer.setClearColor(0x1b1d24, 1);
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x40382c, 1.0));
+const key = new THREE.DirectionalLight(0xfff1d2, 2.6); key.position.set(1.5, 2.6, 2.4); scene.add(key);
+const rim = new THREE.DirectionalLight(0x9fc4ff, 1.2); rim.position.set(-2, 1.5, -1.8); scene.add(rim);
+
+const saved = PIECE_ORIENT[pid] ? { ...PIECE_ORIENT[pid] } : null;
+const rigs = [];
+for (const roll of rolls) {
+  for (const yaw of yaws) {
+    // 先绕 Y（凸面/开口方向），再绕 X（尖端朝下）—— Euler 'XYZ' 正是这个顺序
+    const e = new THREE.Euler(THREE.MathUtils.degToRad(roll), THREE.MathUtils.degToRad(yaw), 0, 'XYZ');
+    PIECE_ORIENT[pid] = { quat: new THREE.Quaternion().setFromEuler(e).toArray(), note: 'sweep' };
+    const rig = new HunterRig();
+    rig.setWeapon('gs', WEAPON_TIERS.gs[0].id);
+    rig.setWeaponTier(0);
+    rig.setArmorTier(tierIdx);
+    rig.apply(0);
+    rig.root.rotation.y = viewRot;
+    if (noweapon && rig.weapon) rig.weapon.group.visible = false;
+    scene.add(rig.root);
+    rigs.push({ rig, yaw, roll });
+  }
+}
+if (saved) PIECE_ORIENT[pid] = saved; else delete PIECE_ORIENT[pid];
+
+const cam = new THREE.PerspectiveCamera(28, cw / ch, 0.1, 40);
+cam.position.set(0, camY, 3.3 / zoom);
+cam.lookAt(0, lookY, 0);
+
+let n = 0;
+function loop() {
+  for (const r of rigs) r.rig.updateFx(1 / 60);
+  rigs.forEach((r, i) => {
+    const c = i % cols, row = Math.floor(i / cols);
+    for (const o of rigs) o.rig.root.visible = o === r;
+    const x = c * cw, y = H - (row + 1) * ch;
+    renderer.setViewport(x, y, cw, ch);
+    renderer.setScissor(x, y, cw, ch);
+    renderer.render(scene, cam);
+  });
+  if (++n === 12) window.__done = true;
+  requestAnimationFrame(loop);
+}
+loop();
+
+for (let i = 0; i < rigs.length; i++) {
+  const c = i % cols, row = Math.floor(i / cols);
+  const el = document.createElement('div');
+  el.className = 'lab';
+  el.style.left = (c * cw + 8) + 'px';
+  el.style.top = (row * ch + 26) + 'px';
+  el.textContent = `yaw ${rigs[i].yaw}° / roll ${rigs[i].roll}°`;
+  document.body.appendChild(el);
+}
+</script>
+</body>
+</html>

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { SimplifyModifier } from 'three/addons/modifiers/SimplifyModifier.js';
+import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
 
 const cfg = await (await fetch('/dev/convert_work/cfg.json')).json();
 window.__log = [];
@@ -25,6 +26,10 @@ for (const [k, url] of Object.entries(cfg.tex || {})) {
   const t = await loadTex(url);
   if (!t) continue;
   t.colorSpace = (k === 'base') ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  // 关键：几何体的 UV 来自 GLTFLoader，是 glTF 约定（v=0 在左上）。
+  // TextureLoader 默认 flipY=true，导出时 GLTFExporter 会再把图上下翻一次，
+  // 结果文件里的贴图相对源贴图是倒的、UV 却没变 —— 贴图和 UV 对不上，整把刀就花了。
+  t.flipY = false;
   t.needsUpdate = true;
   tex[k] = t;
 }
@@ -167,24 +172,83 @@ function computeNormals(geo) {
   return geo;
 }
 
-if (cfg.faces > 0) {
-  // cluster=0 时跳过体素聚类，直接让 meshoptimizer 的 QEM 处理（薄模型聚类容易降过头）
-  if (cfg.cluster !== 0) {
-    merged.geometry = clusterDecimate(merged.geometry, Math.max(2000, Math.floor(cfg.faces * 6)));
-    computeNormals(merged.geometry);
+/**
+ * 护甲专用的降面：meshoptimizer 属性感知简化 + Prune。
+ * 护甲是薄壳（AI 重建出来前后两层皮），体素聚类会把两层并进同一个格子、UV 也被平均掉，
+ * 结果几何碎成渣、贴图错乱；这里直接按 QEM 塌边，法线和 UV 都参与误差度量，形状和贴图都能保住。
+ * Prune 允许丢弃孤立小块，AI 模型里那些飘着的碎面不丢的话简化会卡住。
+ */
+async function simplifyArmor(geo, targetTris, targetError) {
+  await MeshoptSimplifier.ready;
+  const pos = geo.attributes.position;
+  const nor = geo.attributes.normal;
+  const uv = geo.attributes.uv;
+  const positions = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    positions[i * 3] = pos.getX(i); positions[i * 3 + 1] = pos.getY(i); positions[i * 3 + 2] = pos.getZ(i);
   }
-  // 注意：这个 three 版本的 SimplifyModifier.modify() 是 async，
-  // 且 count 的语义是"要移除的顶点数"（不是旧版的目标面数），要自己换算。
-  const posCount = merged.geometry.attributes.position.count;
-  const idxCount = merged.geometry.index ? merged.geometry.index.count : posCount;
-  const curTris = idxCount / 3;
-  const ratio = Math.min(1, Math.max(0.02, cfg.faces / curTris));
-  const removeCount = Math.max(1, Math.floor(posCount * (1 - ratio)));
-  const simp = new SimplifyModifier();
-  const s = await simp.modify(merged.geometry, removeCount);
-  merged.geometry = s;
-  computeNormals(merged.geometry);
-  log('simplified ' + curTris + ' -> ' + (s.index ? s.index.count : s.attributes.position.count) / 3 + ' tris');
+  const stride = (nor ? 3 : 0) + (uv ? 2 : 0);
+  const attrs = new Float32Array(pos.count * stride);
+  const weights = [];
+  if (nor) weights.push(0.25, 0.25, 0.25);
+  if (uv) weights.push(0.5, 0.5);
+  for (let i = 0, o = 0; i < pos.count; i++) {
+    if (nor) { attrs[o++] = nor.getX(i); attrs[o++] = nor.getY(i); attrs[o++] = nor.getZ(i); }
+    if (uv) { attrs[o++] = uv.getX(i); attrs[o++] = uv.getY(i); }
+  }
+  const src = geo.index ? geo.index.array : null;
+  const idx = src instanceof Uint32Array ? src : new Uint32Array(src);
+  const target = Math.max(3, Math.floor(targetTris) * 3);
+  const flags = ['Prune'];
+  const res = stride > 0
+    ? MeshoptSimplifier.simplifyWithAttributes(idx, positions, 3, attrs, stride, weights, null, target, targetError, flags)
+    : MeshoptSimplifier.simplify(idx, positions, 3, target, targetError, flags);
+  const indices = res[0];
+  const [remap, unique] = MeshoptSimplifier.compactMesh(indices);
+  const out = new THREE.BufferGeometry();
+  for (const name in geo.attributes) {
+    const a = geo.attributes[name];
+    const size = a.itemSize;
+    const na = new THREE.BufferAttribute(new a.array.constructor(unique * size), size, a.normalized);
+    for (let i = 0; i < remap.length; i++) {
+      const t = remap[i];
+      if (t === 0xffffffff) continue;
+      for (let k = 0; k < size; k++) na.setComponent(t, k, a.getComponent(i, k));
+    }
+    out.setAttribute(name, na);
+  }
+  out.setIndex(new THREE.BufferAttribute(indices, 1));
+  return { geo: out, err: res[1] };
+}
+
+if (cfg.faces > 0) {
+  if (cfg.kind === 'armor') {
+    // 护甲：薄壳，不能做体素聚类（会把前后两层壳并进同一格、UV 被平均掉 → 几何碎、贴图错乱）
+    const before = (merged.geometry.index ? merged.geometry.index.count : merged.geometry.attributes.position.count) / 3;
+    const r = await simplifyArmor(merged.geometry, cfg.faces, cfg.err !== undefined ? cfg.err : 0.05);
+    merged.geometry = r.geo;
+    computeNormals(merged.geometry);
+    const after = (merged.geometry.index ? merged.geometry.index.count : merged.geometry.attributes.position.count) / 3;
+    log('armor simplified ' + before + ' -> ' + after + ' tris (target ' + cfg.faces + ', err ' + r.err + ')');
+  } else {
+    // 武器：cluster=0 时跳过体素聚类，直接让 meshoptimizer 的 QEM 处理（薄模型聚类容易降过头）
+    if (cfg.cluster !== 0) {
+      merged.geometry = clusterDecimate(merged.geometry, Math.max(2000, Math.floor(cfg.faces * 6)));
+      computeNormals(merged.geometry);
+    }
+    // 注意：这个 three 版本的 SimplifyModifier.modify() 是 async，
+    // 且 count 的语义是"要移除的顶点数"（不是旧版的目标面数），要自己换算。
+    const posCount = merged.geometry.attributes.position.count;
+    const idxCount = merged.geometry.index ? merged.geometry.index.count : posCount;
+    const curTris = idxCount / 3;
+    const ratio = Math.min(1, Math.max(0.02, cfg.faces / curTris));
+    const removeCount = Math.max(1, Math.floor(posCount * (1 - ratio)));
+    const simp = new SimplifyModifier();
+    const s = await simp.modify(merged.geometry, removeCount);
+    merged.geometry = s;
+    computeNormals(merged.geometry);
+    log('simplified ' + curTris + ' -> ' + (s.index ? s.index.count : s.attributes.position.count) / 3 + ' tris');
+  }
 }
 
 const mat = new THREE.MeshStandardMaterial({ metalness: 1, roughness: 1 });

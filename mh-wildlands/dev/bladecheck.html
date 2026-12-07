@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head><meta charset="utf-8"><title>刃身方向检查</title>
+<style>
+  html,body{margin:0;height:100%;background:#15161b;color:#e6e6e8;font:13px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+  #stage{position:absolute;inset:0}
+  #tag{position:absolute;left:12px;top:10px;z-index:5;font-size:15px;font-weight:600}
+  #l{position:absolute;left:12px;top:50%;z-index:5;color:#ffd88a;font-size:14px;transform:translateY(-50%)}
+  #r{position:absolute;right:12px;top:50%;z-index:5;color:#9ab8ff;font-size:14px;transform:translateY(-50%);text-align:right}
+  #info{position:absolute;left:12px;bottom:10px;z-index:5;color:#9aa0aa;font-size:12px}
+  canvas{display:block}
+</style></head>
+<body>
+<div id="stage"></div>
+<div id="tag">刃身方向检查</div>
+<div id="l">← +Z　刃口侧（应朝这边）</div>
+<div id="r">−Z　刀背侧（刀尖应往这边弯）→</div>
+<div id="info"></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const q = new URLSearchParams(location.search);
+const url = q.get('u') || '';
+const name = q.get('n') || url;
+document.getElementById('tag').textContent = '刃身方向检查 · ' + name;
+
+const canvas = document.createElement('canvas');
+document.getElementById('stage').appendChild(canvas);
+const r = new THREE.WebGLRenderer({ canvas, antialias: true });
+const sc = new THREE.Scene();
+sc.background = new THREE.Color(0x1b1d24);
+sc.add(new THREE.HemisphereLight(0xffffff, 0x555566, 2.4));
+const k1 = new THREE.DirectionalLight(0xffffff, 3.0); k1.position.set(4, 2, 3); sc.add(k1);
+const k2 = new THREE.DirectionalLight(0xffffff, 2.0); k2.position.set(4, -2, -3); sc.add(k2);
+const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
+
+function resize() { const w = innerWidth, h = innerHeight; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+if (url) {
+  new GLTFLoader().load(url, (gltf) => {
+    const obj = gltf.scene;
+    sc.add(obj);
+    const box = new THREE.Box3().setFromObject(obj);
+    const size = box.getSize(new THREE.Vector3());
+    const ctr = box.getCenter(new THREE.Vector3());
+    obj.position.sub(ctr);
+    // 相机放在 +X 方向朝 -X 看：屏幕左边是 +Z（刃口侧），右边是 -Z（刀背侧）
+    const h = Math.max(size.y, size.z) * 1.15;
+    const d = h / (2 * Math.tan((cam.fov * Math.PI / 180) / 2)) * 1.25;
+    cam.position.set(d, 0, 0);
+    cam.lookAt(0, 0, 0);
+    cam.near = d * 0.05; cam.far = d * 10; cam.updateProjectionMatrix();
+    document.getElementById('info').textContent =
+      '尺寸 X(厚) ' + size.x.toFixed(3) + ' · Y(长) ' + size.y.toFixed(3) + ' · Z(刃宽) ' + size.z.toFixed(3);
+  }, undefined, (e) => { document.getElementById('info').textContent = '加载失败：' + e; });
+}
+function loop() { r.render(sc, cam); requestAnimationFrame(loop); }
+loop();
+</script>
+</body>
+</html>

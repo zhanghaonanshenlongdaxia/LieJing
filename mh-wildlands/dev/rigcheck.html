@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head><meta charset="utf-8"><title>猎人装配检查</title>
+<style>
+  html,body{margin:0;height:100%;background:#15161b;color:#e6e6e8;font:13px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+  #tag{position:absolute;left:12px;top:10px;z-index:5;font-size:15px;font-weight:600}
+  canvas{display:block}
+</style></head>
+<body>
+<div id="tag">装配检查</div>
+<script type="module">
+import * as THREE from 'three';
+import { HunterRig } from '/src/entities/hunterRig.js';
+import { WEAPON_TIERS, ARMOR_TIERS } from '/src/data/data.js';
+import { loadTexAssets } from '/src/core/texAssets.js';
+import { loadModelAssets } from '/src/core/modelAssets.js';
+import { PIECE_ORIENT_USER } from '/src/data/pieceOrientUser.js';
+
+const q = new URLSearchParams(location.search);
+const armor = +(q.get('a') || 0);
+const wtype = q.get('w') || 'gs';
+const wtier = +(q.get('t') || 0);
+const rot = +(q.get('rot') || 0);
+const zoom = +(q.get('zoom') || 1);
+const noweapon = q.get('noweapon') === '1';
+const shrink = q.get('shrink') !== '0';   // 0 = 关掉"有 AI 盔甲时缩小程序化件"，用来看对比
+// 调试用：notune=1 忽略微调台保存的手动调整；tune=pid:rx,ry,rz,s,px,py,pz 临时指定某件的调整
+if (q.get('notune') === '1') {
+  for (const k of Object.keys(PIECE_ORIENT_USER)) delete PIECE_ORIENT_USER[k];
+}
+if (q.get('tune')) {
+  const [pid, vals] = q.get('tune').split(':');
+  const [rx, ry, rz, s, px, py, pz] = vals.split(',').map(Number);
+  PIECE_ORIENT_USER[pid] = { rx: rx || 0, ry: ry || 0, rz: rz || 0, s: s || 1, px: px || 0, py: py || 0, pz: pz || 0 };
+}
+
+await Promise.all([loadTexAssets(), loadModelAssets()]);
+
+const canvas = document.createElement('canvas');
+document.body.appendChild(canvas);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x24262d);
+const camera = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.1, 40);
+const camY = +(q.get('camy') || 1.22);
+const lookY = +(q.get('cy') || 1.05);
+camera.position.set(0, camY, 3.3 / zoom);
+camera.lookAt(0, lookY, 0);
+const key = new THREE.DirectionalLight(0xfff1d2, 2.6); key.position.set(1.5, 2.6, 2.4); scene.add(key);
+const rim = new THREE.DirectionalLight(0x9fc4ff, 1.2); rim.position.set(-2, 1.5, -1.8); scene.add(rim);
+scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x40382c, 0.9));
+
+const rig = new HunterRig();
+scene.add(rig.root);
+const w = WEAPON_TIERS[wtype] && WEAPON_TIERS[wtype][wtier];
+rig.setWeapon(wtype, w ? w.id : '');
+rig.setWeaponTier(wtier);
+rig.setArmorTier(armor);
+rig.apply(0);
+rig.root.rotation.y = rot;
+window.__rig = rig;   // 调试用：可以在控制台里查部件
+window.__dumpPieces = () => (rig._aiPieces || []).map((o) => {
+  const b = new THREE.Box3().setFromObject(o);
+  const node = o.parent === rig.head ? 'head' : o.parent === rig.chest ? 'chest' : o.parent === rig.hips ? 'hips' : '?';
+  return {
+    node,
+    pos: o.position.toArray().map((v) => +v.toFixed(3)),
+    scale: o.scale.toArray().map((v) => +v.toFixed(3)),
+    min: b.min.toArray().map((v) => +v.toFixed(3)),
+    max: b.max.toArray().map((v) => +v.toFixed(3)),
+  };
+});
+if (noweapon && rig.weapon) rig.weapon.group.visible = false;
+if (!shrink) {
+  // 对比用：把程序化部件组和身体本体恢复原大小、重新显示
+  for (const g of Object.values(rig.pieces || {})) { g.scale.setScalar(1); g.visible = true; }
+  for (const m of Object.values(rig._skin || {})) if (m) m.scale.setScalar(1);
+}
+
+document.getElementById('tag').textContent =
+  `${wtype} 第${wtier + 1}档 / 护甲第${armor + 1}档 ${ARMOR_TIERS[armor] ? ARMOR_TIERS[armor].name : ''} · 转角 ${rot.toFixed(2)}`;
+
+let n = 0;
+function loop() {
+  rig.updateFx(1 / 60);
+  renderer.render(scene, camera);
+  if (++n === 20) window.__done = true;
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>

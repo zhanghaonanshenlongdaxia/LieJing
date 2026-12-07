@@ -234,6 +234,12 @@
   "url": "http://127.0.0.1:8900/model/1/ls5t.pixal.glb"
  },
  {
+  "key": "local:gs1",
+  "name": "gs1（旧本地模型）",
+  "origin": "本地 Pixal3D",
+  "url": "http://127.0.0.1:8900/model/0/gear_gs1.glb"
+ },
+ {
   "key": "local:db2",
   "name": "db2（旧本地模型）",
   "origin": "本地 Pixal3D",
@@ -268,5 +274,41 @@
   "name": "ls3（旧本地模型）",
   "origin": "本地 Pixal3D",
   "url": "http://127.0.0.1:8900/model/0/gear_ls3.glb"
+ },
+ {
+  "key": "dl:奇幻长剑3d模型.glb",
+  "name": "奇幻长剑3d模型.glb",
+  "origin": "Meshy 导出",
+  "url": "http://127.0.0.1:8899/%E5%A5%87%E5%B9%BB%E9%95%BF%E5%89%913d%E6%A8%A1%E5%9E%8B.glb"
+ },
+ {
+  "key": "dl:暗紫色长剑3d模型.glb",
+  "name": "暗紫色长剑3d模型.glb",
+  "origin": "Meshy 导出",
+  "url": "http://127.0.0.1:8899/%E6%9A%97%E7%B4%AB%E8%89%B2%E9%95%BF%E5%89%913d%E6%A8%A1%E5%9E%8B.glb"
+ },
+ {
+  "key": "dl:红色火晶剑3d模型.glb",
+  "name": "红色火晶剑3d模型.glb",
+  "origin": "Meshy 导出",
+  "url": "http://127.0.0.1:8899/%E7%BA%A2%E8%89%B2%E7%81%AB%E6%99%B6%E5%89%913d%E6%A8%A1%E5%9E%8B.glb"
+ },
+ {
+  "key": "dl:龙鳞胸甲3d模型.glb",
+  "name": "龙鳞胸甲3d模型.glb",
+  "origin": "Meshy 导出",
+  "url": "http://127.0.0.1:8899/%E9%BE%99%E9%B3%9E%E8%83%B8%E7%94%B23d%E6%A8%A1%E5%9E%8B.glb"
+ },
+ {
+  "key": "dl:龙鳞铠甲3d模型.glb",
+  "name": "龙鳞铠甲3d模型.glb",
+  "origin": "Meshy 导出",
+  "url": "http://127.0.0.1:8899/%E9%BE%99%E9%B3%9E%E9%93%A0%E7%94%B23d%E6%A8%A1%E5%9E%8B.glb"
+ },
+ {
+  "key": "dl:石质护盾3d模型.glb",
+  "name": "石质护盾3d模型.glb",
+  "origin": "Meshy 导出",
+  "url": "http://127.0.0.1:8899/%E7%9F%B3%E8%B4%A8%E6%8A%A4%E7%9B%BE3d%E6%A8%A1%E5%9E%8B.glb"
  }
 ]

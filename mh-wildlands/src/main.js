@@ -9,6 +9,7 @@ import { GearPreview } from './ui/preview.js';
 import { World } from './world/world.js';
 import { FX } from './core/fx.js';
 import { Input } from './core/input.js';
+import { TouchControls } from './core/touch.js';
 import { AudioSys } from './core/audio.js';
 import { CameraRig } from './core/camera.js';
 import { Hunter } from './entities/hunter.js';
@@ -65,10 +66,28 @@ class Game {
     this.audio = new AudioSys({ assets: !params.get('synth') }); // ?synth=1 强制全部走合成音，方便和素材对比
     this.input = new Input(this.canvas);
     this.hud = new HUD(document.getElementById('ui'));
+    // 触屏操作层（摇杆 + 动作键）：默认隐藏，按"操作模式"决定开不开
+    this.touch = new TouchControls(document.getElementById('ui'), this.input, {
+      onFullscreen: () => this.toggleFullscreen(),
+      onWake: () => this.audio.init(), // 手机上第一次触摸时解锁音频
+      onLayoutChange: (layout) => {
+        // 布局编辑完成后存档；如果是在暂停时进的编辑，编辑完把暂停菜单弹回来
+        this.save.options.touchLayout = layout;
+        this.saveNow();
+        if (this._showPauseAfterEdit) {
+          this._showPauseAfterEdit = false;
+          if (this.state === 'hunt' && this.paused && this._showPause) this._showPause();
+        }
+      },
+    });
+    this.mobile = false;
     this.hunter = new Hunter(this.scene, this.world, this.fx, this.audio, this.input);
     this.cam = new CameraRig(this.camera, this.world);
     this.combat = new Combat(this.scene, this.world, this.fx, this.audio, this.hunter, this.cam, this.input);
-    this.combat.onDamage = (p, v, weak, bounced) => this.hud.dmg(p, v, weak, bounced);
+    this.combat.onDamage = (p, v, weak, bounced) => {
+      this.hud.dmg(p, v, weak, bounced);
+      this.input.vibrate(weak ? 45 : 20); // 手机震动反馈（设置里可关）
+    };
     this.hunter.onEvent = (t, d) => this.onHunterEvent(t, d);
 
     this.composer = new EffectComposer(this.renderer);
@@ -127,6 +146,11 @@ class Game {
 
     this.applyOptions();
     this.applyQuality();
+    // 手机上禁止双指缩放 / 双击缩放（iOS 的 gesturestart），避免误触把画面放大
+    for (const ev of ['gesturestart', 'gesturechange']) {
+      document.addEventListener(ev, (e) => { if (this.mobile) e.preventDefault(); }, { passive: false });
+    }
+    document.addEventListener('dblclick', (e) => { if (this.mobile) e.preventDefault(); }, { passive: false });
     window.addEventListener('resize', () => this.resize());
     this.resize();
     const wake = () => {
@@ -170,6 +194,46 @@ class Game {
     this.input.invertY = o.invertY;
     this.cam.shakeScale = o.shake;
     this.audio.setVolumes({ master: this.muted ? 0 : o.master, sfx: o.sfx, music: o.music, ambience: o.ambience });
+    // 操作模式：auto = 触屏设备走手机，否则走电脑；?touch=1/0 可临时强制
+    let mode = o.controlMode || 'auto';
+    if (params.get('touch') === '1') mode = 'mobile';
+    if (params.get('touch') === '0') mode = 'desktop';
+    if (mode !== 'mobile' && mode !== 'desktop') {
+      const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      const touch = (navigator.maxTouchPoints || 0) > 0;
+      mode = coarse && touch ? 'mobile' : 'desktop';
+    }
+    this.mobile = mode === 'mobile';
+    this.input.touchMode = this.mobile;
+    this.input.haptic = o.haptic !== false;
+    this.touch.lookScale = o.touchSens || 1;
+    this.touch.setLayout(o.touchLayout);
+    this.touch.setEnabled(this.mobile);
+    document.body.classList.toggle('mobile', this.mobile);
+  }
+
+  /** 全屏 + 尽量锁横屏（手机浏览器不一定给锁，失败就算了） */
+  toggleFullscreen() {
+    const d = document;
+    const root = d.documentElement;
+    const go = () => {
+      if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock('landscape').catch(() => {});
+      }
+    };
+    if (d.fullscreenElement || d.webkitFullscreenElement) {
+      (d.exitFullscreen || d.webkitExitFullscreen || (() => {})).call(d);
+      return;
+    }
+    const req = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (!req) return;
+    try {
+      const p = req.call(root);
+      if (p && p.then) p.then(go).catch(() => {});
+      else go();
+    } catch (e) {
+      /* 忽略 */
+    }
   }
 
   /** 设置里的"画面"页签：把各项参数折算成各子系统的密度 */
@@ -258,7 +322,7 @@ class Game {
     });
   }
 
-  /** 设置面板（画面 / 声音 / 操作） */
+  /** 设置面板（画面 / 声音 / 操作 / 触屏 / 存档） */
   openSettings(onClose) {
     const o = this.save.options;
     this.hud.showSettings({
@@ -286,8 +350,89 @@ class Game {
         }
         this.saveNow();
       },
+      // ---- 触屏按键布局 ----
+      touchLayout: this.touch.getLayout(),
+      canEditLayout: true,
+      onLayoutChange: (id, field, v) => {
+        const L = this.touch.getLayout();
+        if (L[id]) L[id][field] = v;
+        this.touch.setLayout(L);
+        o.touchLayout = L;
+        this.saveNow();
+      },
+      onEditLayout: () => {
+        // 关掉设置面板，进编辑模式直接拖按键；拖完点"完成"会自动存档
+        this._showPauseAfterEdit = this.state === 'hunt' && this.paused;
+        this.hud.closeMenu();
+        this.touch.setEdit(true);
+      },
+      onResetLayout: () => {
+        this.touch.setLayout(null);
+        o.touchLayout = null;
+        this.saveNow();
+      },
+      // ---- 存档 ----
+      onExportSave: () => this.exportSave(),
+      onImportSave: (file) => this.importSave(file),
+      onResetSave: () => {
+        if (!confirm('确定清空存档？所有装备和进度都会回到初始状态。')) return;
+        this.save = defaultSave();
+        gfxFromSave(this.save.options);
+        this.saveNow();
+        location.reload();
+      },
       onClose,
     });
+  }
+
+  /** 导出存档为 JSON 文件 */
+  exportSave() {
+    try {
+      const blob = new Blob([JSON.stringify(this.save, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'mh-wildlands-save.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      this.hud.notify('存档已导出', 'good');
+    } catch (e) {
+      this.hud.notify('导出失败：' + e, 'bad');
+    }
+  }
+
+  /** 导入存档：覆盖当前存档并重新载入 */
+  importSave(file) {
+    const rd = new FileReader();
+    rd.onload = () => {
+      let s;
+      try {
+        s = JSON.parse(String(rd.result || ''));
+      } catch (e) {
+        this.hud.notify('导入失败：不是有效的存档文件', 'bad');
+        return;
+      }
+      if (!s || typeof s !== 'object' || !s.tier || !s.weapon) {
+        this.hud.notify('导入失败：存档内容不完整', 'bad');
+        return;
+      }
+      const d = defaultSave();
+      const merged = normalizeOwned({
+        ...d, ...s,
+        tier: { ...d.tier, ...s.tier },
+        items: { ...d.items, ...s.items },
+        options: { ...d.options, ...s.options },
+        stats: { ...d.stats, ...s.stats },
+      });
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(merged));
+      } catch (e) {
+        this.hud.notify('导入失败：浏览器不允许写入存档', 'bad');
+        return;
+      }
+      location.reload();
+    };
+    rd.onerror = () => this.hud.notify('导入失败：读不了这个文件', 'bad');
+    rd.readAsText(file);
   }
 
   /** 装备面板：mode='forge' 铁匠铺（锻造 + 换装），mode='vault' 装备仓库（只看已拥有的） */
@@ -373,9 +518,17 @@ class Game {
     this.paused = true;
     this.input.exitLock();
     const show = () =>
-      this.hud.showPause({
-        options: this.save.options,
+      this.hud.showPause({        options: this.save.options,
         inHunt: true,
+        preset: this.save.options.quality,
+        onQuality: (name) => {
+          // 暂停菜单里的画质快捷档：和设置里的预设是同一套
+          const o = this.save.options;
+          o.quality = name;
+          Object.assign(o.gfx, GFX_PRESETS[name]);
+          this.applyQuality();
+          this.saveNow();
+        },
         onResume: () => this.closePause(),
         onAbandon: () => {
           this.hud.closeMenu();
@@ -385,6 +538,7 @@ class Game {
         onHelp: () => this.hud.showHelp({ onClose: show }),
         onSettings: () => this.openSettings(show),
       });
+    this._showPause = show; // 布局编辑完要回到暂停菜单时用
     show();
   }
 
@@ -471,6 +625,10 @@ class Game {
         break;
       case 'bounce':
         hud.notify('弹刀！');
+        this.input.vibrate(60);
+        break;
+      case 'hurt':
+        this.input.vibrate(80); // 受击震动
         break;
       case 'faint':
         this.onFaint();
@@ -681,6 +839,8 @@ class Game {
     if (raw > 0 && raw < 1) this.frameMs = this.frameMs ? this.frameMs * 0.88 + raw * 1000 * 0.12 : raw * 1000;
     const input = this.input;
     input.update(dt);
+    // 菜单打开时把摇杆和动作键藏起来，免得盖住面板、误触按键
+    if (this.touch.enabled) this.touch.root.style.visibility = this.hud.menuOpen ? 'hidden' : '';
     if (input.pressed('mute')) {
       this.muted = !this.muted;
       this.applyOptions();

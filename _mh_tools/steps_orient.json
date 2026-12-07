@@ -1,0 +1,10 @@
+[
+ {"wait": 5},
+ {"eval": "(()=>{ if(!window.__ready) return 'not ready'; document.getElementById('ry').value = 30; document.getElementById('ry').dispatchEvent(new Event('input')); return {cur: document.querySelector('.it.on .n').textContent, ry: document.getElementById('ryN').value, note: document.getElementById('note').textContent}; })()", "log": true},
+ {"wait": 1},
+ {"shot": "tuned"},
+ {"eval": "(()=>{ document.getElementById('zero').click(); return 'zeroed ry=' + document.getElementById('ryN').value; })()", "log": true},
+ {"wait": 1},
+ {"shot": "zeroed"},
+ {"eval": "document.querySelectorAll('.it').length + ' 件可选，已微调 ' + document.querySelectorAll('.it.tuned').length", "log": true}
+]

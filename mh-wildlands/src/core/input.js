@@ -148,7 +148,8 @@ export class Input {
   }
 
   requestLock() {
-    if (this.locked || !this.dom.requestPointerLock) return;
+    // 手机模式不锁指针：锁了反而一点屏幕就触发"失去锁定 → 暂停"
+    if (this.touchMode || this.locked || !this.dom.requestPointerLock) return;
     try {
       const p = this.dom.requestPointerLock();
       if (p && p.catch) p.catch(() => {});
@@ -323,6 +324,17 @@ export class Input {
       }
     } catch (e) {
       /* 不支持震动 */
+    }
+  }
+
+  /** 手机震动反馈：只在手机模式且设置里开着时震（navigator.vibrate 在 iOS 上没有，忽略即可） */
+  vibrate(ms = 30) {
+    if (!this.touchMode || !this.haptic) return;
+    if (typeof navigator === 'undefined' || !navigator.vibrate) return;
+    try {
+      navigator.vibrate(ms);
+    } catch (e) {
+      /* 忽略 */
     }
   }
 }

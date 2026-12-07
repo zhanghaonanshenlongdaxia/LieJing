@@ -4,7 +4,8 @@
 <style>
   html, body { margin: 0; background: #14151a; color: #e6e6e6;
     font: 12px/1.4 system-ui, "Microsoft YaHei", sans-serif; }
-  #grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; padding: 10px; }
+  .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; padding: 10px; }
+  .grid[hidden] { display: none; }
   .item { background: #1c1e24; border: 1px solid #2a2c34; border-radius: 6px; padding: 6px;
     cursor: pointer; position: relative; }
   .item:hover { border-color: #d9a441; }
@@ -13,33 +14,129 @@
   .item .o { font-size: 10px; color: #7f8694; }
   .item .asg { position: absolute; left: 6px; top: 6px; background: #d9a441; color: #1a1408;
     font-size: 10px; padding: 1px 5px; border-radius: 3px; font-weight: 600; }
+  .item .rm { position: absolute; right: 6px; top: 6px; background: #3a2026; color: #ffb3b3;
+    border: 1px solid #6b3038; font-size: 11px; padding: 2px 7px; border-radius: 3px; cursor: pointer; }
+  .item .rm:hover { background: #7a2b36; color: #fff; }
+  .item.gone { opacity: .55; }
+  .item.gone .rm { background: #23382c; color: #a8e6bd; border-color: #2f5a40; }
+  .item.gone .rm:hover { background: #2f5a40; color: #fff; }
   #bar { position: sticky; top: 0; z-index: 9; background: #14151ae6; padding: 8px 12px;
     border-bottom: 1px solid #2a2c34; display: flex; gap: 12px; align-items: center; }
   #bar b { font-size: 14px; }
   #bar span { color: #9aa0aa; }
+  #bar label { color: #9aa0aa; cursor: pointer; user-select: none; }
+  #msg { color: #ffd88a; }
+  .sec { display: flex; align-items: baseline; gap: 10px; padding: 10px 12px 0; margin-top: 4px;
+    border-top: 1px solid #2a2c34; }
+  .sec b { font-size: 14px; color: #ffd88a; }
+  .sec span { color: #7f8694; }
+  #sep { padding: 10px 12px 0; color: #9aa0aa; border-top: 1px solid #2a2c34; margin-top: 8px; }
+  #sep[hidden] { display: none; }
 </style>
 </head>
 <body>
-<div id="bar"><b>模型库</b><span>点一个模型 → 旋转查看 → 选槽位分配</span><span id="cnt"></span></div>
+<div id="bar"><b>模型库</b><span>点一个模型 → 旋转查看 → 选槽位分配</span><span id="cnt"></span>
+  <label><input type="checkbox" id="showgone"> 显示已移除的模型</label><span id="msg"></span></div>
 <div id="grid"></div>
+<div id="sep" hidden>已移除（点「恢复」放回列表）</div>
+<div id="grid2" hidden></div>
 <script type="module">
 const API = 'http://127.0.0.1:8900';
 const res = await (await fetch(API + '/api/models')).json();
 const used = {};
 for (const s of res.slots) if (s.user_key) used[s.user_key] = s;
-document.getElementById('cnt').textContent = res.candidates.length + ' 个模型 · ' +
-  Object.keys(used).length + ' 个已分配';
-const grid = document.getElementById('grid');
-for (const c of res.candidates) {
-  const d = document.createElement('div');
-  d.className = 'item';
-  const thumb = API + '/thumbs/' + encodeURIComponent(c.key.replace(/[:\\/]/g, '_') + '.png');
-  d.innerHTML = (used[c.key] ? '<div class="asg">' + used[c.key].name + '</div>' : '') +
-    '<img src="' + thumb + '" onerror="this.style.visibility=\'hidden\'">' +
-    '<div class="n">' + c.name + '</div><div class="o">' + c.origin + '</div>';
-  d.onclick = () => { location.href = '/dev/one.html?key=' + encodeURIComponent(c.key) + '&u=' + encodeURIComponent(c.url); };
-  grid.appendChild(d);
+const msg = document.getElementById('msg');
+const say = (t) => { msg.textContent = t; setTimeout(() => { if (msg.textContent === t) msg.textContent = ''; }, 4000); };
+
+// ---------- 类型判定 ----------
+const SLOT_CN = { gs: '大剑', ls: '太刀', db: '双刀', helm: '头盔', chest: '胸甲', shoulder: '肩甲', waist: '腰甲' };
+const ORDER = ['大剑', '太刀', '双刀', '头盔', '胸甲', '肩甲', '腰甲', '其他'];
+function slotType(s) {
+  if (!s) return '';
+  const sl = s.slot || '';
+  if (ORDER.includes(sl)) return sl;
+  return SLOT_CN[sl] || SLOT_CN[(s.id || '').split('_').pop()] || '';
 }
+function typeOf(c) {
+  if (c.type && ORDER.includes(c.type)) return c.type;
+  const bySlot = slotType(used[c.key]);           // 已分配 → 跟着它所在的槽位类型
+  if (bySlot) return bySlot;
+  const k = c.key || '';
+  if (k.startsWith('trellis:') || k.startsWith('local:')) {
+    const id = k.split(':')[1] || '';
+    if (id.startsWith('gs')) return '大剑';
+    if (id.startsWith('ls')) return '太刀';
+    if (id.startsWith('db')) return '双刀';
+  }
+  const n = c.name || '';
+  if (/头盔|盔甲/.test(n)) return '头盔';
+  if (/胸甲/.test(n)) return '胸甲';
+  if (/护腰|腰带|项圈/.test(n)) return '腰甲';
+  if (/护甲|外壳|甲壳|盾牌/.test(n)) return '肩甲';
+  if (/匕首/.test(n)) return '双刀';
+  if (/剑/.test(n)) return '太刀';
+  return '其他';
+}
+
+function card(c, gone) {
+  const d = document.createElement('div');
+  d.className = 'item' + (gone ? ' gone' : '');
+  const thumb = API + '/thumbs/' + encodeURIComponent(c.key.replace(/[:\\/]/g, '_') + '.png');
+  d.innerHTML = (used[c.key] ? '<div class="asg"></div>' : '') +
+    '<button class="rm" type="button">' + (gone ? '恢复' : '移除') + '</button>' +
+    '<img src="' + thumb + '" onerror="this.style.visibility=\'hidden\'">' +
+    '<div class="n"></div><div class="o"></div>';
+  const asg = d.querySelector('.asg');
+  if (asg) asg.textContent = used[c.key].name;
+  d.querySelector('.n').textContent = c.name;
+  d.querySelector('.o').textContent = c.origin;
+  d.querySelector('.rm').onclick = async (ev) => {
+    ev.stopPropagation();
+    let j;
+    try {
+      j = await (await fetch(API + (gone ? '/api/restore' : '/api/remove'), {
+        method: 'POST', body: JSON.stringify({ key: c.key }) })).json();
+    } catch (e) { say('操作失败：连不上分配服务（8900 端口）—— ' + e); return; }
+    if (!j.ok) { say('操作失败：' + (j.err || '未知错误')); return; }
+    if (gone) { say('已恢复：' + c.name); }
+    else if (j.cleared && j.cleared.length) { say('已移除：' + c.name + '，同时清空了槽位 ' + j.cleared.join('、')); }
+    else { say('已移除：' + c.name); }
+    location.reload();
+  };
+  d.onclick = () => { location.href = '/dev/one.html?key=' + encodeURIComponent(c.key) + '&u=' + encodeURIComponent(c.url); };
+  return d;
+}
+
+function renderInto(host, list, gone) {
+  const groups = {};
+  for (const c of list) (groups[typeOf(c)] = groups[typeOf(c)] || []).push(c);
+  for (const t of ORDER) {
+    const arr = groups[t];
+    if (!arr || !arr.length) continue;
+    arr.sort((a, b) => a.name.localeCompare(b.name, 'zh'));
+    const h = document.createElement('div');
+    h.className = 'sec';
+    const b = document.createElement('b'); b.textContent = t;
+    const n = document.createElement('span'); n.textContent = arr.length + ' 个';
+    h.appendChild(b); h.appendChild(n);
+    host.appendChild(h);
+    const g = document.createElement('div');
+    g.className = 'grid';
+    for (const c of arr) g.appendChild(card(c, gone));
+    host.appendChild(g);
+  }
+}
+
+const gone = res.removed || [];
+renderInto(document.getElementById('grid'), res.candidates, false);
+renderInto(document.getElementById('grid2'), gone, true);
+const box = document.getElementById('showgone');
+const sep = document.getElementById('sep');
+const g2 = document.getElementById('grid2');
+const sync = () => { const on = box.checked; sep.hidden = !on || gone.length === 0; g2.hidden = !on; };
+box.onchange = sync; sync();
+document.getElementById('cnt').textContent = res.candidates.length + ' 个模型 · ' +
+  Object.keys(used).length + ' 个已分配' + (gone.length ? ' · 已移除 ' + gone.length + ' 个' : '');
 </script>
 </body>
 </html>

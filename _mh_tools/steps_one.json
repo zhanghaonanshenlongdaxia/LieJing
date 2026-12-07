@@ -1,0 +1,10 @@
+[
+ {"wait": 4},
+ {"shot": "1_before"},
+ {"eval": "document.getElementById('slot').value", "log": true},
+ {"click": "#assign"},
+ {"wait": 2},
+ {"eval": "document.getElementById('st').textContent + ' || class=' + document.getElementById('st').className", "log": true},
+ {"shot": "2_after_assign"},
+ {"eval": "document.getElementById('rmmodel').textContent", "log": true}
+]

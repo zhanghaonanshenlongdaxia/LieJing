@@ -1,0 +1,9 @@
+[
+ {"wait": 5},
+ {"eval": "(()=>{ if(!window.__ready) return 'not ready'; const before = document.querySelectorAll('.it.tuned').length; document.getElementById('s').value = 1.5; document.getElementById('s').dispatchEvent(new Event('input')); document.getElementById('py').value = 0.08; document.getElementById('py').dispatchEvent(new Event('input')); return {已微调件数: before, 选中: document.querySelector('.it.on .n').textContent, s: document.getElementById('sN').value, py: document.getElementById('pyN').value, 现在微调件数: document.querySelectorAll('.it.tuned').length}; })()", "log": true},
+ {"wait": 1},
+ {"shot": "scale_move"},
+ {"eval": "(()=>{ document.getElementById('zero').click(); return '清零后 s=' + document.getElementById('sN').value + ' py=' + document.getElementById('pyN').value + ' 微调件数=' + document.querySelectorAll('.it.tuned').length; })()", "log": true},
+ {"wait": 1},
+ {"shot": "after_zero"}
+]

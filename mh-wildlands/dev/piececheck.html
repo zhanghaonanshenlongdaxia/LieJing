@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head><meta charset="utf-8"><title>护甲部件朝向检查</title>
+<style>
+  html,body{margin:0;height:100%;background:#15161b;color:#e6e6e8;font:12px/1.4 system-ui,"Microsoft YaHei",sans-serif}
+  #tag{position:absolute;left:10px;top:8px;z-index:5;font-size:14px;font-weight:600}
+  .lab{position:absolute;z-index:5;color:#ffd88a;font-size:12px;pointer-events:none}
+  .row{position:absolute;z-index:5;color:#9ab8ff;font-size:12px;pointer-events:none}
+  canvas{display:block}
+</style></head>
+<body>
+<div id="tag">护甲部件朝向检查</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const q = new URLSearchParams(location.search);
+const kind = q.get('kind') || 'helm';
+const API = 'http://127.0.0.1:8900';
+document.getElementById('tag').textContent = '护甲部件朝向检查 · ' + kind + '（列：前 +Z / 后 −Z / 右 +X / 左 −X；游戏里 +Z 是人物正面，+X 是人物右手边）';
+
+const COLS = 4, ROWS = 5;
+const W = innerWidth, H = innerHeight;
+const cw = Math.floor(W / COLS), ch = Math.floor(H / ROWS);
+const canvas = document.createElement('canvas');
+document.body.appendChild(canvas);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H, false);
+renderer.setScissorTest(true);
+renderer.setClearColor(0x1b1d24, 1);
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x555566, 2.2));
+const d1 = new THREE.DirectionalLight(0xffffff, 2.6); d1.position.set(3, 4, 5); scene.add(d1);
+const d2 = new THREE.DirectionalLight(0xffffff, 1.6); d2.position.set(-4, 2, -5); scene.add(d2);
+const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 100);
+
+const VIEWS = [
+  { name: '前 +Z', dir: [0, 0, 1] },
+  { name: '后 −Z', dir: [0, 0, -1] },
+  { name: '右 +X', dir: [1, 0, 0] },
+  { name: '左 −X', dir: [-1, 0, 0] },
+];
+for (let c = 0; c < COLS; c++) {
+  const el = document.createElement('div');
+  el.className = 'lab';
+  el.style.left = (c * cw + 8) + 'px';
+  el.style.top = '30px';
+  el.textContent = VIEWS[c].name;
+  document.body.appendChild(el);
+}
+
+const loader = new GLTFLoader();
+const holder = new THREE.Group();
+scene.add(holder);
+
+function renderRow(row, obj) {
+  holder.clear();
+  holder.add(obj);
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = box.getSize(new THREE.Vector3());
+  const ctr = box.getCenter(new THREE.Vector3());
+  obj.position.sub(ctr);
+  const half = Math.max(size.x, size.y, size.z) * 0.62 || 0.5;
+  const aspect = cw / ch;
+  cam.left = -half * aspect; cam.right = half * aspect; cam.top = half; cam.bottom = -half;
+  cam.updateProjectionMatrix();
+  for (let c = 0; c < COLS; c++) {
+    const v = VIEWS[c];
+    cam.position.set(v.dir[0] * 10, v.dir[1] * 10 + 0.0001, v.dir[2] * 10);
+    cam.up.set(0, 1, 0);
+    cam.lookAt(0, 0, 0);
+    const x = c * cw, y = H - (row + 1) * ch;
+    renderer.setViewport(x, y, cw, ch);
+    renderer.setScissor(x, y, cw, ch);
+    renderer.render(scene, cam);
+  }
+}
+
+for (let i = 1; i <= ROWS; i++) {
+  const id = 'a' + i + '_' + kind;
+  const el = document.createElement('div');
+  el.className = 'row';
+  el.style.left = '8px';
+  el.style.top = ((i - 1) * ch + 8) + 'px';
+  el.textContent = id;
+  document.body.appendChild(el);
+  const url = API + '/model/0/gear_' + id + '.glb';
+  try {
+    const gltf = await loader.loadAsync(url);
+    const g = new THREE.Group();
+    gltf.scene.traverse((o) => { if (o.isMesh) { const m = new THREE.Mesh(o.geometry, o.material); m.applyMatrix4(o.matrixWorld); g.add(m); } });
+    renderRow(i - 1, g);
+  } catch (e) {
+    el.textContent = id + '（加载失败）';
+  }
+}
+window.__done = true;
+</script>
+</body>
+</html>

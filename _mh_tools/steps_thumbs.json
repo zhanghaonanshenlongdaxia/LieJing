@@ -1,12 +1,4 @@
 [
- {"wait": 5},
- {"eval": "window.__thumbDone === true", "log": true},
- {"wait": 120},
- {"eval": "window.__thumbDone === true", "log": true},
- {"wait": 120},
- {"eval": "window.__thumbDone === true", "log": true},
- {"wait": 60},
- {"eval": "document.getElementById('p').textContent", "log": true},
- {"wait": 2},
- {"shot": "thumbs"}
+ {"wait": 3},
+ {"eval": "(async()=>{const t0=Date.now();while(!window.__thumbDone && Date.now()-t0<150000){await new Promise(r=>setTimeout(r,2000));} return {done: !!window.__thumbDone, p: document.getElementById('p').textContent};})()", "log": true}
 ]

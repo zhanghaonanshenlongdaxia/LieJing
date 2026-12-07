@@ -1,0 +1,7 @@
+[
+ {"wait": 3},
+ {"eval": "document.getElementById('cnt').textContent", "log": true},
+ {"eval": "(()=>{document.getElementById('showgone').click(); window.scrollTo(0, document.body.scrollHeight); return 'ticked, removed cards=' + document.querySelectorAll('#grid2 .item').length;})()", "log": true},
+ {"wait": 1},
+ {"shot": "removed"}
+]

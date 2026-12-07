@@ -1,0 +1,13 @@
+[
+ {"wait": 2},
+ {"eval": "(()=>{const d=[...document.querySelectorAll('#grid .item')].find(x=>x.querySelector('.n').textContent.includes('龙鳞盾牌')); if(!d) return 'not found'; d.querySelector('.rm').click(); return 'clicked ' + d.querySelector('.n').textContent;})()", "log": true},
+ {"wait": 3},
+ {"eval": "document.getElementById('cnt').textContent + ' | 已移除区卡片: ' + document.querySelectorAll('#grid2 .item').length + ' | 区块隐藏=' + document.getElementById('grid2').hidden", "log": true},
+ {"eval": "(()=>{document.getElementById('showgone').click(); window.scrollTo(0, document.body.scrollHeight); return 'ticked';})()", "log": true},
+ {"wait": 1},
+ {"shot": "2_removed_section"},
+ {"eval": "(()=>{const d=document.querySelector('#grid2 .item'); if(!d) return 'no removed card'; d.querySelector('.rm').click(); return 'restore clicked ' + d.querySelector('.n').textContent;})()", "log": true},
+ {"wait": 3},
+ {"eval": "document.getElementById('cnt').textContent + ' | 已移除区卡片: ' + document.querySelectorAll('#grid2 .item').length", "log": true},
+ {"shot": "3_after_restore"}
+]

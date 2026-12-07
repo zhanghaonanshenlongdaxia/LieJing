@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   --bg: rgba(18, 14, 10, 0.82);
   --bg2: rgba(34, 27, 19, 0.92);
   --line: rgba(216, 180, 106, 0.35);
@@ -923,3 +923,163 @@ body {
   background: var(--gold);
   border-color: var(--gold);
 }
+
+/* ------------------------------------------------------------ 触屏操作层（手机模式） */
+.touch {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+.touch-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: auto;
+  touch-action: none;
+}
+.touch-move { left: 0; width: 42%; }
+.touch-look { right: 0; width: 58%; }
+
+/* 摇杆：平时停在左下角，按下后跟到手指落点 */
+.joy-base {
+  position: absolute;
+  left: 110px;
+  top: calc(100% - 120px - env(safe-area-inset-bottom));
+  width: 136px;
+  height: 136px;
+  margin: -68px 0 0 -68px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.07);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  pointer-events: none;
+}
+.joy-base.on { background: rgba(255, 255, 255, 0.13); border-color: rgba(217, 164, 65, 0.7); }
+.joy-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 60px;
+  height: 60px;
+  margin: -30px 0 0 -30px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.34);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+/* 按键容器铺满全屏：每个键的位置/大小由布局（touch.js）用内联样式给出 */
+.touch-btns {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.tbtn {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(20, 21, 27, 0.58);
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  color: #fff;
+  font-size: 13px;
+  letter-spacing: 1px;
+  text-shadow: 0 1px 2px #000;
+  pointer-events: auto;
+  touch-action: none;
+}
+.tbtn.on { background: rgba(217, 164, 65, 0.8); border-color: #ffe0a0; }
+.tbtn.big { font-weight: 600; }
+.tbtn.sys { border-radius: 8px; }
+
+/* 布局编辑模式：按键可拖动，摇杆/视角区暂时失效 */
+.touch.edit .touch-zone { pointer-events: none; }
+.touch.edit .tbtn { outline: 2px dashed rgba(217, 164, 65, 0.75); outline-offset: 2px; }
+.touch.edit .tbtn.sel { outline: 3px solid #d9a441; background: rgba(217, 164, 65, 0.35); }
+.touch-edit {
+  position: absolute;
+  left: 50%;
+  top: calc(8px + env(safe-area-inset-top));
+  transform: translateX(-50%);
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(20, 21, 27, 0.92);
+  border: 1px solid #3a3e4a;
+  color: #e6e6e8;
+  font-size: 12px;
+  pointer-events: auto;
+  white-space: nowrap;
+}
+.touch.edit .touch-edit { display: flex; }
+.touch-edit button {
+  font: inherit;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid #3a3e4a;
+  background: #2b2e37;
+  color: #cfd2d8;
+}
+.touch-edit button.primary { background: #d9a441; color: #1a1408; border: 0; font-weight: 600; }
+
+/* 竖屏提示 */
+.rotate-hint { display: none; }
+@media (orientation: portrait) {
+  body.mobile .rotate-hint {
+    position: fixed;
+    inset: 0;
+    z-index: 99;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: rgba(10, 11, 14, 0.95);
+    color: #e6e6e8;
+    font-size: 20px;
+    pointer-events: auto;
+  }
+  body.mobile .rotate-hint small { font-size: 13px; color: #9aa0aa; }
+}
+
+/* 手机模式下 HUD 让出摇杆和按键区 */
+body.mobile .hud-tl {
+  left: calc(10px + env(safe-area-inset-left));
+  top: calc(8px + env(safe-area-inset-top));
+  transform-origin: top left;
+  transform: scale(0.8);
+}
+body.mobile .hud-tr {
+  right: calc(10px + env(safe-area-inset-right));
+  top: calc(8px + env(safe-area-inset-top));
+  transform-origin: top right;
+  transform: scale(0.78);
+}
+body.mobile .hud-bl { display: none; }  /* 左下角是摇杆；操作提示改用"信息"按钮 */
+body.mobile .hud-br {
+  right: auto;
+  left: calc(10px + env(safe-area-inset-left));
+  bottom: auto;
+  top: calc(120px + env(safe-area-inset-top));
+  text-align: left;
+  transform-origin: top left;
+  transform: scale(0.78);
+}
+body.mobile .monster-bar { top: calc(10px + env(safe-area-inset-top)); width: 300px; }
+body.mobile .panel { max-width: 94vw; max-height: 94vh; overflow: auto; -webkit-overflow-scrolling: touch; padding: 16px 14px; }
+body.mobile .btn, body.mobile .tab { min-height: 44px; }
+/* 设置页在手机上改成单列：两列会把"标签 + 勾选 + 滑杆 + 数值"挤到重叠 */
+body.mobile .opts { columns: 1; max-width: none; }
+body.mobile .opt { gap: 8px; font-size: 13px; }
+body.mobile .opt.wide label { width: 92px; }
+body.mobile .opt.wide .v { width: 52px; font-size: 12px; }
+body.mobile .opt.wide input[type='checkbox'] { width: 22px; height: 22px; }
+body.mobile .opt.wide select { min-width: 0; flex: 1; }
+body.mobile .tabs { flex-wrap: wrap; }
+body.mobile .tab { padding: 6px 10px; font-size: 13px; letter-spacing: 1px; }

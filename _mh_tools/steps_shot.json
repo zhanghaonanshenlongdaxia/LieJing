@@ -1,0 +1,5 @@
+[
+ {"wait": 4},
+ {"eval": "(()=>({mobile: typeof __mh !== 'undefined' ? __mh.mobile : 'no game', hint: getComputedStyle(document.querySelector('.rotate-hint') || document.body).display}))()", "log": true},
+ {"shot": "view"}
+]

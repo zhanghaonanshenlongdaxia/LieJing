@@ -271,6 +271,8 @@ const TRAIL_COLOR = { gs: 0xdfe9ff, ls: 0xfff2d8, db: 0x9fe8ff };
 const SPIRIT_COLOR = [0xfff2d8, 0xffffff, 0xffd24a, 0xff5a3c];
 // 各品质档的特效颜色（与 hunterRig.js 的 WEAPON_LOOKS / ARMOR_LOOKS 对应）
 const GEAR_FX_COLOR = [0, 0xfff0d0, 0xd8f0c8, 0xffe0a0, 0xff9a4a, 0xc8a0ff];
+// 装备上的光尘（高档护甲身上飘的光点）按要求关掉；武器上的闪光也已全部关掉。想恢复改成 true。
+const ARMOR_DUST = false;
 const _c = new THREE.Vector3();
 
 // 绕 X 轴旋转（pitch 为正 = 前倾），向量按（右, 上, 前）书写
@@ -1170,20 +1172,15 @@ export class Hunter {
     this._updateGearFx(dt);
   }
 
-  /** 高品质装备的场外特效：4 档起刃上迸火星，5 档身上飘光尘（低画质档不出） */
+  /** 高品质装备的场外特效：5 档身上飘光尘（低画质档不出）。武器上的闪光已按要求全部关掉 */
   _updateGearFx(dt) {
+    if (!ARMOR_DUST) return;
     const rig = this.rig;
     if (rig.fxLevel === 0) return;
-    const wt = rig.look.weapon + 1;
     const at = rig.look.armor + 1;
     this._fxAcc = (this._fxAcc || 0) + dt;
     if (this._fxAcc < 0.09) return;
     this._fxAcc = 0;
-    const col = GEAR_FX_COLOR[wt] || 0xffe0a0;
-    if (wt >= 4 && Math.random() < (wt - 3) * 0.5) {
-      _c.lerpVectors(this.bA, this.bB, 0.15 + Math.random() * 0.8);
-      this.fx.sparks(_c, null, 1, col, 0.7);
-    }
     if (at >= 4 && Math.random() < (at - 3) * 0.35) {
       _c.set(this.pos.x + (Math.random() - 0.5) * 0.7, this.pos.y + 0.5 + Math.random() * 0.9, this.pos.z + (Math.random() - 0.5) * 0.7);
       this.fx.sparks(_c, null, 1, GEAR_FX_COLOR[at] || 0xffe0a0, 0.4);

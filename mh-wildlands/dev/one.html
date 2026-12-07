@@ -20,6 +20,8 @@
  button:hover{filter:brightness(1.1)}
  button.ghost{background:#2b2e37;color:#cfd2d8;font-weight:400;width:auto;padding:5px 10px;margin:0}
  #cur{color:#ffd88a;font-size:12px;margin-top:8px;line-height:1.6}
+ #st{color:#a8e6bd;font-size:12px;margin-top:8px;line-height:1.5;min-height:1em}
+ #st.bad{color:#ff9c9c}
  #hint{position:absolute;left:12px;bottom:12px;z-index:5;color:#8d94a0;font-size:12px}
  #err{position:absolute;right:12px;bottom:12px;z-index:5;color:#e88;font-size:12px}
  canvas{display:block}
@@ -34,6 +36,8 @@
   <div id="cur"></div>
   <div style="margin-top:10px"><button class="ghost" id="clear">清空该槽位（退回旧模型/程序化件）</button></div>
   <div style="margin-top:10px"><button class="ghost" id="saveall">保存全部并下载 JSON</button></div>
+  <div style="margin-top:10px"><button class="ghost" id="rmmodel" style="color:#ffb3b3;border-color:#6b3038">从列表中移除这个模型</button></div>
+  <div id="st"></div>
 </div>
 <div id="hint">拖拽旋转 · 滚轮缩放</div>
 <div id="err"></div>
@@ -92,29 +96,51 @@ async function post(body) {
   return await r.json();
 }
 
+const stEl = document.getElementById('st');
+function say(t, bad) { stEl.textContent = t; stEl.className = bad ? 'bad' : ''; }
+
 document.getElementById('assign').onclick = async () => {
-  if (!key) { document.getElementById('err').textContent = '这个页面没带模型参数'; return; }
+  if (!key) { say('这个页面没带模型参数', true); return; }
   const id = sel.value;
-  const j = await post({ one: { slot: id, key } });
+  let j;
+  try { j = await post({ one: { slot: id, key } }); }
+  catch (e) { say('保存失败：连不上分配服务（8900 端口）—— ' + e, true); return; }
+  if (!j || !j.ok) { say('保存失败：' + ((j && j.err) || '服务端返回异常'), true); return; }
   st.assign[id] = key;
-  document.getElementById('err').textContent = '';
   const s = st.slots.find(x => x.id === id);
-  document.getElementById('cur').textContent =
-    (s ? s.name : id) + ' → ' + (cand ? cand.name : key) + (j.ok ? '（已保存）' : '（保存失败）');
+  say('已保存：' + (s ? s.name : id) + ' → ' + (cand ? cand.name : key));
   refreshCur();
 };
 document.getElementById('clear').onclick = async () => {
   const id = sel.value;
-  await post({ one: { slot: id, key: '' } });
+  let j;
+  try { j = await post({ one: { slot: id, key: '' } }); }
+  catch (e) { say('保存失败：连不上分配服务（8900 端口）—— ' + e, true); return; }
+  if (!j || !j.ok) { say('保存失败：' + ((j && j.err) || '服务端返回异常'), true); return; }
   st.assign[id] = '';
+  const s = st.slots.find(x => x.id === id);
+  say('已清空：' + (s ? s.name : id) + '（退回旧模型/程序化件）');
   refreshCur();
-  document.getElementById('err').textContent = '';
 };
 document.getElementById('saveall').onclick = async () => {
-  await post({ all: st.assign });
+  let j;
+  try { j = await post({ all: st.assign }); }
+  catch (e) { say('保存失败：连不上分配服务（8900 端口）—— ' + e, true); return; }
+  if (!j || !j.ok) { say('保存失败：' + ((j && j.err) || '服务端返回异常'), true); return; }
+  say('已保存全部 ' + Object.keys(st.assign).length + ' 个槽位，并下载 JSON 备份');
   const blob = new Blob([JSON.stringify(st.assign, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = 'gear_assign_user.json'; a.click();
+};
+document.getElementById('rmmodel').onclick = async () => {
+  if (!key) { say('这个页面没带模型参数', true); return; }
+  if (!confirm('把「' + (cand ? cand.name : key) + '」从模型列表里移除？\n（不会删除模型文件；可在模型库勾选「显示已移除的模型」恢复）')) return;
+  let j;
+  try {
+    j = await (await fetch(API + '/api/remove', { method: 'POST', body: JSON.stringify({ key }) })).json();
+  } catch (e) { say('移除失败：连不上分配服务（8900 端口）—— ' + e, true); return; }
+  if (!j || !j.ok) { say('移除失败：' + ((j && j.err) || '服务端返回异常'), true); return; }
+  location.href = '/dev/gallery2.html';
 };
 refreshCur();
 

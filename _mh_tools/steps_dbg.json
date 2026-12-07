@@ -1,0 +1,4 @@
+[
+ {"wait": 3},
+ {"eval": "JSON.stringify(window.__dumpPieces ? window.__dumpPieces() : 'no dump')", "log": true}
+]

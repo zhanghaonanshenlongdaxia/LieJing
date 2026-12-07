@@ -27,7 +27,7 @@ MODELS = os.path.join(ROOT, "mh-wildlands", "src", "assets", "models")
 ASSIGN = os.path.join(HERE, "gear_assign.json")
 OUT = os.path.join(HERE, "out")
 
-PIECE_FACES = {"helm": 8000, "chest": 10000, "shoulder": 6000, "waist": 6000}
+PIECE_FACES = {"helm": 12000, "chest": 12000, "shoulder": 8000, "waist": 8000}
 
 
 def main():
@@ -84,6 +84,15 @@ def main():
             failed.append(gid)
             continue
         size = os.path.getsize(final) / 1024.0
+        if v.get("flip_y"):
+            # 刀尖朝刃口侧弯的模型：绕 Y 轴转 180°，让刃口落在凸侧（见 flip_glb_y.py）
+            r3 = subprocess.run([sys.executable, os.path.join(HERE, "flip_glb_y.py"), final],
+                                capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if r3.returncode != 0:
+                print("   翻转失败:", (r3.stdout or "")[-300:], (r3.stderr or "")[-300:])
+                failed.append(gid)
+                continue
+            print("   " + (r3.stdout or "").strip())
         print("   OK  %.0f KB" % size, flush=True)
         import shutil
         shutil.copy2(final, os.path.join(ROOT, final_rel))

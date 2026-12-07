@@ -1,0 +1,6 @@
+[
+ {"wait": 4},
+ {"eval": "(async()=>{const t0=Date.now();while(!window.__done && Date.now()-t0<120000){await new Promise(r=>setTimeout(r,500));} return {done:!!window.__done};})()", "log": true},
+ {"wait": 1},
+ {"shot": "sweep"}
+]
