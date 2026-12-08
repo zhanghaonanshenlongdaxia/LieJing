@@ -9,7 +9,7 @@ import { GearPreview } from './ui/preview.js';
 import { World } from './world/world.js';
 import { FX } from './core/fx.js';
 import { Input } from './core/input.js';
-import { TouchControls } from './core/touch.js';
+import { TouchControls, LAYOUT_VERSION } from './core/touch.js';
 import { AudioSys } from './core/audio.js';
 import { CameraRig } from './core/camera.js';
 import { Hunter } from './entities/hunter.js';
@@ -70,9 +70,13 @@ class Game {
     this.touch = new TouchControls(document.getElementById('ui'), this.input, {
       onFullscreen: () => this.toggleFullscreen(),
       onWake: () => this.audio.init(), // 手机上第一次触摸时解锁音频
+      onMenu: () => this.openMenuFromTouch(), // 右上角唯一的"设置"键
+      // 攻击 / 互动合并：附近有可交互物时，攻击键按下去是互动
+      canInteract: () => this.state === 'hunt' && this.hunter.state === 'move' && !!this.findInteract(),
       onLayoutChange: (layout) => {
         // 布局编辑完成后存档；如果是在暂停时进的编辑，编辑完把暂停菜单弹回来
         this.save.options.touchLayout = layout;
+        this.save.options.touchLayoutV = LAYOUT_VERSION;
         this.saveNow();
         if (this._showPauseAfterEdit) {
           this._showPauseAfterEdit = false;
@@ -207,9 +211,46 @@ class Game {
     this.input.touchMode = this.mobile;
     this.input.haptic = o.haptic !== false;
     this.touch.lookScale = o.touchSens || 1;
-    this.touch.setLayout(o.touchLayout);
+    this.touch.setLayout(o.touchLayout, o.touchLayoutV);
+    if (o.touchLayoutV !== LAYOUT_VERSION) {
+      // 旧版布局已经迁移到新默认值：把版本号和迁移后的布局写回存档（只做一次）
+      o.touchLayoutV = LAYOUT_VERSION;
+      o.touchLayout = this.touch.getLayout();
+      this.saveNow();
+    }
+    this.touch.setFollow(!!o.stickFollow); // 摇杆是否跟随手指（默认固定常驻）
     this.touch.setEnabled(this.mobile);
     document.body.classList.toggle('mobile', this.mobile);
+    // 手机模式第一次进来自动套用"手机"画质档；用户自己改过画质（qualityPinned）就不再动
+    if (this.mobile && !o.qualityPinned && o.quality !== 'mobile') {
+      o.quality = 'mobile';
+      Object.assign(o.gfx, GFX_PRESETS.mobile);
+      this.applyQuality();
+      this.saveNow();
+    } else {
+      this.applyQuality();
+    }
+  }
+
+  /** 手机右上角的"设置"键：狩猎中先暂停再弹菜单；其它界面直接开设置，关闭后回到原来的界面 */
+  openMenuFromTouch() {
+    if (this.state === 'hunt') {
+      this.openPause();
+      return;
+    }
+    // 铁匠铺 / 装备仓库开着时先把 3D 预览收掉，免得盖住设置面板
+    this._closePreviewNow();
+    const back = this._menuBack || (() => (this.state === 'board' ? this.toBoard() : this.toTitle()));
+    this.openSettings(back);
+  }
+
+  /** 收掉铁匠铺的 3D 预览（连同它的挂载节点） */
+  _closePreviewNow() {
+    if (this.preview) {
+      this.preview.dispose();
+      this.preview = null;
+    }
+    document.querySelectorAll('.gear-preview').forEach((e) => e.remove());
   }
 
   /** 全屏 + 尽量锁横屏（手机浏览器不一定给锁，失败就算了） */
@@ -244,16 +285,18 @@ class Game {
 
   applyQuality() {
     const g = this.save.options.gfx;
-    // 渲染倍率：相对屏幕原生像素
-    const pr = clamp((window.devicePixelRatio || 1) * g.scale, 0.4, 3);
+    // 渲染倍率：相对屏幕原生像素。手机上按 3 倍原生像素渲染是发热和掉帧的主因，所以封顶
+    let pr = (window.devicePixelRatio || 1) * g.scale;
+    if (this.mobile) pr = Math.min(pr, 2);
+    pr = clamp(pr, 0.4, 3);
     this.renderer.setPixelRatio(pr);
     this.composer.setPixelRatio(pr);
     this.world.sky.setShadowQuality(g.shadow);
     this.world.setGroundQuality(['low', 'medium', 'high'][g.ground] || 'medium');
     this.world.setDetailQuality(this.gfxDetail());
-    // 装备特效跟着画质走：低档完全关掉，中档减半，高档 / 自定义全开
+    // 装备特效跟着画质走：手机档/低档完全关掉，中档减半，高档 / 自定义全开
     const q = this.save.options.quality;
-    if (this.hunter) this.hunter.rig.setFxLevel(q === 'low' ? 0 : q === 'medium' ? 1 : 2);
+    if (this.hunter) this.hunter.rig.setFxLevel(q === 'low' || q === 'mobile' ? 0 : q === 'medium' ? 1 : 2);
     this.bloom.enabled = g.bloom > 0;
     if (g.bloom > 0) this.bloom.strength = g.bloomStrength;
     this.ao.enabled = g.ao > 0;
@@ -284,6 +327,7 @@ class Game {
   // ---------------------------------------------------------------- 菜单流程
   toTitle() {
     this.state = 'title';
+    this._menuBack = () => this.toTitle();
     this.cam.locked = null;
     this.hud.endHunt();
     this.audio.setMusic('menu');
@@ -297,6 +341,7 @@ class Game {
 
   toBoard() {
     this.state = 'board';
+    this._menuBack = () => this.toBoard();
     this.paused = false;
     this.cam.locked = null;
     this.input.exitLock();
@@ -325,11 +370,18 @@ class Game {
   /** 设置面板（画面 / 声音 / 操作 / 触屏 / 存档） */
   openSettings(onClose) {
     const o = this.save.options;
+    // 设置面板自己就有"返回"，这期间把右上角的设置键藏起来，免得盖住面板
+    this._settingsOpen = true;
+    const done = () => {
+      this._settingsOpen = false;
+      if (onClose) onClose();
+    };
     this.hud.showSettings({
       options: o,
       gfx: o.gfx,
       preset: o.quality,
       onPreset: (name) => {
+        o.qualityPinned = true; // 用户自己选过画质，之后不再被"手机档"自动覆盖
         if (name === 'custom') {
           o.quality = 'custom';
         } else {
@@ -341,6 +393,7 @@ class Game {
       },
       onChange: (k, v) => {
         if (k.startsWith('gfx.')) {
+          o.qualityPinned = true;
           o.gfx[k.slice(4)] = v;
           o.quality = 'custom'; // 改了具体参数就是自定义档
           this.applyQuality();
@@ -356,19 +409,22 @@ class Game {
       onLayoutChange: (id, field, v) => {
         const L = this.touch.getLayout();
         if (L[id]) L[id][field] = v;
-        this.touch.setLayout(L);
+        this.touch.setLayout(L, LAYOUT_VERSION);
         o.touchLayout = L;
+        o.touchLayoutV = LAYOUT_VERSION;
         this.saveNow();
       },
       onEditLayout: () => {
         // 关掉设置面板，进编辑模式直接拖按键；拖完点"完成"会自动存档
         this._showPauseAfterEdit = this.state === 'hunt' && this.paused;
+        this._settingsOpen = false; // 设置面板已经关了，右上角的设置键要重新显示
         this.hud.closeMenu();
         this.touch.setEdit(true);
       },
       onResetLayout: () => {
         this.touch.setLayout(null);
         o.touchLayout = null;
+        o.touchLayoutV = LAYOUT_VERSION;
         this.saveNow();
       },
       // ---- 存档 ----
@@ -381,7 +437,17 @@ class Game {
         this.saveNow();
         location.reload();
       },
-      onClose,
+      // ---- 系统（原来在触屏层上的帮助/静音/全屏/操作提示，现在都收进设置）----
+      onSysHelp: () => this.hud.showHelp({ onClose: () => this.openSettings(onClose) }),
+      onSysMute: () => {
+        this.muted = !this.muted;
+        this.applyOptions();
+      },
+      onSysFull: () => this.toggleFullscreen(),
+      onSysInfo: () => {
+        this.showInfo = !this.showInfo;
+      },
+      onClose: done,
     });
   }
 
@@ -439,14 +505,13 @@ class Game {
   openSmithy(onClose, mode = 'forge') {
     const s = this.save;
     // 3D 预览：独立的小渲染器，显示当前装备（放在面板右侧，不随面板重绘）
-    if (this.preview) {
-      this.preview.dispose();
-      this.preview = null;
-    }
+    this._closePreviewNow();
+    // 手机上从这个界面点右上角"设置"，关掉设置后要回到这里
+    this._menuBack = () => this.openSmithy(onClose, mode);
     const host = document.createElement('div');
     host.className = 'gear-preview';
     document.getElementById('ui').appendChild(host);
-    this.preview = new GearPreview(host);
+    this.preview = new GearPreview(host, this.mobile ? { width: 240, height: 150 } : {});
     this.preview.setGear(s.weapon, s.tier[s.weapon], s.armor);
     // 预览某一件（哪怕还没锻造、买不起）：只改右侧 3D，不动存档
     const refresh = (pv) => {
@@ -524,6 +589,7 @@ class Game {
         onQuality: (name) => {
           // 暂停菜单里的画质快捷档：和设置里的预设是同一套
           const o = this.save.options;
+          o.qualityPinned = true;
           o.quality = name;
           Object.assign(o.gfx, GFX_PRESETS[name]);
           this.applyQuality();
@@ -839,8 +905,14 @@ class Game {
     if (raw > 0 && raw < 1) this.frameMs = this.frameMs ? this.frameMs * 0.88 + raw * 1000 * 0.12 : raw * 1000;
     const input = this.input;
     input.update(dt);
-    // 菜单打开时把摇杆和动作键藏起来，免得盖住面板、误触按键
-    if (this.touch.enabled) this.touch.root.style.visibility = this.hud.menuOpen ? 'hidden' : '';
+    // 菜单打开时把摇杆和动作键藏起来，免得盖住面板、误触按键；
+    // 但右上角的"设置"键要留着 —— 任务板 / 铁匠铺里也得能直接进设置（设置面板自己开着时除外）
+    if (this.touch.enabled) {
+      // 设置面板是唯一带页签的菜单：直接看 DOM 判断，避免任何路径漏掉标记
+      const settingsOpen = !!document.querySelector('.menu [data-tab=gfx]');
+      this.touch.root.classList.toggle('menu-open', this.hud.menuOpen);
+      this.touch.root.classList.toggle('no-key', this.hud.menuOpen && settingsOpen);
+    }
     if (input.pressed('mute')) {
       this.muted = !this.muted;
       this.applyOptions();
@@ -961,8 +1033,13 @@ class Game {
     }
     // 互动
     const it = h.state === 'move' ? this.findInteract() : null;
-    this.hud.prompt(it ? `<kbd>E</kbd>${it.label}` : null);
+    this.hud.prompt(it ? `<kbd>${this.mobile ? '攻击键' : 'E'}</kbd>${it.label}` : null);
     if (it && input.pressed('interact')) this.doInteract(it);
+    // 触屏层：攻击键在有可交互物时显示成"互动"；道具键上的名字和数量
+    if (this.touch.enabled) {
+      this.touch.setAttackAlt(!!it);
+      this.touch.setItems(h.items);
+    }
 
     // HUD
     const near = this.nearestMonster(60);
@@ -977,7 +1054,9 @@ class Game {
       stamina: h.stamina,
       maxStamina: h.maxStamina,
       sharp: h.sharp,
-      maxSharp: h.maxSharp,
+      sharpMax: h.sharpMax,
+      sharpBar: h.sharpBar,
+      sharpLv: h.sharpLv,
       spirit: h.spirit,
       spiritLv: h.spiritLv,
       demon: h.demon,

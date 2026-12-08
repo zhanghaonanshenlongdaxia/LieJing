@@ -30,7 +30,7 @@ export class Bot {
       if (h.hp < h.maxHp * 0.55 && h.items[0].count > 0) {
         h.itemIdx = 0;
         input.tap('item');
-      } else if (h.sharp < 1.3 && m.state !== 'attack') {
+      } else if (h.sharp < h.sharpMax * 0.25 && m.state !== 'attack') {
         h.itemIdx = 3;
         input.tap('item');
       }

@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   --bg: rgba(18, 14, 10, 0.82);
   --bg2: rgba(34, 27, 19, 0.92);
   --line: rgba(216, 180, 106, 0.35);
@@ -99,11 +99,65 @@ body {
   background: #8a6a2a;
 }
 .bar.sharp {
-  height: 8px;
-  width: 62%;
+  height: 10px;
+  width: 78%;
+  display: flex;
+  overflow: visible; /* 游标要能露出来 */
 }
-.bar.sharp > i {
-  background: #5fbf5f;
+/* 分色分段：从左到右 = 低档 → 高档，宽度按点数比例 */
+.bar.sharp > .segs {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.bar.sharp > .segs > span {
+  display: block;
+  height: 100%;
+  min-width: 1px;
+  box-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.35);
+}
+/* 已经用掉的锋利度（从右边高档开始消耗） */
+.bar.sharp > .used {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(12, 12, 14, 0.82);
+  border-radius: 0 2px 2px 0;
+  transition: width 0.15s linear;
+}
+/* 当前锋利度游标 */
+.bar.sharp > .cur {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: #fff;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
+  transition: left 0.15s linear;
+}
+.bar.sharp.low {
+  box-shadow: 0 0 0 1px #d9534f;
+}
+/* 铁匠铺 / 装备仓库里的锋利度小条 */
+.sharp-mini {
+  display: inline-flex;
+  width: 84px;
+  height: 8px;
+  vertical-align: middle;
+  margin: 0 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+.sharp-mini > i {
+  display: block;
+  height: 100%;
+  min-width: 1px;
+  box-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.35);
 }
 .bar.spirit {
   height: 8px;
@@ -903,6 +957,8 @@ body {
 .gear-preview canvas {
   display: block;
   border-radius: 4px;
+  pointer-events: auto; /* 预览可以拖动旋转 / 滚轮双指缩放 */
+  touch-action: none;
 }
 .gear-preview .cap {
   margin-top: 6px;
@@ -935,6 +991,19 @@ body {
   -webkit-touch-callout: none;
   touch-action: none;
 }
+/* 菜单打开时：摇杆、视角区、动作键都让位，只留右上角的"设置"键（任务板 / 铁匠铺里也能进设置） */
+.touch.menu-open .touch-zone,
+.touch.menu-open .joy-base,
+.touch.menu-open .tbtn:not([data-id='menu']),
+.touch.menu-open .touch-edit {
+  visibility: hidden;
+  pointer-events: none;
+}
+/* 设置面板自己开着时连设置键也藏起来（面板里有"返回"） */
+.touch.no-key .tbtn[data-id='menu'] {
+  visibility: hidden;
+  pointer-events: none;
+}
 .touch-zone {
   position: absolute;
   top: 0;
@@ -945,14 +1014,9 @@ body {
 .touch-move { left: 0; width: 42%; }
 .touch-look { right: 0; width: 58%; }
 
-/* 摇杆：平时停在左下角，按下后跟到手指落点 */
+/* 摇杆：位置和大小由布局（touch.js）用内联样式给出；平时不接收触摸（由左半屏摇杆区接管） */
 .joy-base {
   position: absolute;
-  left: 110px;
-  top: calc(100% - 120px - env(safe-area-inset-bottom));
-  width: 136px;
-  height: 136px;
-  margin: -68px 0 0 -68px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.07);
   border: 2px solid rgba(255, 255, 255, 0.22);
@@ -963,9 +1027,6 @@ body {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 60px;
-  height: 60px;
-  margin: -30px 0 0 -30px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.34);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
@@ -995,11 +1056,42 @@ body {
 .tbtn.on { background: rgba(217, 164, 65, 0.8); border-color: #ffe0a0; }
 .tbtn.big { font-weight: 600; }
 .tbtn.sys { border-radius: 8px; }
+/* 攻击键在有可交互物时变成"互动"：换个颜色提醒 */
+.tbtn.alt {
+  background: rgba(60, 120, 90, 0.72);
+  border-color: #9ff0c0;
+}
+/* 道具直达键：圆角矩形，上面是名字、下面是数量 */
+.tbtn.item {
+  flex-direction: column;
+  gap: 1px;
+  border-radius: 10px;
+  padding: 1px 1px;
+  line-height: 1.1;
+  letter-spacing: 0;
+}
+.tbtn.item b {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tbtn.item span {
+  font-size: 0.85em;
+  color: #ffd98a;
+}
+.tbtn.item.empty {
+  opacity: 0.42;
+}
+/* 摇杆推出边缘 = 疾跑：底座亮起来 */
+.joy-base.sprint {
+  border-color: #ffd24a;
+  box-shadow: 0 0 12px rgba(255, 210, 74, 0.55);
+}
 
-/* 布局编辑模式：按键可拖动，摇杆/视角区暂时失效 */
+/* 布局编辑模式：按键和摇杆都可拖动 / 双指捏合缩放，摇杆区和视角区暂时失效 */
 .touch.edit .touch-zone { pointer-events: none; }
-.touch.edit .tbtn { outline: 2px dashed rgba(217, 164, 65, 0.75); outline-offset: 2px; }
-.touch.edit .tbtn.sel { outline: 3px solid #d9a441; background: rgba(217, 164, 65, 0.35); }
+.touch.edit .joy-base { pointer-events: auto; }
+.touch.edit .tbtn, .touch.edit .joy-base { outline: 2px dashed rgba(217, 164, 65, 0.75); outline-offset: 2px; }
+.touch.edit .tbtn.sel, .touch.edit .joy-base.sel { outline: 3px solid #d9a441; background: rgba(217, 164, 65, 0.35); }
 .touch-edit {
   position: absolute;
   left: 50%;
@@ -1007,10 +1099,10 @@ body {
   transform: translateX(-50%);
   display: none;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   padding: 6px 10px;
   border-radius: 8px;
-  background: rgba(20, 21, 27, 0.92);
+  background: rgba(20, 21, 27, 0.94);
   border: 1px solid #3a3e4a;
   color: #e6e6e8;
   font-size: 12px;
@@ -1027,6 +1119,9 @@ body {
   color: #cfd2d8;
 }
 .touch-edit button.primary { background: #d9a441; color: #1a1408; border: 0; font-weight: 600; }
+.touch-edit button:disabled { opacity: 0.4; }
+.touch-edit .nm { min-width: 120px; color: #e6e6e8; }
+.touch-edit .sz { min-width: 46px; text-align: center; color: #ffd88a; font-variant-numeric: tabular-nums; }
 
 /* 竖屏提示 */
 .rotate-hint { display: none; }
@@ -1056,21 +1151,42 @@ body.mobile .hud-tl {
   transform: scale(0.8);
 }
 body.mobile .hud-tr {
-  right: calc(10px + env(safe-area-inset-right));
-  top: calc(8px + env(safe-area-inset-top));
-  transform-origin: top right;
-  transform: scale(0.78);
+  right: calc(126px + env(safe-area-inset-right)); /* 计时 / 目标文字让开右边的小地图 */
+  top: calc(6px + env(safe-area-inset-top));
+  width: 190px;
+  transform: none;
 }
-body.mobile .hud-bl { display: none; }  /* 左下角是摇杆；操作提示改用"信息"按钮 */
-body.mobile .hud-br {
+/* 小地图：放到"设置"键下面、贴屏幕右边（从 hud-tr 里用负偏移挪出去） */
+body.mobile .minimap {
+  position: absolute;
+  right: -116px;
+  top: 46px;
+  width: 108px;
+  height: 108px;
+  margin: 0;
+}
+body.mobile .timer { font-size: 18px; }
+body.mobile .faints, body.mobile .objective { font-size: 11px; }
+body.mobile .hud-bl { display: none; }  /* 左下角是摇杆；操作提示在设置里开关 */
+/* 手机上道具已经是右下角的直达键，左上角那排道具栏和名字就不重复显示了 */
+body.mobile .hud-br { display: none; }
+/* 铁匠铺 / 装备仓库：手机上改成"预览在上、列表在下"，不再互相重叠 */
+body.mobile .menu.smithy { align-items: flex-end; }
+body.mobile .menu.smithy .panel {
+  width: 96vw;
+  max-height: calc(100vh - 190px - env(safe-area-inset-top));
+  margin-bottom: 4px;
+}
+body.mobile .gear-preview {
+  left: 50%;
+  top: calc(6px + env(safe-area-inset-top));
   right: auto;
-  left: calc(10px + env(safe-area-inset-left));
   bottom: auto;
-  top: calc(120px + env(safe-area-inset-top));
-  text-align: left;
-  transform-origin: top left;
-  transform: scale(0.78);
+  transform: translateX(-50%);
+  padding: 6px 6px 2px;
+  pointer-events: auto;
 }
+body.mobile .gear-preview .cap { font-size: 11px; margin-top: 2px; }
 body.mobile .monster-bar { top: calc(10px + env(safe-area-inset-top)); width: 300px; }
 body.mobile .panel { max-width: 94vw; max-height: 94vh; overflow: auto; -webkit-overflow-scrolling: touch; padding: 16px 14px; }
 body.mobile .btn, body.mobile .tab { min-height: 44px; }

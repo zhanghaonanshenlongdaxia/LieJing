@@ -282,6 +282,8 @@ export class Monster {
     this.shots = [];
     this.wanderT = rand(1, 3);
     this.wanderTarget = null;
+    this.noticeCd = 0; // 脱战回家后，短时间内不再"又发现你"（否则会原地反复吼叫）
+    this.lastNoticeAt = -99; // 上一次弹"发现了你"提示的时间
     this.zzzT = 0;
     this.hitstopT = 0;
     this.time = 0;
@@ -358,6 +360,7 @@ export class Monster {
     }
     this.rageAcc = Math.max(0, this.rageAcc - dt * this.maxHp * 0.006);
     this.flinchAcc = Math.max(0, this.flinchAcc - dt * this.maxHp * 0.02);
+    if (this.noticeCd > 0) this.noticeCd -= dt;
     for (const k in this.atkCd) if (this.atkCd[k] > 0) this.atkCd[k] -= dt;
 
     const dx = hunter.pos.x - this.pos.x;
@@ -459,7 +462,7 @@ export class Monster {
       case 'return':
         this._stTravel(dt, this.home.x, this.home.z, 9, () => this._setState('idle'));
         this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.012 * dt);
-        if (ctx.hunterOk && !ctx.hunterInCamp && dist < this.cfg.detect * 0.6) this._notice(false);
+        if (this.noticeCd <= 0 && ctx.hunterOk && !ctx.hunterInCamp && dist < this.cfg.detect * 0.6) this._notice(false);
         break;
       case 'dead':
       case 'captured':
@@ -538,7 +541,12 @@ export class Monster {
     this._setState('notice');
     this.roarDone = false;
     this.isRage = false;
-    this.emit('notice');
+    // 脱战回家途中"又发现你"：不吼叫，提示也限制频率（10 秒内不重复弹）
+    if (!roar) this.roarDone = true;
+    if (this.time - this.lastNoticeAt > 10) {
+      this.lastNoticeAt = this.time;
+      this.emit('notice');
+    }
     if (!roar) this.stateT = 0.6;
   }
 
@@ -580,9 +588,12 @@ export class Monster {
     const S = this.S;
     const { hunter, dist, toH, ang } = c;
     this.look = hunter.pos;
-    // 脱战
+    // 脱战：猎人晕倒 / 回营地 / 跑太远。
+    // 离巢穴太远时，只有猎人也不在跟前才脱战 —— 否则一脱战就"又发现你"，怪物会原地反复吼叫
     const dHome = Math.hypot(this.pos.x - this.home.x, this.pos.z - this.home.z);
-    if (!c.hunterOk || c.hunterInCamp || dHome > this.home.r * 2.6 + 30 || dist > 85) {
+    const farFromHome = dHome > this.home.r * 2.6 + 30 && dist > cfg.detect;
+    if (!c.hunterOk || c.hunterInCamp || farFromHome || dist > 85) {
+      this.noticeCd = 8;
       this._setState('return');
       this.emit('return');
       return;

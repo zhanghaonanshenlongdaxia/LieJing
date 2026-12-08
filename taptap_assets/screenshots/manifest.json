@@ -1,0 +1,187 @@
+{
+  "stage": "ai-image-validate",
+  "rule": {
+    "id": "screenshot",
+    "label": "gameplay screenshot",
+    "generation_mode": "source_edit_only",
+    "source_requirement": "actual game capture supplied by the user or captured from the running game",
+    "model_operations": [
+      "crop",
+      "resize",
+      "format_conversion",
+      "compression"
+    ],
+    "reference_rules": [
+      "use the supplied real game capture as the source image",
+      "do not use text-to-image or image-to-image generation to create new gameplay content"
+    ],
+    "formats": [
+      "jpg",
+      "png"
+    ],
+    "tolerance": 0.01,
+    "max_file_size": 4194304,
+    "count_range": {
+      "min": 3
+    },
+    "dimensions": [
+      {
+        "min_width": 1280,
+        "min_height": 720,
+        "aspect_range": [
+          1.6,
+          2.6666666667
+        ]
+      },
+      {
+        "min_width": 720,
+        "min_height": 1280,
+        "aspect_range": [
+          0.375,
+          0.625
+        ]
+      }
+    ],
+    "consistent_aspect_ratio": true,
+    "content_constraints": [
+      "all screenshots must use the same aspect ratio as the first screenshot",
+      "must originate from actual in-game screens",
+      "the model must not invent gameplay scenes, UI, levels, or game states",
+      "the model may only crop, resize, convert format, or compress the supplied game capture"
+    ],
+    "prompt_rules": [
+      "preserve the actual game screen and its real gameplay state",
+      "only perform the listed source-preserving operations"
+    ],
+    "forbidden_elements": [
+      "invented gameplay",
+      "invented UI, levels, characters, items, or game states",
+      "new scene redraw or visual repaint"
+    ],
+    "negative_terms": [
+      "watermark",
+      "blurry",
+      "empty scene",
+      "malformed UI text",
+      "invented gameplay",
+      "new game state"
+    ]
+  },
+  "input": "taptap_assets\\screenshots",
+  "valid": true,
+  "manual_checks": [
+    "all screenshots must use the same aspect ratio as the first screenshot",
+    "must originate from actual in-game screens",
+    "the model must not invent gameplay scenes, UI, levels, or game states",
+    "the model may only crop, resize, convert format, or compress the supplied game capture"
+  ],
+  "candidates": [
+    {
+      "path": "taptap_assets\\screenshots\\01_title.png",
+      "name": "01_title.png",
+      "format": "png",
+      "width": 1920,
+      "height": 1080,
+      "file_size": 2462639,
+      "valid": true,
+      "upload_command": "taptap-cli upload \"taptap_assets\\screenshots\\01_title.png\" --app-id \u003capp-id\u003e --dev-id \u003cdeveloper-id\u003e --idempotency-key \u003cstable-image-intent-key\u003e --yes"
+    },
+    {
+      "path": "taptap_assets\\screenshots\\02_board.png",
+      "name": "02_board.png",
+      "format": "png",
+      "width": 1920,
+      "height": 1080,
+      "file_size": 1661521,
+      "valid": true,
+      "upload_command": "taptap-cli upload \"taptap_assets\\screenshots\\02_board.png\" --app-id \u003capp-id\u003e --dev-id \u003cdeveloper-id\u003e --idempotency-key \u003cstable-image-intent-key\u003e --yes"
+    },
+    {
+      "path": "taptap_assets\\screenshots\\03_smithy.png",
+      "name": "03_smithy.png",
+      "format": "png",
+      "width": 1920,
+      "height": 1080,
+      "file_size": 2005078,
+      "valid": true,
+      "upload_command": "taptap-cli upload \"taptap_assets\\screenshots\\03_smithy.png\" --app-id \u003capp-id\u003e --dev-id \u003cdeveloper-id\u003e --idempotency-key \u003cstable-image-intent-key\u003e --yes"
+    },
+    {
+      "path": "taptap_assets\\screenshots\\04_vault.png",
+      "name": "04_vault.png",
+      "format": "png",
+      "width": 1920,
+      "height": 1080,
+      "file_size": 2211057,
+      "valid": true,
+      "upload_command": "taptap-cli upload \"taptap_assets\\screenshots\\04_vault.png\" --app-id \u003capp-id\u003e --dev-id \u003cdeveloper-id\u003e --idempotency-key \u003cstable-image-intent-key\u003e --yes"
+    },
+    {
+      "path": "taptap_assets\\screenshots\\05_hunt.png",
+      "name": "05_hunt.png",
+      "format": "png",
+      "width": 1920,
+      "height": 1080,
+      "file_size": 3610622,
+      "valid": true,
+      "upload_command": "taptap-cli upload \"taptap_assets\\screenshots\\05_hunt.png\" --app-id \u003capp-id\u003e --dev-id \u003cdeveloper-id\u003e --idempotency-key \u003cstable-image-intent-key\u003e --yes"
+    },
+    {
+      "path": "taptap_assets\\screenshots\\06_lockon.png",
+      "name": "06_lockon.png",
+      "format": "png",
+      "width": 1920,
+      "height": 1080,
+      "file_size": 3303480,
+      "valid": true,
+      "upload_command": "taptap-cli upload \"taptap_assets\\screenshots\\06_lockon.png\" --app-id \u003capp-id\u003e --dev-id \u003cdeveloper-id\u003e --idempotency-key \u003cstable-image-intent-key\u003e --yes"
+    },
+    {
+      "path": "taptap_assets\\screenshots\\07_attack.png",
+      "name": "07_attack.png",
+      "format": "png",
+      "width": 1920,
+      "height": 1080,
+      "file_size": 3207222,
+      "valid": true,
+      "upload_command": "taptap-cli upload \"taptap_assets\\screenshots\\07_attack.png\" --app-id \u003capp-id\u003e --dev-id \u003cdeveloper-id\u003e --idempotency-key \u003cstable-image-intent-key\u003e --yes"
+    },
+    {
+      "path": "taptap_assets\\screenshots\\08_hit.png",
+      "name": "08_hit.png",
+      "format": "png",
+      "width": 1920,
+      "height": 1080,
+      "file_size": 2849193,
+      "valid": true,
+      "upload_command": "taptap-cli upload \"taptap_assets\\screenshots\\08_hit.png\" --app-id \u003capp-id\u003e --dev-id \u003cdeveloper-id\u003e --idempotency-key \u003cstable-image-intent-key\u003e --yes"
+    },
+    {
+      "path": "taptap_assets\\screenshots\\09_settings.png",
+      "name": "09_settings.png",
+      "format": "png",
+      "width": 1920,
+      "height": 1080,
+      "file_size": 1783390,
+      "valid": true,
+      "upload_command": "taptap-cli upload \"taptap_assets\\screenshots\\09_settings.png\" --app-id \u003capp-id\u003e --dev-id \u003cdeveloper-id\u003e --idempotency-key \u003cstable-image-intent-key\u003e --yes"
+    },
+    {
+      "path": "taptap_assets\\screenshots\\10_mobile_touch.png",
+      "name": "10_mobile_touch.png",
+      "format": "png",
+      "width": 1920,
+      "height": 1080,
+      "file_size": 2698550,
+      "valid": true,
+      "upload_command": "taptap-cli upload \"taptap_assets\\screenshots\\10_mobile_touch.png\" --app-id \u003capp-id\u003e --dev-id \u003cdeveloper-id\u003e --idempotency-key \u003cstable-image-intent-key\u003e --yes"
+    }
+  ],
+  "user_action_required": true,
+  "upload_pending": true,
+  "manifest_path": "taptap_assets\\screenshots\\manifest.json",
+  "next_steps": [
+    "图片仅保存在本地，CLI 未上传或修改资料字段。",
+    "请先确认候选图；确认后再执行候选项中的 upload_command 上传到素材库。"
+  ]
+}

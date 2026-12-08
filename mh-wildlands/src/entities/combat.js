@@ -106,7 +106,7 @@ export class Combat {
     const h = this.hunter;
     if (h.state !== 'attack' || !h.move || !h.activeHits.length) return;
     const m = h.move;
-    const sharp = clamp(Math.floor(h.sharp), 0, SHARP.length - 1);
+    const sharp = h.sharpLv;
     const smul = SHARP[sharp].mul;
     const buff = SPIRIT_BUFF[h.spiritLv] * (h.demon ? 1.15 : 1);
     const p = h.prev;

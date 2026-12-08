@@ -2,7 +2,7 @@
 import { SHARP, WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, ITEMS, MATERIALS, SPECIES_NAME, QUALITY_NAME, GEAR_FX_NAME, isOwned } from '../data/data.js';
 import { GFX_SCHEMA } from '../core/gfx.js';
 import { clamp } from '../core/utils.js';
-import { TOUCH_BUTTONS } from '../core/touch.js';
+import { TOUCH_ITEMS } from '../core/touch.js';
 
 const el = (tag, cls, html) => {
   const e = document.createElement(tag);
@@ -18,6 +18,14 @@ const matChip = (id, have) => {
   const m = MATERIALS[id];
   const ok = have === undefined || have >= 1;
   return `<span class="mat r${m.rarity} ${have === undefined ? '' : ok ? 'ok' : 'no'}">${m.name}${have === undefined ? '' : ` ×${have}`}</span>`;
+};
+
+// 锋利度小条（铁匠铺 / 装备仓库里用）：从左到右 = 低档 → 高档，宽度按点数
+const sharpMini = (bar) =>
+  `<span class="sharp-mini">${bar.map((v, i) => (v > 0 ? `<i style="flex:${v};background:${SHARP[i].color}"></i>` : '')).join('')}</span>`;
+const sharpTopName = (bar) => {
+  for (let i = bar.length - 1; i >= 0; i--) if (bar[i] > 0) return SHARP[i].name;
+  return SHARP[0].name;
 };
 
 // 这些参数改一次要重建阴影贴图 / 改渲染分辨率 / 改实例数，拖动过程中不生效，松手才应用
@@ -40,7 +48,7 @@ export class HUD {
       <div class="hud-tl">
         <div class="bar hp"><b></b><i></i></div>
         <div class="bar st"><i></i></div>
-        <div class="bar sharp"><i></i></div>
+        <div class="bar sharp"><div class="segs"></div><div class="used"></div><div class="cur"></div></div>
         <div class="bar spirit"><i></i><span class="spirit-lv"></span></div>
         <div class="wpn-name"></div>
       </div>
@@ -72,7 +80,10 @@ export class HUD {
       hpLag: q('.bar.hp > b'),
       st: q('.bar.st'),
       stFill: q('.bar.st > i'),
-      sharpFill: q('.bar.sharp > i'),
+      sharp: q('.bar.sharp'),
+      sharpSegs: q('.bar.sharp > .segs'),
+      sharpUsed: q('.bar.sharp > .used'),
+      sharpCur: q('.bar.sharp > .cur'),
       spirit: q('.bar.spirit'),
       spiritFill: q('.bar.spirit > i'),
       spiritLv: q('.spirit-lv'),
@@ -172,7 +183,8 @@ export class HUD {
     this.menuHost.appendChild(m);
     this.menu = m;
     const first = m.querySelector('.btn.primary, .quest:not(.locked), .btn');
-    if (first) first.focus();
+    // preventScroll：否则手机上矮面板会被浏览器滚动到"让第一个按钮可见"，标题和页签就被顶出去了
+    if (first) first.focus({ preventScroll: true });
     return m;
   }
 
@@ -277,7 +289,7 @@ export class HUD {
           const fx = GEAR_FX_NAME[i + 1];
           return `<div class="gear ${cur ? 'cur' : ''}">
             <div class="grow"><div class="nm">${w.name}${cur ? '<span class="tag">装备中</span>' : ''}${stars(i)}<span class="tag qn">${QUALITY_NAME[i + 1]}</span>${fx ? `<span class="tag fx">${fx}</span>` : ''}</div>
-              <div class="stat">${tab === 'armor' ? `防御 <b>${w.def}</b>` : `攻击 <b>${w.atk}</b> · 锋利度 <b>${SHARP[w.sharp].name}</b>`}</div>
+              <div class="stat">${tab === 'armor' ? `防御 <b>${w.def}</b>` : `攻击 <b>${w.atk}</b> · 锋利度 ${sharpMini(w.bar)} <b>${sharpTopName(w.bar)}</b> · 耐久 <b>${w.bar.reduce((a, b) => a + b, 0)}</b>`}</div>
               ${!has && mats ? `<div class="mats">${mats}</div>` : ''}</div>
             <div class="stat">${view === 'vault' ? (has ? '已拥有' : '') : w.cost ? `${w.cost} 金` : '初始'}</div>
             <button class="btn small pv ${pvOn ? 'pv-on' : ''}" data-pv="${i}">预览</button>
@@ -384,6 +396,7 @@ export class HUD {
         <div class="center"><button class="btn primary" data-a="resume">继续</button></div>
         <h3>画质</h3>
         <div class="row">
+          <button class="btn grow ${q === 'mobile' ? 'primary' : ''}" data-q="mobile">手机</button>
           <button class="btn grow ${q === 'low' ? 'primary' : ''}" data-q="low">低</button>
           <button class="btn grow ${q === 'medium' ? 'primary' : ''}" data-q="medium">中</button>
           <button class="btn grow ${q === 'high' ? 'primary' : ''}" data-q="high">高</button>
@@ -416,6 +429,7 @@ export class HUD {
     options, gfx, preset, onChange, onPreset, onClose, backLabel = '返回',
     touchLayout, canEditLayout, onLayoutChange, onEditLayout, onResetLayout,
     onExportSave, onImportSave, onResetSave,
+    onSysHelp, onSysMute, onSysFull, onSysInfo,
   }) {
     let tab = 'gfx';
     const row = (label, inner) => `<div class="opt wide"><label>${label}</label>${inner}</div>`;
@@ -440,6 +454,7 @@ export class HUD {
         );
       }).join('');
       const presets = [
+        ['mobile', '手机'],
         ['low', '低'],
         ['medium', '中'],
         ['high', '高'],
@@ -464,22 +479,31 @@ export class HUD {
       row('触屏视角灵敏度', `<input type="range" min="0.3" max="2.5" step="0.05" value="${options.touchSens || 1}" data-o="touchSens"><span class="v">${(options.touchSens || 1).toFixed(2)}</span>`) +
       row('反转 Y 轴', `<input type="checkbox" ${options.invertY ? 'checked' : ''} data-o="invertY">`) +
       row('镜头震动', `<input type="range" min="0" max="1.5" step="0.05" value="${options.shake}" data-o="shake"><span class="v">${options.shake.toFixed(2)}</span>`) +
-      row('手机震动反馈', `<input type="checkbox" ${options.haptic !== false ? 'checked' : ''} data-o="haptic">`);
+      row('手机震动反馈', `<input type="checkbox" ${options.haptic !== false ? 'checked' : ''} data-o="haptic">`) +
+      `<h3 style="margin-top:12px">系统</h3>` +
+      `<div class="row mt"><button class="btn grow" data-a="sysHelp">操作说明</button>` +
+      `<button class="btn grow" data-a="sysMute">静音</button>` +
+      `<button class="btn grow" data-a="sysFull">全屏</button>` +
+      `<button class="btn grow" data-a="sysInfo">操作提示</button></div>`;
 
     // 触屏按键：显示开关 + 大小；位置要进"布局编辑"拖
     const touchBody = () => {
       const L = touchLayout || {};
-      const rows = TOUCH_BUTTONS.map((b) => {
+      const rows = TOUCH_ITEMS.map((b) => {
         const v = L[b.id] || { s: 1, on: true };
         return `<div class="opt wide"><label>${b.label}</label>` +
           `<input type="checkbox" ${v.on !== false ? 'checked' : ''} data-tb="${b.id}.on" title="显示">` +
           `<input type="range" min="0.5" max="2" step="0.05" value="${v.s || 1}" data-tb="${b.id}.s"><span class="v">${(v.s || 1).toFixed(2)}×</span></div>`;
       }).join('');
       return (
-        `<p class="dim">这里调手机触屏按键：勾选 = 是否显示，滑杆 = 大小。位置要进「布局编辑」直接拖。</p>` +
+        `<p class="dim">这里调手机触屏按键和摇杆：勾选 = 是否显示，滑杆 = 大小。位置要进「布局编辑」直接拖（也能双指捏合缩放）。</p>` +
+        `<div class="opt wide"><label>摇杆跟随手指</label>` +
+        `<input type="checkbox" ${options.stickFollow ? 'checked' : ''} data-o="stickFollow" title="摇杆跟随手指"></div>` +
+        `<p class="dim">关（默认）：摇杆底座固定在左下角，只有点在底座附近才接管，不容易断触。<br>开：点左半屏任意位置底座就出现在手指下面，松手后回到原位。</p>` +
+        `<p class="dim">疾跑不用单独按键：把摇杆推出底座边缘就是疾跑，拉回来恢复走路。攻击键在补给箱 / 铁匠铺 / 营帐 / 剥取点旁边会自动变成「互动」。</p>` +
         `<div class="row mt"><button class="btn grow" data-a="editLayout" ${canEditLayout ? '' : 'disabled'}>布局编辑（拖动按键）</button>` +
         `<button class="btn grow" data-a="resetLayout">恢复默认布局</button></div>` +
-        (canEditLayout ? '' : '<p class="dim">狩猎中不能编辑布局，先回营地或标题界面。</p>') +
+        (canEditLayout ? '' : '<p class="dim">当前不能编辑布局。</p>') +
         rows
       );
     };
@@ -570,6 +594,10 @@ export class HUD {
       bind('[data-a=resetLayout]', onResetLayout ? () => { onResetLayout(); render(); } : null);
       bind('[data-a=exportSave]', onExportSave ? () => onExportSave() : null);
       bind('[data-a=resetSave]', onResetSave ? () => onResetSave() : null);
+      bind('[data-a=sysHelp]', onSysHelp ? () => onSysHelp() : null);
+      bind('[data-a=sysMute]', onSysMute ? () => onSysMute() : null);
+      bind('[data-a=sysFull]', onSysFull ? () => onSysFull() : null);
+      bind('[data-a=sysInfo]', onSysInfo ? () => onSysInfo() : null);
       const file = m.querySelector('[data-a=importFile]');
       bind('[data-a=importSave]', onImportSave && file ? () => file.click() : null);
       if (file && onImportSave) {
@@ -602,18 +630,15 @@ export class HUD {
       ['M', '静音'],
     ];
     const touchKeys = [
-      ['左下摇杆', '移动（按住拖动）'],
+      ['左下摇杆', '移动（推出底座边缘 = 疾跑）'],
       ['右半屏拖动', '视角'],
-      ['攻击', '攻击（可蓄力、连段）'],
+      ['攻击', '攻击（可蓄力、连段）；旁边有补给箱 / 铁匠铺 / 营帐 / 剥取点时自动变成「互动」'],
       ['特殊', '特殊招式'],
       ['翻滚', '翻滚 / 闪避'],
-      ['疾跑', '冲刺（按住）'],
       ['锁定', '锁定 / 解除锁定'],
-      ['道具 / ◀ ▶', '使用当前道具 / 切换道具'],
+      ['道具键 ×6', '点哪个道具就直接用哪个'],
       ['收刀', '收刀 / 拔刀'],
-      ['互动', '互动（补给、剥取、锻造）'],
-      ['暂停', '暂停菜单'],
-      ['信息 / 静音 / 全屏', '操作提示 / 静音 / 全屏'],
+      ['设置', '右上角，打开设置（帮助 / 静音 / 全屏 / 操作提示都在里面）'],
     ];
     const w = [
       ['大剑', '左键蓄力斩（按住蓄力，最多三段），右键横扫斩，冲刺中左键肩撞（带霸体）。'],
@@ -714,10 +739,23 @@ export class HUD {
     const st = clamp(c.stamina / c.maxStamina, 0, 1);
     set('st', st.toFixed(3), () => (e.stFill.style.transform = `scaleX(${st})`));
     set('stOut', c.stamina <= 0, (v) => e.st.classList.toggle('out', v));
-    const si = clamp(Math.floor(c.sharp), 0, SHARP.length - 1);
-    set('sharp', `${si}:${(c.sharp / (c.maxSharp + 1)).toFixed(3)}`, () => {
-      e.sharpFill.style.transform = `scaleX(${clamp((c.sharp + 1) / (c.maxSharp + 1), 0, 1)})`;
-      e.sharpFill.style.background = SHARP[si].color;
+    // 锋利度：怪物猎人式分色分段条。每把武器的条不一样（c.sharpBar），
+    // 从最高档开始消耗 —— 右侧被"用掉"的深色盖住，游标停在当前点数处。
+    const bar = c.sharpBar || [];
+    const total = c.sharpMax || 1;
+    set('sharpBar', bar.join(','), () => {
+      e.sharpSegs.innerHTML = bar
+        .map((v, i) => (v > 0 ? `<span style="flex:${v};background:${SHARP[i].color}"></span>` : ''))
+        .join('');
+      // 最高档在右边：把分段按"低 → 高"从左到右排
+      e.sharpSegs.style.flexDirection = 'row';
+    });
+    const sk = clamp(c.sharp / total, 0, 1);
+    set('sharp', `${c.sharpLv}:${sk.toFixed(3)}`, () => {
+      e.sharpUsed.style.width = `${((1 - sk) * 100).toFixed(2)}%`;
+      e.sharpCur.style.left = `${(sk * 100).toFixed(2)}%`;
+      e.sharp.classList.toggle('low', c.sharpLv <= 1);
+      e.sharp.title = `锋利度：${SHARP[c.sharpLv].name}`;
     });
     set('spiritOn', c.weaponType === 'ls', (v) => e.spirit.classList.toggle('hidden', !v));
     if (c.weaponType === 'ls') {

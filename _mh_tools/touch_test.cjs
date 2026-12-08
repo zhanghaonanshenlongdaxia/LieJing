@@ -30,11 +30,15 @@ const fs = require('fs');
   await sleep(1500);
 
   say('mobile', await ev('__mh.mobile'));
+  say('画质档（手机应自动用 mobile）', await ev('__mh.save.options.quality'));
+  say('实际像素比（手机封顶 2）', await ev('+__mh.renderer.getPixelRatio().toFixed(2)'));
+  say('后期是否全关', await ev("({ao:__mh.ao.enabled,bloom:__mh.bloom.enabled,dof:__mh.focus.enabled,motion:__mh.motion.enabled,grade:__mh.grade.enabled})"));
   say('paused（应 false）', await ev('__mh.paused'));
   say('state', await ev('__mh.state'));
   say('touchMode', await ev('__mh.input.touchMode'));
   say('触屏层可见', await ev("!document.querySelector('.touch').classList.contains('hidden')"));
   say('body.mobile', await ev("document.body.classList.contains('mobile')"));
+  say('触屏层只有 1 个系统键（设置）', await ev("[...document.querySelectorAll('.tbtn.sys')].map(b=>b.textContent)"));
   await page.screenshot({ path: out + '_1_start.png' });
 
   // ---- 摇杆：按下并向右上方推 ----
@@ -89,11 +93,11 @@ const fs = require('fs');
   say('松开后 injected.attack（应 undefined/false）', await ev("__mh.input.injected.attack"));
   await page.screenshot({ path: out + '_3_attack.png' });
 
-  // ---- 一次性按键：暂停 ----
-  const pz = await rect('pause');
+  // ---- 一次性按键：右上角"设置"（狩猎中应弹暂停菜单）----
+  const pz = await rect('menu');
   await page.touchscreen.tap(pz.x, pz.y);
   await sleep(600);
-  say('点暂停后 paused', await ev('__mh.paused'));
+  say('点设置后 paused', await ev('__mh.paused'));
   say('菜单打开时触屏层隐藏', await ev("getComputedStyle(document.querySelector('.touch')).visibility"));
   await page.screenshot({ path: out + '_4_pause.png' });
   await ev("(()=>{__mh.hud.closeMenu();__mh.paused=false;return 1})()");

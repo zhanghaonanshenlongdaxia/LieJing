@@ -2,6 +2,27 @@
 // 存档里只存一份生效值 options.gfx，改一个滑条就把预设切成"自定义"。
 
 export const GFX_PRESETS = {
+  // 手机档：按原生像素渲染（3 倍）又烫又掉帧，所以整体降分辨率、关掉所有后期和阴影
+  mobile: {
+    scale: 0.6,
+    shadow: 0,
+    ground: 0,
+    ao: 0,
+    aoScale: 0.6,
+    bloom: 0,
+    bloomStrength: 0.28,
+    dof: 0,
+    dofStrength: 1,
+    motion: 0,
+    grade: 0,
+    vignette: 0.2,
+    aberration: 0.0008,
+    contrast: 1.03,
+    saturation: 1.05,
+    grass: 0.25,
+    detail: 0.2,
+    showPerf: 0,
+  },
   low: {
     scale: 0.7,
     shadow: 0,

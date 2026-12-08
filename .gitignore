@@ -41,3 +41,20 @@ mh-wildlands/dev/convert_work/*.jpg
 mh-wildlands/dev/convert_work/cfg.json
 mh-wildlands/dev/convert_work/*.fbx
 mh-wildlands/dev/assign_thumbs/
+
+# TapTap release assets: build output / raw AI art / video frames (regenerable)
+taptap_build/
+taptap_assets/_frames/
+taptap_assets/*.mp4
+taptap_assets/*_raw.png
+taptap_assets/_*.png
+taptap_assets/_*.json
+
+# TapTap CLI temp dumps
+_mh_tools/_*.json
+_mh_tools/tmp_gen_args*.json
+_mh_tools/ai_rules.json
+_mh_tools/changes.json
+# temp files from the release run
+_mh_tools/commit_msg.txt
+_mh_tools/collect_handles.ps1

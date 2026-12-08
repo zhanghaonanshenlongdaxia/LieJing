@@ -2,9 +2,12 @@
 import * as THREE from 'three';
 import { HunterRig, specToPose } from './hunterRig.js';
 import { MOVES, movePose } from './weapons.js';
-import { WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, ITEMS, ITEM_ORDER, SHARP } from '../data/data.js';
+import { WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, ITEMS, ITEM_ORDER, SHARP, sharpTotal, sharpLevel } from '../data/data.js';
 import { Trail } from '../core/fx.js';
 import { clamp, lerp, damp, dampAngle, angleDiff, wrapAngle, TAU, easeInOut, rand } from '../core/utils.js';
+
+// 耐力消耗总系数：招式 / 翻滚的耐力都乘它。调大更耐用，调小更紧张。
+const STAMINA_COST = 0.72;
 
 // ---------------------------------------------------------------- 姿态
 function blankSpec() {
@@ -342,7 +345,9 @@ export class Hunter {
     this.armorIdx = 0;
     this.atk = 100;
     this.defMul = 1;
-    this.maxSharp = 3;
+    this.sharpBar = WEAPON_TIERS.gs[0].bar; // 分色分段（点数）
+    this.sharpMax = sharpTotal(this.sharpBar);
+    this.sharp = this.sharpMax;
     this.setWeapon('gs', 0, 0);
     this.reset();
   }
@@ -354,8 +359,9 @@ export class Hunter {
     const tier = WEAPON_TIERS[type][tierIdx];
     this.tier = tier;
     this.atk = tier.atk;
-    this.maxSharp = tier.sharp;
-    this.sharp = this.maxSharp;
+    this.sharpBar = tier.bar;
+    this.sharpMax = sharpTotal(tier.bar);
+    this.sharp = this.sharpMax;
     this.defMul = 100 / ARMOR_TIERS[armorIdx].def;
     this.rig.setWeapon(type, tier.id);
     this.rig.setArmorTier(armorIdx);
@@ -377,7 +383,7 @@ export class Hunter {
     this.stamina = this.maxStamina;
     this.staminaDelay = 0;
     this.healPool = 0;
-    this.sharp = this.maxSharp;
+    this.sharp = this.sharpMax;
     this.state = 'move';
     this.stateT = 0;
     this.drawn = false;
@@ -430,8 +436,13 @@ export class Hunter {
     return this.state === 'attack' && m && m.armor && this.moveT >= m.armor[0] && this.moveT <= m.armor[1];
   }
 
-  _useStamina(v, delay = 0.9) {
-    this.stamina = Math.max(-25, this.stamina - v);
+  /** 当前锋利度落在哪一档颜色（SHARP 的下标）；战斗结算和 HUD 都用它 */
+  get sharpLv() {
+    return sharpLevel(this.sharp, this.sharpBar);
+  }
+
+  _useStamina(v, delay = 0.6) {
+    this.stamina = Math.max(-15, this.stamina - v);
     this.staminaDelay = Math.max(this.staminaDelay, delay);
   }
 
@@ -467,8 +478,8 @@ export class Hunter {
 
     // 鬼人化持续耗耐
     if (this.demon) {
-      this.stamina = Math.max(-25, this.stamina - 9 * dt);
-      this.staminaDelay = 0.6;
+      this.stamina = Math.max(-15, this.stamina - 6.5 * dt);
+      this.staminaDelay = 0.45;
       if (this.stamina <= 0) this._setDemon(false);
     }
     // 练气等级计时
@@ -524,7 +535,7 @@ export class Hunter {
 
   _regen(dt) {
     if (this.staminaDelay > 0) this.staminaDelay -= dt;
-    else this.stamina = Math.min(this.maxStamina, this.stamina + 34 * dt);
+    else this.stamina = Math.min(this.maxStamina, this.stamina + 46 * dt);
   }
 
   _aimYaw() {
@@ -631,7 +642,7 @@ export class Hunter {
     m.hitDone.fill(false);
     m.sfxDone.fill(false);
     this.rate = this.demon && this.weaponType === 'db' ? 1.38 : 1;
-    this._useStamina(m.stamina * (this.demon ? 0.6 : 1));
+    this._useStamina(m.stamina * STAMINA_COST * (this.demon ? 0.6 : 1));
     if (m.spiritCost) this.spirit = Math.max(0, this.spirit - m.spiritCost);
     this.drawn = true;
     this.sprinting = false;
@@ -653,7 +664,7 @@ export class Hunter {
     let speed = this.drawn ? 5.6 : 7.2;
     if (this.sprinting) {
       speed = 10.2;
-      this._useStamina(8 * dt, 0.5);
+      this._useStamina(5.5 * dt, 0.35);
     }
     if (this.demon) speed *= 1.1;
     if (this.inWater) speed *= 0.62;
@@ -737,7 +748,7 @@ export class Hunter {
 
   _startRoll() {
     const dash = this.demon && this.weaponType === 'db';
-    this._useStamina(dash ? 12 : WEAPON_TYPES[this.weaponType].rollCost);
+    this._useStamina((dash ? 12 : WEAPON_TYPES[this.weaponType].rollCost) * STAMINA_COST);
     this.yaw = this.wishLen > 0.2 ? Math.atan2(this.wishX, this.wishZ) : this.yaw;
     this.state = 'roll';
     this.stateT = 0;
@@ -813,7 +824,7 @@ export class Hunter {
       this.emit('fullhp');
       return;
     }
-    if (slot.id === 'whetstone' && this.sharp >= this.maxSharp) {
+    if (slot.id === 'whetstone' && this.sharp >= this.sharpMax) {
       this.emit('sharpfull');
       return;
     }
@@ -843,7 +854,7 @@ export class Hunter {
         this.audio.play('drink', { vol: 0.8 });
         this.fx.ring(this.pos, 0.3, 1.6, 0.5, 0x7dff9a, 0.6);
       } else if (this.itemId === 'whetstone') {
-        this.sharp = this.maxSharp;
+        this.sharp = this.sharpMax;
         this.audio.play('sharpen', { vol: 0.8 });
         this.fx.sparks(this.bB, null, 14, 0xfff0c0, 2.5);
         this.emit('sharpened');

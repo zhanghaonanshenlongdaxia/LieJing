@@ -9,12 +9,32 @@ export const SHARP = [
   { name: '紫', color: '#b07be0', mul: 1.2 },
 ];
 
+// 锋利度条：每把武器有自己的分色分段（bar[i] = 第 i 档颜色的"点数"，下标同 SHARP）。
+// 从最高档开始消耗，耗完一档掉到下一档；全耗光就是红刃（最低伤害 + 容易弹刀）。
+export function sharpTotal(bar) {
+  let s = 0;
+  for (const v of bar) s += v;
+  return s;
+}
+
+/** 当前点数落在哪一档颜色（返回 SHARP 的下标） */
+export function sharpLevel(points, bar) {
+  const below = [];
+  let acc = 0;
+  for (let i = 0; i < bar.length; i++) {
+    below[i] = acc; // 比第 i 档低的全部点数
+    acc += bar[i];
+  }
+  for (let i = bar.length - 1; i >= 0; i--) if (bar[i] > 0 && points > below[i]) return i;
+  return 0;
+}
+
 export const WEAPON_TYPES = {
   gs: {
     name: '大剑',
     desc: '蓄力重击。出手慢、伤害极高，真蓄力斩可造成毁灭性打击。',
     first: { attack: 'gs_overhead', special: 'gs_sweep' },
-    sharpLoss: 0.45,
+    sharpLoss: 1.2, // 每次命中扣的锋利度点数
     rollCost: 24,
     help: ['左键：蓄力斩（按住蓄力）', '右键：横扫斩', '冲刺中左键：肩撞（霸体）'],
   },
@@ -22,7 +42,7 @@ export const WEAPON_TYPES = {
     name: '太刀',
     desc: '攻守兼备。命中积攒气刃槽，释放气刃斩提升练气等级。',
     first: { attack: 'ls1', special: 'sp1' },
-    sharpLoss: 0.28,
+    sharpLoss: 0.9,
     rollCost: 20,
     help: ['左键：四段连斩', '右键：气刃斩（消耗气刃槽）', '翻滚中右键：见切斩（反击）'],
   },
@@ -30,7 +50,7 @@ export const WEAPON_TYPES = {
     name: '双刀',
     desc: '鬼人化后连击如风，但会持续消耗耐力。',
     first: { attack: 'db1', special: 'dbDemon' },
-    sharpLoss: 0.18,
+    sharpLoss: 0.7,
     rollCost: 16,
     help: ['左键：六段连斩', '右键：鬼人化开关', '鬼人化中连段后右键：乱舞'],
   },
@@ -38,25 +58,25 @@ export const WEAPON_TYPES = {
 
 export const WEAPON_TIERS = {
   gs: [
-    { id: 'gs1', name: '骨制大剑', atk: 100, sharp: 3, cost: 0, mats: {} },
-    { id: 'gs2', name: '翠牙大剑', atk: 122, sharp: 4, cost: 1200, mats: { jagras_scale: 4, jagras_fang: 3 } },
-    { id: 'gs3', name: '暴颚大剑', atk: 146, sharp: 4, cost: 3200, mats: { anja_scale: 5, anja_fang: 3 } },
-    { id: 'gs4', name: '炎鳞大剑', atk: 172, sharp: 5, cost: 6800, mats: { rath_scale: 5, rath_plate: 1 } },
-    { id: 'gs5', name: '棘灭大剑', atk: 200, sharp: 6, cost: 12000, mats: { nerg_shell: 5, nerg_horn: 2, nerg_gem: 1 } },
+    { id: 'gs1', bar: [0, 0, 20, 35, 0, 0, 0], name: '骨制大剑', atk: 100, cost: 0, mats: {} },
+    { id: 'gs2', bar: [0, 0, 20, 40, 10, 0, 0], name: '翠牙大剑', atk: 122, cost: 1200, mats: { jagras_scale: 4, jagras_fang: 3 } },
+    { id: 'gs3', bar: [0, 0, 15, 45, 20, 0, 0], name: '暴颚大剑', atk: 146, cost: 3200, mats: { anja_scale: 5, anja_fang: 3 } },
+    { id: 'gs4', bar: [0, 0, 10, 45, 30, 10, 0], name: '炎鳞大剑', atk: 172, cost: 6800, mats: { rath_scale: 5, rath_plate: 1 } },
+    { id: 'gs5', bar: [0, 0, 10, 40, 35, 20, 10], name: '棘灭大剑', atk: 200, cost: 12000, mats: { nerg_shell: 5, nerg_horn: 2, nerg_gem: 1 } },
   ],
   ls: [
-    { id: 'ls1', name: '骨制太刀', atk: 92, sharp: 3, cost: 0, mats: {} },
-    { id: 'ls2', name: '翠牙太刀', atk: 112, sharp: 4, cost: 1200, mats: { jagras_scale: 4, jagras_fang: 3 } },
-    { id: 'ls3', name: '暴颚太刀', atk: 134, sharp: 4, cost: 3200, mats: { anja_scale: 5, anja_fang: 3 } },
-    { id: 'ls4', name: '炎鳞太刀', atk: 158, sharp: 5, cost: 6800, mats: { rath_scale: 5, rath_plate: 1 } },
-    { id: 'ls5', name: '棘灭太刀', atk: 184, sharp: 6, cost: 12000, mats: { nerg_shell: 5, nerg_horn: 2, nerg_gem: 1 } },
+    { id: 'ls1', bar: [0, 0, 25, 40, 0, 0, 0], name: '骨制太刀', atk: 92, cost: 0, mats: {} },
+    { id: 'ls2', bar: [0, 0, 20, 45, 15, 0, 0], name: '翠牙太刀', atk: 112, cost: 1200, mats: { jagras_scale: 4, jagras_fang: 3 } },
+    { id: 'ls3', bar: [0, 0, 15, 50, 25, 0, 0], name: '暴颚太刀', atk: 134, cost: 3200, mats: { anja_scale: 5, anja_fang: 3 } },
+    { id: 'ls4', bar: [0, 0, 10, 50, 35, 10, 0], name: '炎鳞太刀', atk: 158, cost: 6800, mats: { rath_scale: 5, rath_plate: 1 } },
+    { id: 'ls5', bar: [0, 0, 10, 45, 40, 25, 15], name: '棘灭太刀', atk: 184, cost: 12000, mats: { nerg_shell: 5, nerg_horn: 2, nerg_gem: 1 } },
   ],
   db: [
-    { id: 'db1', name: '骨制双刀', atk: 118, sharp: 3, cost: 0, mats: {} },
-    { id: 'db2', name: '翠牙双刀', atk: 144, sharp: 4, cost: 1200, mats: { jagras_scale: 4, jagras_fang: 3 } },
-    { id: 'db3', name: '暴颚双刀', atk: 170, sharp: 4, cost: 3200, mats: { anja_scale: 5, anja_fang: 3 } },
-    { id: 'db4', name: '炎鳞双刀', atk: 202, sharp: 5, cost: 6800, mats: { rath_scale: 5, rath_plate: 1 } },
-    { id: 'db5', name: '棘灭双刀', atk: 234, sharp: 6, cost: 12000, mats: { nerg_shell: 5, nerg_horn: 2, nerg_gem: 1 } },
+    { id: 'db1', bar: [0, 0, 30, 45, 0, 0, 0], name: '骨制双刀', atk: 118, cost: 0, mats: {} },
+    { id: 'db2', bar: [0, 0, 25, 50, 15, 0, 0], name: '翠牙双刀', atk: 144, cost: 1200, mats: { jagras_scale: 4, jagras_fang: 3 } },
+    { id: 'db3', bar: [0, 0, 20, 55, 30, 0, 0], name: '暴颚双刀', atk: 170, cost: 3200, mats: { anja_scale: 5, anja_fang: 3 } },
+    { id: 'db4', bar: [0, 0, 15, 55, 40, 15, 0], name: '炎鳞双刀', atk: 202, cost: 6800, mats: { rath_scale: 5, rath_plate: 1 } },
+    { id: 'db5', bar: [0, 0, 10, 50, 50, 30, 20], name: '棘灭双刀', atk: 234, cost: 12000, mats: { nerg_shell: 5, nerg_horn: 2, nerg_gem: 1 } },
   ],
 };
 
