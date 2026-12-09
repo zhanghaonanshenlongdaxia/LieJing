@@ -274,6 +274,7 @@ export class Monster {
     this.tailPiece = null;
     this.carves = 3;
     this.tranqN = 0;
+    this.trapFailCd = 0; // 陷阱失败的提示冷却
     this.fled = false;
     this.cool = 1.5; // 刚发现玩家先给点反应时间，别立刻扑上来
     this.atkCd = {};
@@ -384,6 +385,7 @@ export class Monster {
       }
     }
     if (this.noticeCd > 0) this.noticeCd -= dt;
+    if (this.trapFailCd > 0) this.trapFailCd -= dt;
     for (const k in this.atkCd) if (this.atkCd[k] > 0) this.atkCd[k] -= dt;
 
     const dx = hunter.pos.x - this.pos.x;
@@ -1094,6 +1096,14 @@ export class Monster {
   // ---------------------------------------------------------------- 陷阱 / 麻醉 / 捕获 / 剥取
   trap() {
     if (!this.targetable || this.state === 'trapped' || this.pose.air > 0.6) return false;
+    // 必须先把怪兽打弱才困得住：血量够高它会直接挣脱陷阱（不然一个陷阱就能白嫖捕获）
+    if (this.hp > this.maxHp * 0.35) {
+      if (this.trapFailCd <= 0) {
+        this.trapFailCd = 3;
+        this.emit('trapFail');
+      }
+      return false;
+    }
     this._setState('trapped');
     this.tranqN = 0;
     this.emit('trapped');
@@ -1102,15 +1112,23 @@ export class Monster {
 
   tranq() {
     if (!this.targetable) return false;
-    this.tranqN++;
-    this.emit('tranq', this.tranqN);
+    const weak = this.hp <= this.maxHp * 0.35;
     if (this.state === 'trapped') {
+      this.tranqN++;
+      this.emit('tranq', this.tranqN);
       if (this.tranqN >= 2) {
         this._setState('captured');
         this.emit('capture');
       }
       return true;
     }
+    // 没被陷阱困住：只有打弱的怪才会被麻痹，血量还高就直接无效
+    this.tranqN = 0;
+    if (!weak) {
+      this.emit('tranqFail');
+      return true;
+    }
+    this.emit('tranq', 0);
     if (this.state !== 'sleep') this._setState('tranq');
     return true;
   }

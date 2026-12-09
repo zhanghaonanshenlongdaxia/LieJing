@@ -205,7 +205,7 @@ export const QUESTS = [
     targets: [{ species: 'jagras', count: 1, capture: true }],
     time: 50 * 60,
     money: 900,
-    desc: '用落穴陷阱困住翠牙龙，再投掷麻醉玉将其捕获。陷阱与麻醉玉可在补给箱补充。',
+    desc: '先把翠牙龙打弱（血量降到三分之一以下它才钻得出陷阱），再用落穴陷阱困住它，投掷麻醉玉完成捕获。陷阱与麻醉玉可在补给箱补充。',
     rewards: { jagras_scale: 4, jagras_fang: 3, jagras_tail: 1 },
     arena: 'A',
   },

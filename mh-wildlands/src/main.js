@@ -749,8 +749,14 @@ class Game {
       case 'trapped':
         hud.notify('陷阱生效！快投掷麻醉玉', 'good');
         break;
+      case 'trapFail':
+        hud.notify('它还有力气，挣脱了陷阱 —— 先把它打弱', 'bad');
+        break;
       case 'tranq':
-        hud.notify(`麻醉玉 ${data} / 2`);
+        hud.notify(data > 0 ? `麻醉玉 ${data} / 2` : '它只是顿了一下');
+        break;
+      case 'tranqFail':
+        hud.notify('它还有意识，麻醉玉没起作用', 'bad');
         break;
       case 'capture':
         hud.notify(`捕获成功：${m.name}`, 'good');
