@@ -821,9 +821,9 @@ export class HUD {
         e.mstam.parentElement.classList.toggle('low', sr < 0.3);
       });
       set('mStat', `${m.tired}|${m.feeding}|${(m.hunger || 0).toFixed(2)}`, () => {
-        const tag = m.tired ? '疲惫' : m.feeding ? '觅食' : m.hunger > 0.7 ? '饥饿' : '';
+        const tag = m.tired ? '疲惫 · 伤害 +15%' : m.feeding ? '觅食' : m.hunger > 0.7 ? '饥饿' : '';
         e.mstatT.textContent = tag;
-        e.mstatT.className = `mstat-t${tag ? ' on' : ''}`;
+        e.mstatT.className = `mstat-t${tag ? ' on' : ''}${m.tired ? ' tired' : ''}`;
       });
     }
     // 准星

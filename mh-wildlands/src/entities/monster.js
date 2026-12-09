@@ -275,7 +275,7 @@ export class Monster {
     this.carves = 3;
     this.tranqN = 0;
     this.fled = false;
-    this.cool = 1;
+    this.cool = 1.5; // 刚发现玩家先给点反应时间，别立刻扑上来
     this.atkCd = {};
     this.atk = null;
     this.atkT = 0;
@@ -485,14 +485,26 @@ export class Monster {
       // 累趴了：站着喘气、流口水，等耐力回来
       case 'tired':
         this._stop(dt, 5);
-        this.tg.crouch = 0.35;
-        this.tg.headPitch = 0.3;
-        this.tg.jaw = 0.45;
-        this.tg.roll = Math.sin(this.stateT * 2.2) * 0.05;
+        this.tg.crouch = 0.42;
+        this.tg.headPitch = 0.45; // 头低着喘
+        this.tg.jaw = 0.5;
+        this.tg.roll = Math.sin(this.stateT * 2.2) * 0.06;
+        this.tg.tailLift = -0.25; // 尾巴耷拉
+        this.tg.wing = -0.15;
         this.stamina = Math.min(this.maxStamina, this.stamina + 7 * dt);
         this.tiredT -= dt;
         if (Math.random() < dt * 2.2) this.fx.drool(this._headTip(_v1));
-        if (this.stamina >= this.maxStamina * 0.45) this._setState('combat');
+        // 耐力回到一半才重新动，而且要重新"发现"玩家
+        if (this.stamina >= this.maxStamina * 0.45 && this.tiredT <= 0) {
+          const d = Math.hypot(hunter.pos.x - this.pos.x, hunter.pos.z - this.pos.z);
+          if (d > this.cfg.detect) {
+            this._setState('return');
+            this.emit('return');
+          } else {
+            this.noticeCd = 1.5;
+            this._setState('combat');
+          }
+        }
         break;
       // 饿了：走去最近的浆果丛
       case 'seek': {
@@ -582,7 +594,7 @@ export class Monster {
     this.stamina = Math.min(this.maxStamina, this.stamina + 5 * dt);
     if (this.stamina <= 0) {
       this.stamina = 0;
-      this.tiredT = 2.5;
+      this.tiredT = 3;
       this._setState('tired');
       this.emit('tired');
       return;
@@ -653,7 +665,7 @@ export class Monster {
       this.fx.ring(this._headTip(_v1), 0.5, 9 * this.S, 0.7, 0xffffff, 0.35);
     }
     if (this.stateT >= 1.7) {
-      this.cool = 0.3;
+      this.cool = 1.0; // 吼完喘一下再上
       this._setState('combat');
     }
   }
@@ -686,10 +698,10 @@ export class Monster {
       this._enrage();
       return;
     }
-    // 耐力耗尽：累趴下，站着流口水喘气
+    // 耐力耗尽：累趴下，站着流口水喘气，玩家可以放心输出
     if (this.stamina <= 0) {
       this.stamina = 0;
-      this.tiredT = 2.5;
+      this.tiredT = 3;
       this._setState('tired');
       this.emit('tired');
       return;
@@ -705,8 +717,10 @@ export class Monster {
           this._startAttack(a);
           return;
         }
+        // 没有合适的招式也别立刻再抽：喘口气再动
+        this.cool = 1.2;
       } else {
-        this.cool = 0.8; // 太累，只能喘口气
+        this.cool = 1.2; // 太累，只能喘口气
       }
     }
     const want = 3.4 * S;
@@ -856,10 +870,10 @@ export class Monster {
       }
     }
     if (t >= a.dur) {
-      // 越累，间隔越长
+      // 出招间隔：越累间隔越长；普通状态也留够喘息时间，别一直抽风
       const sRatio = clamp(this.stamina / this.maxStamina, 0, 1);
-      const base = this.enraged ? rand(0.2, 0.7) : rand(0.5, 1.3);
-      this.cool = base * (1 + (1 - sRatio) * 1.6);
+      const base = this.enraged ? rand(0.7, 1.3) : rand(1.3, 2.3);
+      this.cool = base * (1 + (1 - sRatio) * 1.2);
       this._setState('combat');
     }
   }
@@ -978,6 +992,12 @@ export class Monster {
     const bounced = sev && o.sharp !== undefined && o.sharp < need && !weak;
     if (bounced) dmg *= 0.55;
     if (this.state === 'topple' || this.state === 'sleep' || this.state === 'trapped') dmg *= 1.1;
+    // 疲惫：站都站不稳的怪兽挨打更疼（追打窗口）
+    if (this.state === 'tired') {
+      dmg *= 1.15;
+      // 一直打就能把它压住：每一下都延长疲惫窗口（最多 6 秒）
+      this.tiredT = Math.min(this.tiredT + 0.2, 4.5);
+    }
     this.hp -= dmg;
     this.rageAcc += dmg;
     this.flinchAcc += dmg;

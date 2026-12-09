@@ -172,6 +172,7 @@ body {
   letter-spacing: 1px;
 }
 .mstat-t.on { color: #ffb46a; }
+.mstat-t.tired { color: #ffd24a; font-weight: 600; }
 /* 铁匠铺 / 装备仓库里的锋利度小条 */
 .sharp-mini {
   display: inline-flex;
