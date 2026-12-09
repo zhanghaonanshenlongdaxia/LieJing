@@ -58,3 +58,6 @@ _mh_tools/changes.json
 # temp files from the release run
 _mh_tools/commit_msg.txt
 _mh_tools/collect_handles.ps1
+
+# AI ??????????? / ??? TapTap?
+videos/
