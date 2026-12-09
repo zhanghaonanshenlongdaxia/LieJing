@@ -19,6 +19,18 @@ export const ARENAS = [
   { id: 'D', x: -8, z: -150, r: 42, nest: true },
 ];
 
+// 野外食草点（浆果丛）：怪物饿了会走到这里进食
+export const FOOD_SPOTS = [
+  { x: 28, z: 108, r: 4 },
+  { x: 78, z: 46, r: 4 },
+  { x: -60, z: 26, r: 4.5 },
+  { x: -122, z: -34, r: 4.5 },
+  { x: 76, z: -66, r: 4 },
+  { x: -34, z: -124, r: 4.5 },
+  { x: 18, z: -160, r: 4 },
+  { x: -96, z: -104, r: 4 },
+];
+
 function baseH(x, z) {
   return (
     9 +

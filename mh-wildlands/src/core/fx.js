@@ -567,6 +567,25 @@ export class FX {
     });
   }
 
+  /** 口水：怪物疲惫时从嘴边滴下来（往下落的小水珠） */
+  drool(pos) {
+    this.emit({
+      pos,
+      count: 1,
+      dir: new THREE.Vector3(0, 0.1, 1),
+      spread: 0.12,
+      speed: [0.4, 0.8],
+      life: [0.9, 1.2],
+      size: [0.1, 0.14],
+      sizeEnd: 0.6,
+      color: 0xa8d8b0,
+      colorEnd: 0x7fb890,
+      alpha: 0.85,
+      gravity: -5.5,
+      drag: 0.1,
+    });
+  }
+
   shockSparks(pos, n = 20) {
     this.emit({
       pos,

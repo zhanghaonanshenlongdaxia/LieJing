@@ -272,6 +272,9 @@ const POSE = {
 
 const TRAIL_COLOR = { gs: 0xdfe9ff, ls: 0xfff2d8, db: 0x9fe8ff };
 const SPIRIT_COLOR = [0xfff2d8, 0xffffff, 0xffd24a, 0xff5a3c];
+// 太刀「开刃」：气刃等级 1/2/3 对应 青 / 黄 / 赤 三档，伤害倍率与刀光颜色
+const SHEATH_COLOR = [0xffffff, 0x6fb7ff, 0xffd24a, 0xff5a3c];
+const SHEATH_MUL = [1, 1.25, 1.5, 1.85];
 // 各品质档的特效颜色（与 hunterRig.js 的 WEAPON_LOOKS / ARMOR_LOOKS 对应）
 const GEAR_FX_COLOR = [0, 0xfff0d0, 0xd8f0c8, 0xffe0a0, 0xff9a4a, 0xc8a0ff];
 // 装备上的光尘（高档护甲身上飘的光点）按要求关掉；武器上的闪光也已全部关掉。想恢复改成 true。
@@ -403,6 +406,17 @@ export class Hunter {
     this.spirit = 0;
     this.spiritLv = 0;
     this.spiritTimer = 0;
+    this.sheatheMul = 1; // 太刀开刃斩的伤害倍率（按气刃等级）
+    this.sheatheColor = 0xffffff;
+    this.blocking = false; // 大剑格挡中
+    this._gsHold = 0; // 大剑特殊键按住时长（区分格挡 / 横扫斩）
+    this._gsHoldT = 0; // 大剑攻击键按住时长（区分普通劈砍 / 拖刀蓄力）
+    this.gsStage = 1; // 当前是第几段蓄力
+    this.gsStageT = 0; // 连段窗口计时
+    this._pendingCharge = 0; // 蓄力层数带进挥砍
+    this._dragHold = 0; // 双刀搓背蓄势时长
+    this._dragDir = 1; // 搓背方向：1 头到尾，-1 尾到头
+    this._dragReady = false;
     this.demon = false;
     this.walkPhase = 0;
     this.moveHits = 0;
@@ -457,6 +471,10 @@ export class Hunter {
     if (this.iframe > 0) this.iframe -= dt;
     if (this.invuln > 0) this.invuln -= dt;
     if (this.comboT > 0) this.comboT -= dt;
+    if (this.gsStageT > 0) {
+      this.gsStageT -= dt;
+      if (this.gsStageT <= 0) this.gsStage = 1; // 连段超时，从第一段重来
+    }
     if (this.rollEndT > 0) this.rollEndT -= dt;
     if (this.busyT > 0) this.busyT -= dt;
 
@@ -519,6 +537,18 @@ export class Hunter {
       case 'item':
         this._stItem(dt);
         break;
+      case 'block':
+        this._stBlock(dt);
+        break;
+      case 'gs_charge':
+        this._stGsCharge(dt);
+        break;
+      case 'gs_back':
+        this._stGsBack(dt);
+        break;
+      case 'drag':
+        this._stDrag(dt);
+        break;
       case 'carve':
         this._stCarve(dt);
         break;
@@ -536,6 +566,121 @@ export class Hunter {
   _regen(dt) {
     if (this.staminaDelay > 0) this.staminaDelay -= dt;
     else this.stamina = Math.min(this.maxStamina, this.stamina + 46 * dt);
+  }
+
+  // ---------------------------------------------------------------- 大剑格挡
+  _startBlock() {
+    if (this.state !== 'move') return;
+    this.state = 'block';
+    this.stateT = 0;
+    this.move = null;
+    this.blocking = true;
+    this._gsHold = 0;
+    this.input.consume('special');
+    this.audio.play('guard', { vol: 0.5, pitch: 0.8 });
+  }
+
+  // ---------------------------------------------------------------- 大剑蓄力（MH 式拖刀）
+  /** 进入第 stage 段蓄力：大剑拖在身后地上，人站定不动，但可以调整方向 */
+  _startGsCharge(stage) {
+    this.state = 'gs_charge';
+    this.stateT = 0;
+    this.move = null;
+    this.gsStage = stage;
+    this.chargeT = 0;
+    this.chargeLv = 0;
+    this.chargeDone = false;
+    this.gsChargeMax = stage >= 3 ? 3 : 2; // 前两段只能两层，第三段能三层
+    this._gsHoldT = 0;
+    this.fx.dust(this.pos, 4, 0.8);
+  }
+
+  _stGsCharge(dt) {
+    this.chargeT += dt;
+    // 蓄力时不能移动，但可以自由调整方向
+    this.vel.x = damp(this.vel.x, 0, 20, dt);
+    this.vel.z = damp(this.vel.z, 0, 20, dt);
+    this.yaw = dampAngle(this.yaw, this._aimYaw(), 10, dt);
+    const lv = Math.min(this.gsChargeMax, Math.floor(this.chargeT / 0.5) + 1);
+    if (lv > this.chargeLv) {
+      this.chargeLv = lv;
+      this.fx.light(this.bB, 0xfff0c0, 6 + lv * 3, 0.3);
+      this.fx.ring(this.bB, 0.2, 1.4 + lv * 0.3, 0.25, 0xfff0c0, 0.7);
+      this.audio.play('ui_ok', { vol: 0.45, pitch: 0.9 + lv * 0.15 });
+      this.emit('charge', lv);
+    }
+    if (Math.random() < dt * 8) this.fx.sparks(this.bB, null, 1, 0xffe0a0, 1.0);
+    // 松手出招
+    if (!this.input.down('attack')) {
+      const id = this.gsStage === 1 ? 'gs_seg1' : this.gsStage === 2 ? 'gs_seg2' : 'gs_true';
+      const lv = this.chargeLv;
+      this.chargeDone = true;
+      this._pendingCharge = lv;
+      this._startAttack(id, true);
+    } else if (this.stateT > 6) {
+      // 举太久就取消
+      this.state = 'move';
+      this.stateT = 0;
+    }
+  }
+
+  /** 一段砍完后撤一步（MH 的收招后撤），准备蓄下一段 */
+  _startGsBack(stage) {
+    this.state = 'gs_back';
+    this.stateT = 0;
+    this.move = null;
+    this.gsStage = stage; // 下一段是第几段
+    this.gsStageT = 4.5; // 连段窗口：超时没接就从头开始
+    this._gsBackYaw = this.yaw;
+    this.vel.x = -Math.sin(this.yaw) * 3.2;
+    this.vel.z = -Math.cos(this.yaw) * 3.2;
+    this.audio.play('land', { vol: 0.35, pitch: 1.2 });
+  }
+
+  _stGsBack(dt) {
+    this.vel.x = damp(this.vel.x, 0, 10, dt);
+    this.vel.z = damp(this.vel.z, 0, 10, dt);
+    if (this.stateT > 0.3) {
+      this.state = 'move';
+      this.stateT = 0;
+      // 玩家还按着攻击键就接着蓄下一段，否则等连段窗口过了再从头来
+      if (this.input.down('attack')) this._startGsCharge(this.gsStage);
+    }
+  }
+
+  _stBlock(dt) {
+    this.blocking = true;
+    // 格挡站着不动，慢慢耗耐力
+    this._useStamina(3 * dt, 0.2);
+    this.vel.x = damp(this.vel.x, 0, 18, dt);
+    this.vel.z = damp(this.vel.z, 0, 18, dt);
+    if (!this.input.down('special') || this.stamina <= 0 || this.stateT > 8) {
+      this.blocking = false;
+      this.state = 'move';
+      this.stateT = 0;
+      this.input.consume('special'); // 松手别顺手放一记横扫
+    }
+  }
+
+  // ---------------------------------------------------------------- 双刀搓背蓄势
+  _stDrag(dt) {
+    this.vel.x = damp(this.vel.x, 0, 16, dt);
+    this.vel.z = damp(this.vel.z, 0, 16, dt);
+    // 蓄势时方向可以继续改
+    if (this.wishLen > 0.3) {
+      this._dragDir = this.input.moveY < -0.25 ? -1 : 1;
+    }
+    if (!this.input.down('attack')) {
+      this._dragReady = false;
+      this.state = 'move';
+      this.stateT = 0;
+      this._startAttack(this._dragDir < 0 ? 'db_drag_tail' : 'db_drag_head');
+    } else if (this.stateT > 3) {
+      // 举太久就取消
+      this._dragReady = false;
+      this.state = 'move';
+      this.stateT = 0;
+    }
   }
 
   _aimYaw() {
@@ -602,6 +747,19 @@ export class Hunter {
     }
     if (type === 'gs' && kind === 'attack' && (this.sprinting || this.rollEndT > 0)) id = 'gs_tackle';
     if (type === 'ls' && kind === 'special' && this.rollEndT > 0) id = 'ls_foresight';
+    // 太刀「开刃」：气刃等级 ≥1 时，特殊键发动拔刀气刃斩（青/黄/赤三档），消耗一级气刃
+    if (type === 'ls' && kind === 'special' && this.rollEndT <= 0 && this.spiritLv >= 1) {
+      this.input.consume('special'); // 别让输入缓冲再触发一次普通气刃斩
+      this.sheatheMul = SHEATH_MUL[this.spiritLv];
+      this.sheatheColor = SHEATH_COLOR[this.spiritLv];
+      this.spiritLv = Math.max(0, this.spiritLv - 1);
+      this.spirit = Math.max(0, this.spirit - 1);
+      this.spiritTimer = 45;
+      this._refreshTrail();
+      this.emit('spirit', this.spiritLv);
+      this._startAttack('ls_sheathe');
+      return;
+    }
     const m = MOVES[id];
     if (m.spiritCost && this.spirit < m.spiritCost) {
       if (this.spirit < 1) this.emit('nogauge');
@@ -626,7 +784,7 @@ export class Hunter {
     this.emit('demon', on);
   }
 
-  _startAttack(id) {
+  _startAttack(id, keepCharge) {
     const m = MOVES[id];
     this.attackSeq = (this.attackSeq || 0) + 1;
     this.move = m;
@@ -634,8 +792,9 @@ export class Hunter {
     this.state = 'attack';
     this.stateT = 0;
     this.chargeT = 0;
-    this.chargeLv = 0;
-    this.chargeDone = false;
+    this.chargeLv = keepCharge ? this._pendingCharge || 0 : 0;
+    this._pendingCharge = 0;
+    this.chargeDone = keepCharge ? true : false;
     this.moveHits = 0;
     this.foresight = id === 'ls_foresight';
     this.spiritUpDone = false;
@@ -644,6 +803,13 @@ export class Hunter {
     this.rate = this.demon && this.weaponType === 'db' ? 1.38 : 1;
     this._useStamina(m.stamina * STAMINA_COST * (this.demon ? 0.6 : 1));
     if (m.spiritCost) this.spirit = Math.max(0, this.spirit - m.spiritCost);
+    if (id === 'ls_sheathe') {
+      // 开刃斩：刀光用气刃等级的颜色
+      this.trail.setColor(this.sheatheColor);
+      this.trail2.setColor(this.sheatheColor);
+      this.fx.ring(this.pos, 0.4, 2.6, 0.4, this.sheatheColor, 0.8);
+      this.fx.light(this.bB, this.sheatheColor, 10, 0.35);
+    }
     this.drawn = true;
     this.sprinting = false;
     this.emit('move', m);
@@ -655,6 +821,59 @@ export class Hunter {
     if (this.busyT > 0) {
       this.vel.x = damp(this.vel.x, 0, 14, dt);
       this.vel.z = damp(this.vel.z, 0, 14, dt);
+      return;
+    }
+    // ---- 大剑：按住攻击键 = 原地拖刀蓄力，松手砍出一段；打完撤一步再蓄下一段 ----
+    if (this.weaponType === 'gs' && this.state === 'move') {
+      if (inp.down('attack')) {
+        inp.consume('attack'); // 按住期间不让普通劈砍插队
+        this._gsHoldT += dt;
+        if (this._gsHoldT >= 0.15) {
+          this._startGsCharge(this.gsStage);
+          return;
+        }
+        return; // 按住但还没到 0.15 秒：继续等
+      }
+      if (this._gsHoldT > 0) {
+        this._gsHoldT = 0;
+        inp.consume('attack');
+        this.gsStage = 1; // 普通劈砍 = 连段中断
+        this._attackInput('attack', false);
+        return;
+      }
+      if (inp.buffered('attack')) {
+        inp.consume('attack');
+        this.gsStage = 1;
+        this._attackInput('attack', false);
+        return;
+      }
+    }
+    // ---- 大剑：按住特殊键 = 格挡，短按 = 横扫斩 ----
+    if (this.weaponType === 'gs') {
+      const sp = inp.down('special');
+      if (sp) {
+        this._gsHold += dt;
+        if (this._gsHold >= 0.18) {
+          this._startBlock();
+          return;
+        }
+      } else if (this._gsHold > 0) {
+        this._gsHold = 0;
+        inp.consume('special');
+        this._attackInput('special', false);
+        return;
+      }
+    }
+    // ---- 双刀：按住攻击键 + 摇杆方向 = 搓背（推着摇杆按攻击就进入搓背蓄势，松开发动）----
+    if (this.weaponType === 'db' && !this.demon && inp.buffered('attack') && this.wishLen > 0.35) {
+      inp.consume('attack');
+      this.state = 'drag';
+      this.stateT = 0;
+      this.move = null;
+      this._dragReady = true;
+      // 摇杆往前推 = 从头到尾（下拉），往后拉 = 从尾到头（上撩）
+      this._dragDir = inp.moveY < -0.25 ? -1 : 1;
+      this.audio.play('ui_ok', { vol: 0.4, pitch: 0.8 });
       return;
     }
     if (this._tryActions(false)) return;
@@ -675,7 +894,7 @@ export class Hunter {
   }
 
   _stAttack(dt) {
-    const m = this.move;
+    let m = this.move;
     let adv = dt * this.rate;
     // 蓄力
     if (m.charge && !this.chargeDone && this.moveT >= m.chargeT1) {
@@ -741,9 +960,18 @@ export class Hunter {
     this.comboT = 0.4;
     this.spiritUpDone = false;
     this.foresight = false;
+    const ended = this.move ? this.move.id : null;
     this.move = null;
     this.state = 'move';
     this.stateT = 0;
+    this.sheatheMul = 1;
+    this._refreshTrail();
+    // 大剑三段：砍完一段就撤一步，准备蓄下一段
+    if (ended === 'gs_seg1') {
+      this._startGsBack(2);
+    } else if (ended === 'gs_seg2') {
+      this._startGsBack(3);
+    }
   }
 
   _startRoll() {
@@ -917,6 +1145,45 @@ export class Hunter {
     let d = dmg * this.defMul;
     const armored = this.armorActive;
     if (armored) d *= 0.7;
+    // 大剑格挡：伤害大幅减免，但要吃耐力、而且会掉锋利度
+    if (this.blocking && this.state === 'block') {
+      d *= 0.25;
+      this._useStamina(16, 0.5);
+      this.sharp = Math.max(0, this.sharp - 6); // 格挡掉锋利度
+      this.fx.sparks(this.pos.clone().setY(this.pos.y + 1.2), null, 12, 0xfff0c0, 2.4);
+      this.audio.play('guard', { vol: 0.9 });
+      this.emit('blocked', { dmg: d });
+      if (this.stamina <= 0) {
+        // 耐力见底：格挡被破
+        this.blocking = false;
+        this.state = 'hit';
+        this.stateT = 0;
+        this.push.multiplyScalar(1.4);
+        this.hp -= d;
+        this.emit('hurt', { dmg: d, knock, element });
+        if (this.hp <= 0) {
+          this.hp = 0;
+          this.state = 'faint';
+          this.stateT = 0;
+          this.audio.play('player_down', { vol: 0.9 });
+          this.emit('faint');
+          return 'faint';
+        }
+        return 'hit';
+      }
+      this.hp -= d;
+      this.healPool = 0;
+      this.emit('hurt', { dmg: d, knock, element });
+      if (this.hp <= 0) {
+        this.hp = 0;
+        this.state = 'faint';
+        this.stateT = 0;
+        this.audio.play('player_down', { vol: 0.9 });
+        this.emit('faint');
+        return 'faint';
+      }
+      return 'armor'; // 挡下了，不打断动作
+    }
     this.hp -= d;
     this.healPool = 0;
     const dx = this.pos.x - from.x;
@@ -1104,6 +1371,70 @@ export class Hunter {
         this._rollPose(s);
         stiff = 34;
         break;
+      case 'gs_charge': {
+        // 大剑拖刀蓄力：大剑斜拖在身后地上，人站定、身体后压
+        copySpec(s, READY.gs);
+        s.hips = [0, 0.8, -0.16];
+        s.hipsR = [0.22, 0.06, 0];
+        s.spine = [0.14, 0.04, 0];
+        s.chest = [0.16, 0.06, 0];
+        s.neck = [0.12, -0.12, 0];
+        s.head = [0.1, -0.18, 0];
+        s.footL = [-0.18, 0.09, 0.3];
+        s.footR = [0.2, 0.09, -0.34];
+        s.handL = [-0.08, 0.62, -0.44];
+        s.handR = [0.14, 0.58, -0.42];
+        s.wpn = { p: [-0.02, 0.42, -0.52], dir: [-0.12, -0.42, 0.9], edge: [0, -1, 0] };
+        s.grip = 0;
+        // 蓄力时刀尖在地上刮出火花
+        stiff = 26;
+        break;
+      }
+      case 'gs_back': {
+        // 砍完撤一步
+        copySpec(s, READY.gs);
+        s.hips = [0, 0.82, -0.1];
+        s.hipsR = [0.2, 0.08, 0];
+        s.spine = [0.1, 0.04, 0];
+        s.chest = [0.12, 0.04, 0];
+        s.handL = [-0.08, 1.0, 0.2];
+        s.handR = [0.16, 0.98, 0.16];
+        s.wpn = { p: [0.1, 1.05, 0.24], dir: [0.2, 0.2, 0.95], edge: [0, -1, 0] };
+        stiff = 28;
+        break;
+      }
+      case 'block': {
+        // 大剑格挡：双手把大剑横在身前
+        copySpec(s, READY.gs);
+        s.hips = [0, 0.8, 0.06];
+        s.hipsR = [0.16, 0.1, 0];
+        s.spine = [0.1, 0.06, 0];
+        s.chest = [0.12, 0.08, 0];
+        s.neck = [0.08, -0.1, 0];
+        s.head = [0.06, -0.16, 0];
+        s.handL = [-0.1, 1.16, 0.34];
+        s.handR = [0.16, 1.12, 0.24];
+        s.wpn = { p: [0.04, 1.18, 0.3], dir: [0.05, 0.42, 0.9], edge: [0, -1, 0] };
+        s.grip = 0;
+        stiff = 30;
+        break;
+      }
+      case 'drag': {
+        // 双刀搓背蓄势：双刀反握、往后拖
+        copySpec(s, READY.db);
+        s.hips = [0, 0.82, -0.06];
+        s.hipsR = [-0.2, 0.05, 0];
+        s.spine = [-0.08, 0.1, 0];
+        s.chest = [-0.06, 0.14, 0];
+        s.neck = [0.05, -0.12, 0];
+        s.head = [0.02, -0.2, 0];
+        s.handL = [-0.2, 1.16, -0.16];
+        s.handR = [0.22, 1.12, -0.1];
+        s.wpn = { p: [0.22, 1.12, -0.16], dir: [0.1, -0.2, 0.97], edge: [0, -1, 0] };
+        s.wpn2 = { p: [-0.2, 1.14, -0.12], dir: [-0.1, -0.2, 0.97], edge: [0, -1, 0] };
+        stiff = 30;
+        break;
+      }
       case 'hit':
         copySpec(s, POSE.hit);
         stiff = 26;

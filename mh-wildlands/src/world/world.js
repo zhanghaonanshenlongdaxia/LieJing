@@ -1,6 +1,6 @@
 // 世界总装：地形 + 天空 + 植被 + 水体 + 营地 + 碰撞与查询
 import * as THREE from 'three';
-import { Terrain, makeDetailTexture, WATER_Y, LAKE, PLAY_RADIUS, ARENAS, CAMP, HALF } from './terrain.js';
+import { Terrain, makeDetailTexture, WATER_Y, LAKE, PLAY_RADIUS, ARENAS, CAMP, HALF, FOOD_SPOTS } from './terrain.js';
 import { Sky } from './sky.js';
 import { Flora } from './flora.js';
 import { Camp } from './camp.js';
@@ -154,6 +154,7 @@ export class World {
     this.scene = scene;
     this.terrain = new Terrain();
     this.arenas = ARENAS;
+    this.foodSpots = FOOD_SPOTS; // 浆果丛：怪物饿了去这儿吃
     this.campPos = CAMP;
 
     const mat = makeGroundMaterial();

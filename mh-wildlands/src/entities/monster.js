@@ -284,6 +284,15 @@ export class Monster {
     this.wanderTarget = null;
     this.noticeCd = 0; // 脱战回家后，短时间内不再"又发现你"（否则会原地反复吼叫）
     this.lastNoticeAt = -99; // 上一次弹"发现了你"提示的时间
+    // 耐力：攻击会消耗，耐力越低攻击越少，耗尽就累得站着流口水
+    this.maxStamina = this.cfg.stamina || 100;
+    this.stamina = this.maxStamina;
+    this.tiredT = 0;
+    // 饱食度：随时间下降，饿了就去找食草点
+    this.hunger = 0;
+    this.hungerRate = this.cfg.hungerRate || 0.006;
+    this.foodTarget = null;
+    this.feedingT = 0;
     this.zzzT = 0;
     this.hitstopT = 0;
     this.time = 0;
@@ -360,6 +369,20 @@ export class Monster {
     }
     this.rageAcc = Math.max(0, this.rageAcc - dt * this.maxHp * 0.006);
     this.flinchAcc = Math.max(0, this.flinchAcc - dt * this.maxHp * 0.02);
+    // 饱食度随时间下降；饿了就去找浆果丛
+    if (this.state !== 'dead' && this.state !== 'captured' && this.state !== 'feed') {
+      this.hunger = Math.min(1, this.hunger + this.hungerRate * dt);
+    }
+    if (this.hunger >= 1 && (this.state === 'idle' || this.state === 'return')) {
+      const spot = this._nearestFood();
+      if (spot) {
+        this.foodTarget = spot;
+        this._setState('seek');
+        this.emit('seekFood', spot);
+      } else {
+        this.hunger = 0.8; // 没吃的就饿着
+      }
+    }
     if (this.noticeCd > 0) this.noticeCd -= dt;
     for (const k in this.atkCd) if (this.atkCd[k] > 0) this.atkCd[k] -= dt;
 
@@ -459,6 +482,49 @@ export class Monster {
           this.emit('sleep');
         });
         break;
+      // 累趴了：站着喘气、流口水，等耐力回来
+      case 'tired':
+        this._stop(dt, 5);
+        this.tg.crouch = 0.35;
+        this.tg.headPitch = 0.3;
+        this.tg.jaw = 0.45;
+        this.tg.roll = Math.sin(this.stateT * 2.2) * 0.05;
+        this.stamina = Math.min(this.maxStamina, this.stamina + 7 * dt);
+        this.tiredT -= dt;
+        if (Math.random() < dt * 2.2) this.fx.drool(this._headTip(_v1));
+        if (this.stamina >= this.maxStamina * 0.45) this._setState('combat');
+        break;
+      // 饿了：走去最近的浆果丛
+      case 'seek': {
+        const t = this.foodTarget;
+        if (!t) {
+          this._setState('idle');
+          break;
+        }
+        this._stTravel(dt, t.x, t.z, this.cfg.walk * 0.85, () => {
+          this.feedingT = 0;
+          this._setState('feed');
+        });
+        this.tg.headPitch = 0.2;
+        break;
+      }
+      // 进食：回耐力、消饱食度
+      case 'feed': {
+        this._stop(dt, 5);
+        this.tg.crouch = 0.55;
+        this.tg.headPitch = 0.6;
+        this.tg.jaw = 0.3 + Math.abs(Math.sin(this.stateT * 6)) * 0.4;
+        this.feedingT += dt;
+        this.stamina = Math.min(this.maxStamina, this.stamina + this.maxStamina * 0.5 * dt);
+        this.hunger = Math.max(0, this.hunger - dt * 0.5);
+        if (Math.random() < dt * 2) this.fx.drool(this._headTip(_v1));
+        if (this.feedingT > 4) {
+          this.hunger = 0;
+          this.foodTarget = null;
+          this._setState('return');
+        }
+        break;
+      }
       case 'return':
         this._stTravel(dt, this.home.x, this.home.z, 9, () => this._setState('idle'));
         this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.012 * dt);
@@ -512,6 +578,15 @@ export class Monster {
   // ---------------------------------------------------------------- 状态
   _stIdle(dt, c) {
     const cfg = this.cfg;
+    // 待机时慢慢回耐力
+    this.stamina = Math.min(this.maxStamina, this.stamina + 5 * dt);
+    if (this.stamina <= 0) {
+      this.stamina = 0;
+      this.tiredT = 2.5;
+      this._setState('tired');
+      this.emit('tired');
+      return;
+    }
     if (c.hunterOk && !c.hunterInCamp && c.dist < cfg.detect) {
       this._notice(true);
       return;
@@ -611,12 +686,27 @@ export class Monster {
       this._enrage();
       return;
     }
+    // 耐力耗尽：累趴下，站着流口水喘气
+    if (this.stamina <= 0) {
+      this.stamina = 0;
+      this.tiredT = 2.5;
+      this._setState('tired');
+      this.emit('tired');
+      return;
+    }
     this.cool -= dt;
     if (this.cool <= 0) {
-      const a = this._chooseAttack(dist, ang);
-      if (a) {
-        this._startAttack(a);
-        return;
+      // 耐力越低，出招间隔越长（越累打得越慢）
+      const sRatio = this.stamina / this.maxStamina;
+      const cost = this._atkCost();
+      if (sRatio > 0.18 || cost <= 0) {
+        const a = this._chooseAttack(dist, ang);
+        if (a) {
+          this._startAttack(a);
+          return;
+        }
+      } else {
+        this.cool = 0.8; // 太累，只能喘口气
       }
     }
     const want = 3.4 * S;
@@ -669,6 +759,28 @@ export class Monster {
     return weightedPick(list, (a) => a.w * (this.enraged && a.id !== 'fireBreath' ? 1.2 : 1));
   }
 
+  /** 这一招要花多少耐力：越重的招式越费劲 */
+  _atkCost(a) {
+    if (!a) return 0;
+    const base = a.stam !== undefined ? a.stam : 6 + a.dur * 5;
+    return base * this.S;
+  }
+
+  /** 最近的浆果丛 */
+  _nearestFood() {
+    const spots = (this.world && this.world.foodSpots) || [];
+    let best = null;
+    let bd = Infinity;
+    for (const s of spots) {
+      const d = Math.hypot(s.x - this.pos.x, s.z - this.pos.z);
+      if (d < bd) {
+        bd = d;
+        best = s;
+      }
+    }
+    return best;
+  }
+
   _startAttack(a) {
     this.state = 'attack';
     this.stateT = 0;
@@ -677,6 +789,8 @@ export class Monster {
     this.atkSfx = 0;
     this.atkFx = 0;
     this.atkSpawn = 0;
+    // 出招消耗耐力
+    this.stamina = Math.max(0, this.stamina - this._atkCost(a));
     for (const h of a.hits) {
       h.done = false;
       h.cd = 0;
@@ -742,7 +856,10 @@ export class Monster {
       }
     }
     if (t >= a.dur) {
-      this.cool = this.enraged ? rand(0.2, 0.7) : rand(0.5, 1.3);
+      // 越累，间隔越长
+      const sRatio = clamp(this.stamina / this.maxStamina, 0, 1);
+      const base = this.enraged ? rand(0.2, 0.7) : rand(0.5, 1.3);
+      this.cool = base * (1 + (1 - sRatio) * 1.6);
       this._setState('combat');
     }
   }

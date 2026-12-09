@@ -50,11 +50,13 @@ export class HUD {
         <div class="bar st"><i></i></div>
         <div class="bar sharp"><div class="segs"></div><div class="used"></div><div class="cur"></div></div>
         <div class="bar spirit"><i></i><span class="spirit-lv"></span></div>
+        <div class="charge-lv"></div>
         <div class="wpn-name"></div>
       </div>
       <div class="monster-bar" style="opacity:0">
         <div class="nm"></div>
         <div class="bar"><b></b><i></i></div>
+        <div class="mstat"><div class="bar mstam"><i></i></div><span class="mstat-t"></span></div>
       </div>
       <div class="hud-tr">
         <div class="timer">00:00</div>
@@ -87,6 +89,9 @@ export class HUD {
       spirit: q('.bar.spirit'),
       spiritFill: q('.bar.spirit > i'),
       spiritLv: q('.spirit-lv'),
+      chargeLv: q('.charge-lv'),
+      mstam: q('.monster-bar .mstam > i'),
+      mstatT: q('.monster-bar .mstat-t'),
       wpn: q('.wpn-name'),
       mbar: q('.monster-bar'),
       mname: q('.monster-bar .nm'),
@@ -761,10 +766,17 @@ export class HUD {
     if (c.weaponType === 'ls') {
       set('spirit', c.spirit.toFixed(2), () => (e.spiritFill.style.transform = `scaleX(${clamp(c.spirit / 3, 0, 1)})`));
       set('spiritLv', c.spiritLv, (v) => {
-        e.spiritLv.textContent = v > 0 ? `练气 ${'◆'.repeat(v)}` : '';
-        e.spiritFill.style.background = ['#fff2d8', '#ffffff', '#ffd24a', '#ff5a3c'][v];
+        e.spiritLv.textContent = v > 0 ? `气刃 ${'◆'.repeat(v)}` : '';
+        // 气刃三色：青 / 黄 / 赤
+        e.spiritFill.style.background = ['#fff2d8', '#6fb7ff', '#ffd24a', '#ff5a3c'][v];
       });
     }
+    // 大剑蓄力段数
+    set('chargeLv', `${c.chargeLv || 0}|${c.chargeStage || 1}`, (v) => {
+      const [lv, st] = v.split('|');
+      e.chargeLv.textContent = lv > 0 ? `第${st}段 蓄力 ${'●'.repeat(lv)}` : '';
+      e.chargeLv.classList.toggle('max', lv >= 3);
+    });
     set('wpn', `${c.weaponName}|${c.demon}`, () => {
       e.wpn.innerHTML = `<em>${c.weaponName}</em>${c.demon ? '<span class="demon-tag">鬼人化</span>' : ''}`;
     });
@@ -801,6 +813,17 @@ export class HUD {
       set('mHp', r.toFixed(3), () => {
         e.mfill.style.transform = `scaleX(${r})`;
         e.mlag.style.transform = `scaleX(${r})`;
+      });
+      // 怪物耐力 + 状态（疲惫 / 觅食 / 饥饿）
+      const sr = clamp((m.stamina || 0) / (m.maxStamina || 1), 0, 1);
+      set('mStam', sr.toFixed(3), () => {
+        e.mstam.style.transform = `scaleX(${sr})`;
+        e.mstam.parentElement.classList.toggle('low', sr < 0.3);
+      });
+      set('mStat', `${m.tired}|${m.feeding}|${(m.hunger || 0).toFixed(2)}`, () => {
+        const tag = m.tired ? '疲惫' : m.feeding ? '觅食' : m.hunger > 0.7 ? '饥饿' : '';
+        e.mstatT.textContent = tag;
+        e.mstatT.className = `mstat-t${tag ? ' on' : ''}`;
       });
     }
     // 准星

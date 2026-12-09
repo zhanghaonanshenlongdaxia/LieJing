@@ -255,6 +255,113 @@ const GS_TRUE = {
   combo: {},
 };
 
+// 太刀「开刃」：拔刀气刃斩。伤害与刀光颜色随气刃等级（1 青 / 2 黄 / 3 赤）变化，
+// 由 hunter 里的 SHEATH_MUL / SHEATH_COLOR 决定；这里只负责动作与基础伤害。
+const LS_SHEATHE = {
+  id: 'ls_sheathe',
+  name: '开刃斩',
+  segs: [
+    { t0: 0, t1: 0.16, ease: 'out', arc: A(25, 95, 30, 6, 0.42, 0.5, C, [0.1, 1.24, 0.02]) },
+    { t0: 0.16, t1: 0.3, ease: 'in', arc: A(95, -95, 6, -4, 0.5, 0.62, [0.1, 1.24, 0.02], [-0.02, 1.16, 0.12], { edge: [0, -1, 0] }) },
+    { t0: 0.3, t1: 0.42, ease: 'out', arc: A(-95, -20, -4, 2, 0.62, 0.5, [-0.02, 1.16, 0.12], [0.06, 1.22, 0.04]) },
+    rest({ arc: A(-20, -20, 2, 2, 0.5, 0.5, [0.06, 1.22, 0.04]) }, 0.42, 0.6),
+  ],
+  dur: 0.72,
+  nextAt: 0.42,
+  cancelAt: 0.48,
+  track: 0.2,
+  motion: [[0.12, 0.3, 1.1]],
+  stamina: 10,
+  spiritCost: 1,
+  hits: [{ t0: 0.16, t1: 0.3, mv: 40, hitstop: 0.1, shake: 0.4, spirit: true }],
+  sfx: [[0.14, 'swing_heavy']],
+  combo: { attack: 'ls2', special: 'ls_sheathe' },
+};
+
+// 双刀「搓背」：按住攻击键蓄势，松开时按摇杆方向选从头到尾（下拉）还是从尾到头（上撩）。
+const DB_DRAG_HEAD = {
+  id: 'db_drag_head',
+  name: '搓背·头到尾',
+  segs: [
+    { t0: 0, t1: 0.18, ease: 'out', arc: A(60, 95, 55, 20, 0.44, 0.5, [0.1, 1.24, 0.02]) },
+    { t0: 0.18, t1: 0.34, ease: 'in', arc: A(95, -20, 20, -30, 0.5, 0.62, [0.1, 1.24, 0.02], [-0.02, 1.14, 0.14]) },
+    { t0: 0.34, t1: 0.48, ease: 'out', arc: A(-20, -70, -30, -55, 0.62, 0.5, [-0.02, 1.14, 0.14], [0.04, 1.2, 0.06]) },
+    rest({ arc: A(-70, -70, -55, -55, 0.5, 0.5, [0.04, 1.2, 0.06]) }, 0.48, 0.66),
+  ],
+  dur: 0.78,
+  nextAt: 0.48,
+  cancelAt: 0.54,
+  track: 0.16,
+  motion: [[0.1, 0.34, 1.3]],
+  stamina: 12,
+  hits: [{ t0: 0.18, t1: 0.34, mv: 46, hitstop: 0.1, shake: 0.45, heavy: true }],
+  sfx: [[0.16, 'swing_heavy']],
+  combo: { attack: 'db1', special: 'dbDemon' },
+};
+
+const DB_DRAG_TAIL = {
+  id: 'db_drag_tail',
+  name: '搓背·尾到头',
+  segs: [
+    { t0: 0, t1: 0.18, ease: 'out', arc: A(-60, -95, -40, -12, 0.44, 0.5, [0.1, 1.24, 0.02]) },
+    { t0: 0.18, t1: 0.34, ease: 'in', arc: A(-95, 25, -12, 34, 0.5, 0.62, [0.1, 1.24, 0.02], [-0.02, 1.14, 0.14]) },
+    { t0: 0.34, t1: 0.48, ease: 'out', arc: A(25, 70, 34, 52, 0.62, 0.5, [-0.02, 1.14, 0.14], [0.04, 1.2, 0.06]) },
+    rest({ arc: A(70, 70, 52, 52, 0.5, 0.5, [0.04, 1.2, 0.06]) }, 0.48, 0.66),
+  ],
+  dur: 0.78,
+  nextAt: 0.48,
+  cancelAt: 0.54,
+  track: 0.16,
+  motion: [[0.1, 0.34, 1.3]],
+  stamina: 12,
+  hits: [{ t0: 0.18, t1: 0.34, mv: 46, hitstop: 0.1, shake: 0.45, heavy: true }],
+  sfx: [[0.16, 'swing_heavy']],
+  combo: { attack: 'db1', special: 'dbDemon' },
+};
+
+// 大剑三段蓄力斩：按住攻击键把大剑拖在身后地上蓄力，松手砍出一段。
+// 第 1、2 段最多蓄 2 层，第 3 段（真·蓄力斩）能蓄 3 层。
+// hits[].mv 按蓄力层数取值（0 起算），层数越高伤害越高。
+const GS_SEG1 = {
+  id: 'gs_seg1',
+  name: '蓄力斩·一段',
+  segs: [
+    { t0: 0, t1: 0.18, ease: 'out', arc: A(-18, -30, -38, -26, 0.5, 0.52, [-0.08, 0.5, -0.45], [-0.04, 0.7, -0.3]) },
+    { t0: 0.18, t1: 0.36, ease: 'in', arc: A(-30, 96, -26, 52, 0.52, 0.6, [-0.04, 0.7, -0.3], [0.04, 1.26, 0.1]) },
+    { t0: 0.36, t1: 0.5, ease: 'out', arc: A(96, 120, 52, 20, 0.6, 0.54, [0.04, 1.26, 0.1], [0.04, 1.18, 0.14], { edge: [0, -1, 0] }) },
+    rest({ arc: A(120, 120, 20, 20, 0.54, 0.54, [0.04, 1.18, 0.14]) }, 0.5, 0.74),
+  ],
+  dur: 0.92,
+  nextAt: 0.72,
+  cancelAt: 0.78,
+  track: 0.3,
+  motion: [[0.16, 0.36, 1.5]],
+  stamina: 22,
+  hits: [{ t0: 0.18, t1: 0.36, mv: [0, 66, 104], hitstop: [0.1, 0.12, 0.15], shake: [0.3, 0.4, 0.55], heavy: true }],
+  sfx: [[0.16, 'swing_heavy']],
+  combo: { attack: 'gs_seg2', special: 'gs_sweep' },
+};
+
+const GS_SEG2 = {
+  id: 'gs_seg2',
+  name: '蓄力斩·二段',
+  segs: [
+    { t0: 0, t1: 0.16, ease: 'out', arc: A(24, 40, 34, 20, 0.5, 0.52, [0.06, 1.2, -0.1], [0.04, 1.3, 0.02]) },
+    { t0: 0.16, t1: 0.34, ease: 'in', arc: A(40, -96, 20, 44, 0.52, 0.62, [0.04, 1.3, 0.02], [-0.04, 1.1, 0.24]) },
+    { t0: 0.34, t1: 0.48, ease: 'out', arc: A(-96, -116, 44, 12, 0.62, 0.54, [-0.04, 1.1, 0.24], [-0.02, 1.06, 0.3], { edge: [0, -1, 0] }) },
+    rest({ arc: A(-116, -116, 12, 12, 0.54, 0.54, [-0.02, 1.06, 0.3]) }, 0.48, 0.72),
+  ],
+  dur: 0.9,
+  nextAt: 0.7,
+  cancelAt: 0.76,
+  track: 0.28,
+  motion: [[0.14, 0.34, 1.4]],
+  stamina: 24,
+  hits: [{ t0: 0.16, t1: 0.34, mv: [0, 92, 138], hitstop: [0.11, 0.13, 0.16], shake: [0.35, 0.45, 0.6], heavy: true }],
+  sfx: [[0.14, 'swing_heavy']],
+  combo: { attack: 'gs_true', special: 'gs_sweep' },
+};
+
 const TACKLE_SPEC = {
   hips: [-0.04, 0.74, 0.14],
   hipsR: [0.55, -0.4, 0],
@@ -659,6 +766,8 @@ export const MOVES = {
   gs_sweep: GS_SWEEP,
   gs_rising: GS_RISING,
   gs_true: GS_TRUE,
+  gs_seg1: GS_SEG1,
+  gs_seg2: GS_SEG2,
   gs_tackle: GS_TACKLE,
   ls1: LS1,
   ls2: LS2,
@@ -668,6 +777,9 @@ export const MOVES = {
   sp2: SP2,
   sp3: SP3,
   ls_foresight: LS_FORESIGHT,
+  ls_sheathe: LS_SHEATHE,
+  db_drag_head: DB_DRAG_HEAD,
+  db_drag_tail: DB_DRAG_TAIL,
   db1: DB1,
   db2: DB2,
   db3: DB3,

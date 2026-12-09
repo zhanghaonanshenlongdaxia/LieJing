@@ -142,6 +142,36 @@ body {
 .bar.sharp.low {
   box-shadow: 0 0 0 1px #d9534f;
 }
+/* 大剑蓄力段数 */
+.charge-lv {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #ffd24a;
+  letter-spacing: 1px;
+  text-shadow: 0 1px 2px #000;
+  min-height: 14px;
+}
+.charge-lv.max { color: #ff7a3a; font-weight: 600; }
+/* 怪物耐力条与状态 */
+.mstat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+}
+.mstat .bar.mstam {
+  height: 5px;
+  width: 120px;
+  margin-bottom: 0;
+}
+.mstat .bar.mstam > i { background: linear-gradient(#b8e07a, #6fa83a); }
+.mstat .bar.mstam.low > i { background: linear-gradient(#f0a06a, #c9502f); }
+.mstat-t {
+  font-size: 11px;
+  color: #9aa0aa;
+  letter-spacing: 1px;
+}
+.mstat-t.on { color: #ffb46a; }
 /* 铁匠铺 / 装备仓库里的锋利度小条 */
 .sharp-mini {
   display: inline-flex;
