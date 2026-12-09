@@ -511,7 +511,7 @@ class Game {
     const host = document.createElement('div');
     host.className = 'gear-preview';
     document.getElementById('ui').appendChild(host);
-    this.preview = new GearPreview(host, this.mobile ? { width: 240, height: 150 } : {});
+    this.preview = new GearPreview(host, this.mobile ? { width: 300, height: 330 } : {});
     this.preview.setGear(s.weapon, s.tier[s.weapon], s.armor);
     // 预览某一件（哪怕还没锻造、买不起）：只改右侧 3D，不动存档
     const refresh = (pv) => {

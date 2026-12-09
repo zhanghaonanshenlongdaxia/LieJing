@@ -1203,21 +1203,49 @@ body.mobile .hud-bl { display: none; }  /* 左下角是摇杆；操作提示在�
 body.mobile .hud-br { display: none; }
 /* 铁匠铺 / 装备仓库：手机上改成"预览在上、列表在下"，不再互相重叠 */
 body.mobile .menu.smithy { align-items: flex-end; }
+/* 铁匠铺 / 装备仓库：手机上改成"人物展示在左、列表在右" */
+body.mobile .menu.smithy {
+  align-items: stretch;
+  justify-content: flex-end;
+}
 body.mobile .menu.smithy .panel {
-  width: 96vw;
-  max-height: calc(100vh - 190px - env(safe-area-inset-top));
-  margin-bottom: 4px;
+  position: relative;
+  width: 57vw;
+  max-height: 94vh;
+  margin: 3vh 2vw 3vh 0;
+  overflow: auto;
+  padding: 46px 12px 12px; /* 顶部留出"返回"按钮的位置 */
+}
+body.mobile .menu.smithy .panel h2 {
+  padding-right: 8px;
+  font-size: 18px;
 }
 body.mobile .gear-preview {
-  left: 50%;
-  top: calc(6px + env(safe-area-inset-top));
+  left: 2vw;
+  top: calc(4vh + env(safe-area-inset-top));
   right: auto;
   bottom: auto;
-  transform: translateX(-50%);
-  padding: 6px 6px 2px;
+  transform: none;
+  width: 38vw;
+  padding: 6px;
   pointer-events: auto;
 }
+body.mobile .gear-preview canvas {
+  width: 100% !important;
+  height: auto !important;
+}
 body.mobile .gear-preview .cap { font-size: 11px; margin-top: 2px; }
+/* 返回按钮：挪到列表右上角（避开屏幕右上角的"设置"键） */
+body.mobile .menu.smithy .panel > .center.mt:last-child {
+  position: absolute;
+  top: 50px;
+  right: 10px;
+  margin: 0;
+}
+body.mobile .menu.smithy .panel > .center.mt:last-child .btn {
+  min-height: 36px;
+  padding: 6px 16px;
+}
 body.mobile .monster-bar { top: calc(10px + env(safe-area-inset-top)); width: 300px; }
 body.mobile .panel { max-width: 94vw; max-height: 94vh; overflow: auto; -webkit-overflow-scrolling: touch; padding: 16px 14px; }
 body.mobile .btn, body.mobile .tab { min-height: 44px; }
