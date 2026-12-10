@@ -615,17 +615,20 @@ export class Hunter {
     const tv = this.wishLen * GS_CHARGE_SPEED;
     this.vel.x = damp(this.vel.x, this.wishX * tv, 10, dt);
     this.vel.z = damp(this.vel.z, this.wishZ * tv, 10, dt);
-    // 朝向：推摇杆就朝移动方向，锁着怪又不动摇杆就朝怪（_aimYaw 已经处理了这两种）
-    this.yaw = dampAngle(this.yaw, this._aimYaw(), 10, dt);
+    // 转向：推了摇杆就跟着摇杆转（推得轻也算），完全不动摇杆才朝锁定目标
+    const face = this.wishLen > 0.12 ? Math.atan2(this.wishX, this.wishZ) : this._aimYaw();
+    this.yaw = dampAngle(this.yaw, face, 13, dt);
     const lv = Math.min(this.gsChargeMax, Math.floor(this.chargeT / 0.5) + 1);
     if (lv > this.chargeLv) {
       this.chargeLv = lv;
+      // 举剑蓄力：能量环围在人身周（不是刀尖在地上刮）
       this.fx.light(this.bB, 0xfff0c0, 6 + lv * 3, 0.3);
-      this.fx.ring(this.bB, 0.2, 1.4 + lv * 0.3, 0.25, 0xfff0c0, 0.7);
+      this.fx.ring(this.pos.clone().setY(this.pos.y + 1.1), 0.25, 1.6 + lv * 0.35, 0.28, 0xfff0c0, 0.75);
       this.audio.play('ui_ok', { vol: 0.45, pitch: 0.9 + lv * 0.15 });
       this.emit('charge', lv);
     }
-    if (Math.random() < dt * 8) this.fx.sparks(this.bB, null, 1, 0xffe0a0, 1.0);
+    // 剑身聚能：刃口有一点火星
+    if (Math.random() < dt * 6) this.fx.sparks(this.bB, null, 1, 0xffe0a0, 0.8);
     // 松手出招
     if (!this.input.down('attack')) {
       const id = this.gsStage === 1 ? 'gs_seg1' : this.gsStage === 2 ? 'gs_seg2' : 'gs_true';
@@ -1389,27 +1392,58 @@ export class Hunter {
         stiff = 34;
         break;
       case 'gs_charge': {
-        // 大剑拖刀蓄力：大剑斜拖在身后地上；上身保持拖刀姿势，腿脚跟着移动走
+        // 大剑「举剑」蓄力（怪猎式）：剑举到肩后，蓄得越高举得越高、人后仰得越多，
+        // 松手后整把抡下来砸地。段数越大 / 蓄力层数越高，幅度越大。
+        const st = Math.min(3, this.gsStage || 1);
+        const lv = Math.min(3, this.chargeLv || 0);
+        // 幅度：段数占七成、蓄力层数占三成 —— 段越高举得越高，蓄得越满举得也越高
+        const c = ((st - 1) / 2) * 0.7 + (lv / 3) * 0.3;
+        const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+        // 走路循环：蓄力时也能走，脚步要明显
         this._locoPose(s, dt);
         const fl = s.footL.slice();
         const fr = s.footR.slice();
+        const walking = Math.hypot(this.vel.x, this.vel.z) > 0.6;
         copySpec(s, READY.gs);
-        // 脚保留走路循环的结果（不是奔跑速度，蓄力走得很慢）
-        s.footL = fl;
-        s.footR = fr;
-        const bob = Math.abs(Math.sin(this.walkPhase)) * 0.028;
-        s.hips = [0, 0.8 - bob, -0.16];
-        s.hipsR = [0.22, 0.06, 0];
-        s.spine = [0.14, 0.04, 0];
-        s.chest = [0.16, 0.06, 0];
-        s.neck = [0.12, -0.12, 0];
-        s.head = [0.1, -0.18, 0];
-        s.handL = [-0.08, 0.62, -0.44];
-        s.handR = [0.14, 0.58, -0.42];
-        s.wpn = { p: [-0.02, 0.42, -0.52], dir: [-0.12, -0.42, 0.9], edge: [0, -1, 0] };
-        s.grip = 0;
-        // 蓄力时刀尖在地上刮出火花
-        stiff = 26;
+        if (walking) {
+          // 重武器的慢步，但迈步幅度放大，看得出是在走
+          const zz = (v) => v * 1.45;
+          const yy = (v) => 0.09 + (v - 0.09) * 1.9;
+          s.footL = [fl[0], yy(fl[1]), zz(fl[2]), fl[3]];
+          s.footR = [fr[0], yy(fr[1]), zz(fr[2]), fr[3]];
+        } else {
+          // 站定：弓步（前腿在前、后腿在后）
+          s.footL = [-0.17, 0.09, 0.32 - c * 0.06];
+          s.footR = [0.19, 0.09, -0.34 + c * 0.06];
+        }
+
+        // 剑柄举到肩后，刃朝斜后上方
+        const hilt = mix([0.22, 1.18, -0.06], [0.28, 1.46, -0.2], c);
+        const dir = mix([0.12, 0.74, -0.66], [0.07, 0.88, -0.47], c);
+        s.hips = mix([0, 0.8, -0.1], [0, 0.72, -0.26], c);
+        s.spine = mix([0.1, 0.04, 0], [0.26, 0.04, 0], c);
+        s.chest = mix([0.12, 0.05, 0], [0.3, 0.05, 0], c);
+        s.neck = mix([0.08, -0.1, 0], [0.2, -0.14, 0], c);
+        s.head = mix([0.06, -0.16, 0], [0.18, -0.2, 0], c);
+        s.wpn = { p: hilt, dir, edge: [0, -1, 0] };
+        s.handR = [hilt[0] - 0.03, hilt[1] - 0.07, hilt[2] + 0.03];
+        s.handL = [hilt[0] - 0.09, hilt[1] - 0.02, hilt[2] + 0.01];
+        s.grip = 1; // 双手握柄
+        // 蓄力层数越高，抖得越厉害
+        if (lv > 0) {
+          const j = 0.012 * (1 + lv * 0.6);
+          s.wpn.p[0] += rand(-j, j);
+          s.wpn.p[1] += rand(-j, j);
+          s.hips[1] -= 0.03 * lv;
+        }
+        // 走路时躯干随步子轻微侧摆
+        if (walking) {
+          const sw = Math.sin(this.walkPhase) * 0.06;
+          s.hipsR = [s.hipsR[0], s.hipsR[1], s.hipsR[2] + sw];
+          s.chest = [s.chest[0], s.chest[1] + sw * 0.3, s.chest[2] + sw * 0.4];
+        }
+        stiff = 24;
         break;
       }
       case 'gs_back': {
