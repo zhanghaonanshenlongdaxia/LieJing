@@ -594,6 +594,7 @@ export class HunterRig {
     if (this.weaponType === type && this.weaponGear === gearId) return;
     this.weaponType = type;
     this.weaponGear = gearId;
+    this.spiritTint = null; // 换武器就丢掉太刀的气刃染色
     this._dropWeapon(this.weapon);
     this._dropWeapon(this.weapon2);
     this.weapon2 = null;
@@ -773,6 +774,51 @@ export class HunterRig {
       this._bfx.push(p);
     }
     this._armorPulse = F.pulse;
+  }
+
+  /**
+   * 太刀开刃：把刃部染成气刃色（青 / 黄 / 赤）。
+   * 传 null = 恢复武器档位原本的刃色。不会重建武器，所以宝石/光点不会闪一下。
+   */
+  setSpiritTint(color) {
+    const L = WEAPON_LOOKS[this.look.weapon] || WEAPON_LOOKS[0];
+    const glow = WEAPON_GLOW ? L.glow : 0;
+    this.spiritTint = color || null;
+    const on = !!color;
+    for (const m of [this.mats.blade, this.mats.bladeAI]) {
+      if (on) {
+        setColor(m, color);
+        m.emissive.set(color);
+        m.emissiveIntensity = 0.55;
+      } else {
+        setColor(m, L.blade);
+        m.metalness = L.metal;
+        m.roughness = L.rough;
+        m.emissive.set(L.blade);
+        m.emissiveIntensity = glow;
+      }
+    }
+    for (const w of [this.weapon, this.weapon2]) {
+      if (!w) continue;
+      for (const m of w.mats) {
+        if (m.userData.role !== 'blade') continue;
+        if (on) {
+          setColor(m, color);
+          m.emissive.set(color);
+          m.emissiveIntensity = 0.55;
+        } else if (m.userData.tex || (m.userData.vcol && m.userData.perGear)) {
+          // AI 自己的模型：保持它本来的贴图 / 顶点色，只还原档位辉光
+          m.emissive.set(L.fx);
+          m.emissiveIntensity = glow * 0.22;
+        } else {
+          setColor(m, L.blade);
+          m.emissive.set(L.blade);
+          m.emissiveIntensity = glow;
+          m.metalness = L.metal;
+          m.roughness = L.rough;
+        }
+      }
+    }
   }
 
   /** 武器换档：刃色 / 护手色 / 辉光，按档位加宝石、光点、点光源 */

@@ -753,6 +753,52 @@ body {
   text-shadow: 0 1px 2px #000;
 }
 
+/* 太刀开刃：锋利度槽换成"太刀形状"的气刃槽（像怪猎），能量随时间掉，掉光掉一级 */
+.svg-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+.bar.kata {
+  flex: 1;
+  height: 24px;
+  background: #100c07;
+  clip-path: url(#mh-katana-clip);
+  filter: drop-shadow(0 0 1px rgba(242, 213, 150, 0.45));
+  overflow: hidden;
+}
+.bar.kata > i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 100%;
+  transform-origin: left center;
+  transition: transform 0.15s linear;
+}
+.gauge.sharp .bar.kata + .num,
+.gauge.sharp .num {
+  min-width: 54px;
+}
+body.mobile .bar.kata {
+  height: 19px;
+}
+
+/* 窄窗口时左上状态卡和顶部中间的怪物血条会撞上，这里收窄两边 */
+@media (max-width: 1100px) {
+  .hud-tl {
+    width: 228px;
+  }
+  .monster-bar {
+    width: 330px;
+  }
+  .gauge > .num {
+    min-width: 42px;
+    font-size: 12px;
+  }
+}
+
 /* ------------------------------------------------------------ 菜单 */
 .menu {
   position: absolute;

@@ -72,11 +72,11 @@ export const WEAPON_TIERS = {
     { id: 'ls5', bar: [0, 0, 10, 45, 40, 25, 15], name: '棘灭太刀', atk: 184, cost: 12000, mats: { nerg_shell: 5, nerg_horn: 2, nerg_gem: 1 } },
   ],
   db: [
-    { id: 'db1', bar: [0, 0, 30, 45, 0, 0, 0], name: '骨制双刀', atk: 118, cost: 0, mats: {} },
-    { id: 'db2', bar: [0, 0, 25, 50, 15, 0, 0], name: '翠牙双刀', atk: 144, cost: 1200, mats: { jagras_scale: 4, jagras_fang: 3 } },
-    { id: 'db3', bar: [0, 0, 20, 55, 30, 0, 0], name: '暴颚双刀', atk: 170, cost: 3200, mats: { anja_scale: 5, anja_fang: 3 } },
-    { id: 'db4', bar: [0, 0, 15, 55, 40, 15, 0], name: '炎鳞双刀', atk: 202, cost: 6800, mats: { rath_scale: 5, rath_plate: 1 } },
-    { id: 'db5', bar: [0, 0, 10, 50, 50, 30, 20], name: '棘灭双刀', atk: 234, cost: 12000, mats: { nerg_shell: 5, nerg_horn: 2, nerg_gem: 1 } },
+    { id: 'db1', bar: [0, 0, 30, 45, 0, 0, 0], name: '骨制双刀', atk: 97, cost: 0, mats: {} },
+    { id: 'db2', bar: [0, 0, 25, 50, 15, 0, 0], name: '翠牙双刀', atk: 119, cost: 1200, mats: { jagras_scale: 4, jagras_fang: 3 } },
+    { id: 'db3', bar: [0, 0, 20, 55, 30, 0, 0], name: '暴颚双刀', atk: 140, cost: 3200, mats: { anja_scale: 5, anja_fang: 3 } },
+    { id: 'db4', bar: [0, 0, 15, 55, 40, 15, 0], name: '炎鳞双刀', atk: 166, cost: 6800, mats: { rath_scale: 5, rath_plate: 1 } },
+    { id: 'db5', bar: [0, 0, 10, 50, 50, 30, 20], name: '棘灭双刀', atk: 192, cost: 12000, mats: { nerg_shell: 5, nerg_horn: 2, nerg_gem: 1 } },
   ],
 };
 
@@ -278,6 +278,7 @@ export const TUNE = {
   tiredExtend: 0.2, // 每打一下延长疲惫（秒）
   tiredRegenAt: 0.45, // 耐力回到这个比例才爬起来
   hungerRate: 0.006, // 饱食度下降速度（每秒）
+  spiritDrain: 0.075, // 太刀气刃能量每秒流失（流干掉一级颜色）
   // 系统
   autosaveMs: 8000, // 狩猎中自动存档间隔（毫秒）
   perfGuardMs: 110, // 掉帧多少毫秒算"卡"（手机上触发自动降画质）

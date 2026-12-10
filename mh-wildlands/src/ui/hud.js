@@ -45,12 +45,19 @@ export class HUD {
     const r = this.root;
     this.hud = el('div', 'hud hidden');
     this.hud.innerHTML = `
+      <svg class="svg-defs" width="0" height="0" aria-hidden="true">
+        <defs>
+          <clipPath id="mh-katana-clip" clipPathUnits="objectBoundingBox">
+            <path d="M0 0.42 H0.11 V0.30 H0.145 L0.16 0.28 L0.96 0.40 L1.0 0.46 L0.96 0.52 L0.16 0.62 L0.145 0.68 H0.11 V0.56 H0 Z"/>
+          </clipPath>
+        </defs>
+      </svg>
       <div class="vignette"></div>
       <div class="hud-tl">
         <div class="vitals leather rivets">
           <div class="gauge hp">${icon('heart')}<div class="bar hp"><b></b><i></i></div><span class="num"></span></div>
           <div class="gauge st">${icon('boot')}<div class="bar st"><i></i></div><span class="num"></span></div>
-          <div class="gauge sharp">${icon('sword')}<div class="bar sharp"><div class="segs"></div><div class="used"></div><div class="cur"></div></div><span class="num"></span></div>
+          <div class="gauge sharp">${icon('sword')}<div class="bar sharp"><div class="segs"></div><div class="used"></div><div class="cur"></div></div><div class="bar kata hidden"><i></i></div><span class="num"></span></div>
         </div>
         <div class="bar spirit"><i></i><span class="spirit-lv"></span></div>
         <div class="charge-lv"></div>
@@ -92,6 +99,8 @@ export class HUD {
       sharpUsed: q('.bar.sharp > .used'),
       sharpCur: q('.bar.sharp > .cur'),
       sharpNum: q('.gauge.sharp .num'),
+      kata: q('.bar.kata'),
+      kataFill: q('.bar.kata > i'),
       spirit: q('.bar.spirit'),
       spiritFill: q('.bar.spirit > i'),
       spiritLv: q('.spirit-lv'),
@@ -850,7 +859,19 @@ export class HUD {
       set('spiritLv', c.spiritLv, (v) => {
         e.spiritLv.textContent = v > 0 ? `气刃 ${'◆'.repeat(v)}` : '';
         // 气刃三色：青 / 黄 / 赤
-        e.spiritFill.style.background = ['#fff2d8', '#6fb7ff', '#ffd24a', '#ff5a3c'][v];
+        e.spiritFill.style.background = ['#fff2d8', '#5ad4e6', '#f2c63c', '#e0453f'][v];
+      });
+      // 太刀开刃后，锋利度槽换成"太刀形状"的气刃槽（像怪猎）：能量随时间掉，掉光掉一级
+      set('kata', `${c.spiritLv}|${c.spirit.toFixed(2)}`, () => {
+        const on = c.spiritLv > 0;
+        e.kata.classList.toggle('hidden', !on);
+        e.sharp.classList.toggle('hidden', on);
+        if (on) {
+          e.kataFill.style.transform = `scaleX(${clamp(c.spirit / 3, 0, 1)})`;
+          e.kataFill.style.background = ['#fff2d8', '#5ad4e6', '#f2c63c', '#e0453f'][c.spiritLv];
+          e.kataFill.style.boxShadow = `0 0 10px ${['#fff2d8', '#5ad4e6', '#f2c63c', '#e0453f'][c.spiritLv]}`;
+          e.sharpNum.textContent = `气刃${'◆'.repeat(c.spiritLv)}`;
+        }
       });
     }
     // 大剑蓄力段数

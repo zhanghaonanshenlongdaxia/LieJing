@@ -185,7 +185,7 @@ const GS_OVERHEAD = {
   track: 0.34,
   motion: [[0.34, 0.54, 1.3]],
   stamina: 26,
-  hits: [{ t0: 0.41, t1: 0.54, mv: [52, 78, 112, 150], hitstop: [0.09, 0.11, 0.14, 0.18], shake: [0.25, 0.35, 0.5, 0.7], heavy: true }],
+  hits: [{ t0: 0.41, t1: 0.54, mv: [68, 102, 146, 195], hitstop: [0.09, 0.11, 0.14, 0.18], shake: [0.25, 0.35, 0.5, 0.7], heavy: true }],
   charge: { max: 2.2, lv: [0.45, 1.0, 1.7] },
   sfx: [[0.38, 'swing_heavy']],
   combo: { attack: 'gs_sweep', special: 'gs_rising' },
@@ -205,7 +205,7 @@ const GS_SWEEP = {
   track: 0.22,
   motion: [[0.18, 0.42, 1.0]],
   stamina: 22,
-  hits: [{ t0: 0.26, t1: 0.42, mv: 48, hitstop: 0.1, shake: 0.4, heavy: true }],
+  hits: [{ t0: 0.26, t1: 0.42, mv: 62, hitstop: 0.1, shake: 0.4, heavy: true }],
   sfx: [[0.22, 'swing_heavy']],
   combo: { attack: 'gs_rising', special: 'gs_true' },
 };
@@ -224,7 +224,7 @@ const GS_RISING = {
   track: 0.2,
   motion: [[0.14, 0.38, 0.9]],
   stamina: 20,
-  hits: [{ t0: 0.22, t1: 0.38, mv: 44, hitstop: 0.1, shake: 0.35, heavy: true }],
+  hits: [{ t0: 0.22, t1: 0.38, mv: 58, hitstop: 0.1, shake: 0.35, heavy: true }],
   sfx: [[0.18, 'swing_heavy']],
   combo: { attack: 'gs_true', special: 'gs_sweep' },
 };
@@ -247,8 +247,8 @@ const GS_TRUE = {
   motion: [[0.4, 0.6, 1.4], [0.7, 0.86, 0.5]],
   stamina: 38,
   hits: [
-    { t0: 0.47, t1: 0.6, mv: [100, 140, 190, 260], hitstop: [0.12, 0.14, 0.18, 0.22], shake: [0.4, 0.5, 0.7, 0.9], heavy: true },
-    { t0: 0.76, t1: 0.86, mv: 120, hitstop: 0.16, shake: 0.8, heavy: true },
+    { t0: 0.47, t1: 0.6, mv: [148, 212, 296, 408], hitstop: [0.12, 0.14, 0.18, 0.22], shake: [0.4, 0.5, 0.7, 0.9], heavy: true },
+    { t0: 0.76, t1: 0.86, mv: 152, hitstop: 0.16, shake: 0.8, heavy: true },
   ],
   charge: { max: 2.2, lv: [0.45, 1.0, 1.7] },
   sfx: [[0.42, 'swing_heavy'], [0.72, 'swing_heavy']],
@@ -273,7 +273,7 @@ const LS_SHEATHE = {
   motion: [[0.12, 0.3, 1.1]],
   stamina: 10,
   spiritCost: 1,
-  hits: [{ t0: 0.16, t1: 0.3, mv: 40, hitstop: 0.1, shake: 0.4, spirit: true }],
+  hits: [{ t0: 0.16, t1: 0.3, mv: 44, hitstop: 0.1, shake: 0.4, spirit: true }],
   sfx: [[0.14, 'swing_heavy']],
   combo: { attack: 'ls2', special: 'ls_sheathe' },
 };
@@ -294,7 +294,7 @@ const DB_DRAG_HEAD = {
   track: 0.16,
   motion: [[0.1, 0.34, 1.3]],
   stamina: 12,
-  hits: [{ t0: 0.18, t1: 0.34, mv: 46, hitstop: 0.1, shake: 0.45, heavy: true }],
+  hits: [{ t0: 0.18, t1: 0.34, mv: 37, hitstop: 0.1, shake: 0.45, heavy: true }],
   sfx: [[0.16, 'swing_heavy']],
   combo: { attack: 'db1', special: 'dbDemon' },
 };
@@ -314,7 +314,7 @@ const DB_DRAG_TAIL = {
   track: 0.16,
   motion: [[0.1, 0.34, 1.3]],
   stamina: 12,
-  hits: [{ t0: 0.18, t1: 0.34, mv: 46, hitstop: 0.1, shake: 0.45, heavy: true }],
+  hits: [{ t0: 0.18, t1: 0.34, mv: 37, hitstop: 0.1, shake: 0.45, heavy: true }],
   sfx: [[0.16, 'swing_heavy']],
   combo: { attack: 'db1', special: 'dbDemon' },
 };
@@ -337,7 +337,7 @@ const GS_SEG1 = {
   track: 0.3,
   motion: [[0.16, 0.36, 1.5]],
   stamina: 22,
-  hits: [{ t0: 0.18, t1: 0.36, mv: [0, 66, 104], hitstop: [0.1, 0.12, 0.15], shake: [0.3, 0.4, 0.55], heavy: true }],
+  hits: [{ t0: 0.18, t1: 0.36, mv: [0, 86, 132], hitstop: [0.1, 0.12, 0.15], shake: [0.3, 0.4, 0.55], heavy: true }],
   sfx: [[0.16, 'swing_heavy']],
   combo: { attack: 'gs_seg2', special: 'gs_sweep' },
 };
@@ -357,7 +357,7 @@ const GS_SEG2 = {
   track: 0.28,
   motion: [[0.14, 0.34, 1.4]],
   stamina: 24,
-  hits: [{ t0: 0.16, t1: 0.34, mv: [0, 92, 138], hitstop: [0.11, 0.13, 0.16], shake: [0.35, 0.45, 0.6], heavy: true }],
+  hits: [{ t0: 0.16, t1: 0.34, mv: [0, 120, 178], hitstop: [0.11, 0.13, 0.16], shake: [0.35, 0.45, 0.6], heavy: true }],
   sfx: [[0.14, 'swing_heavy']],
   combo: { attack: 'gs_true', special: 'gs_sweep' },
 };
@@ -390,7 +390,7 @@ const GS_TACKLE = {
   motion: [[0.04, 0.4, 3.4]],
   stamina: 18,
   armor: [0.02, 0.42],
-  hits: [{ t0: 0.1, t1: 0.36, body: true, blunt: true, mv: 28, hitstop: 0.08, shake: 0.3 }],
+  hits: [{ t0: 0.1, t1: 0.36, body: true, blunt: true, mv: 36, hitstop: 0.08, shake: 0.3 }],
   sfx: [[0.04, 'roll']],
   combo: { attack: 'gs_overhead', special: 'gs_sweep' },
 };
@@ -410,7 +410,7 @@ const LS1 = {
   track: 0.14,
   motion: [[0.1, 0.28, 0.9]],
   stamina: 11,
-  hits: [{ t0: 0.16, t1: 0.28, mv: 26, hitstop: 0.06, shake: 0.18 }],
+  hits: [{ t0: 0.16, t1: 0.28, mv: 28, hitstop: 0.06, shake: 0.18 }],
   sfx: [[0.14, 'swing_light']],
   combo: { attack: 'ls2', special: 'sp1' },
 };
@@ -429,7 +429,7 @@ const LS2 = {
   track: 0.12,
   motion: [[0.08, 0.26, 0.8]],
   stamina: 11,
-  hits: [{ t0: 0.14, t1: 0.26, mv: 24, hitstop: 0.06, shake: 0.18 }],
+  hits: [{ t0: 0.14, t1: 0.26, mv: 26, hitstop: 0.06, shake: 0.18 }],
   sfx: [[0.12, 'swing_light']],
   combo: { attack: 'ls3', special: 'sp2' },
 };
@@ -448,7 +448,7 @@ const LS3 = {
   track: 0.12,
   motion: [[0.08, 0.27, 0.8]],
   stamina: 11,
-  hits: [{ t0: 0.14, t1: 0.27, mv: 26, hitstop: 0.06, shake: 0.18 }],
+  hits: [{ t0: 0.14, t1: 0.27, mv: 28, hitstop: 0.06, shake: 0.18 }],
   sfx: [[0.12, 'swing_light']],
   combo: { attack: 'ls4', special: 'sp3' },
 };
@@ -467,7 +467,7 @@ const LS4 = {
   track: 0.18,
   motion: [[0.14, 0.36, 1.3]],
   stamina: 14,
-  hits: [{ t0: 0.21, t1: 0.36, mv: 38, hitstop: 0.09, shake: 0.3 }],
+  hits: [{ t0: 0.21, t1: 0.36, mv: 42, hitstop: 0.09, shake: 0.3 }],
   sfx: [[0.18, 'swing_light']],
   combo: { special: 'sp1' },
 };
@@ -488,7 +488,7 @@ const SP1 = {
   motion: [[0.14, 0.34, 1.0]],
   stamina: 12,
   spiritCost: 1,
-  hits: [{ t0: 0.21, t1: 0.34, mv: 34, hitstop: 0.08, shake: 0.3 }],
+  hits: [{ t0: 0.21, t1: 0.34, mv: 37, hitstop: 0.08, shake: 0.3 }],
   sfx: [[0.19, 'swing_heavy']],
   combo: { attack: 'ls2', special: 'sp2' },
 };
@@ -509,7 +509,7 @@ const SP2 = {
   motion: [[0.12, 0.32, 0.9]],
   stamina: 12,
   spiritCost: 1,
-  hits: [{ t0: 0.19, t1: 0.32, mv: 36, hitstop: 0.08, shake: 0.3 }],
+  hits: [{ t0: 0.19, t1: 0.32, mv: 39, hitstop: 0.08, shake: 0.3 }],
   sfx: [[0.17, 'swing_heavy']],
   combo: { attack: 'ls3', special: 'sp3' },
 };
@@ -534,8 +534,8 @@ const SP3 = {
   spiritCost: 1,
   spiritUp: true,
   hits: [
-    { t0: 0.27, t1: 0.44, mv: 40, hitstop: 0.09, shake: 0.35 },
-    { t0: 0.53, t1: 0.64, mv: 58, hitstop: 0.14, shake: 0.6, heavy: true },
+    { t0: 0.27, t1: 0.44, mv: 44, hitstop: 0.09, shake: 0.35 },
+    { t0: 0.53, t1: 0.64, mv: 64, hitstop: 0.14, shake: 0.6, heavy: true },
   ],
   sfx: [[0.24, 'swing_heavy'], [0.5, 'swing_heavy']],
   combo: { attack: 'ls4' },
@@ -571,7 +571,7 @@ const LS_FORESIGHT = {
   motion: [[0, 0.34, -0.7], [0.46, 0.66, 1.5]],
   stamina: 18,
   iframe: [0.02, 0.5],
-  hits: [{ t0: 0.51, t1: 0.66, mv: 62, hitstop: 0.12, shake: 0.5, heavy: true }],
+  hits: [{ t0: 0.51, t1: 0.66, mv: 68, hitstop: 0.12, shake: 0.5, heavy: true }],
   sfx: [[0.48, 'swing_heavy']],
   combo: { attack: 'ls4', special: 'sp1' },
 };
@@ -591,7 +591,7 @@ const DB1 = {
   track: 0.08,
   motion: [[0.04, 0.2, 0.55]],
   stamina: 5,
-  hits: [{ t0: 0.09, t1: 0.2, mv: 14, hitstop: 0.035, shake: 0.1 }],
+  hits: [{ t0: 0.09, t1: 0.2, mv: 11, hitstop: 0.035, shake: 0.1 }],
   sfx: [[0.07, 'swing_light']],
   combo: { attack: 'db2', special: 'dbFlurry' },
 };
@@ -610,7 +610,7 @@ const DB2 = {
   track: 0.08,
   motion: [[0.04, 0.2, 0.55]],
   stamina: 5,
-  hits: [{ t0: 0.09, t1: 0.2, mv: 14, hitstop: 0.035, shake: 0.1 }],
+  hits: [{ t0: 0.09, t1: 0.2, mv: 11, hitstop: 0.035, shake: 0.1 }],
   sfx: [[0.07, 'swing_light']],
   combo: { attack: 'db3', special: 'dbFlurry' },
 };
@@ -636,7 +636,7 @@ const DB3 = {
   track: 0.08,
   motion: [[0.04, 0.21, 0.6]],
   stamina: 6,
-  hits: [{ t0: 0.09, t1: 0.21, mv: 20, hitstop: 0.045, shake: 0.14 }],
+  hits: [{ t0: 0.09, t1: 0.21, mv: 16, hitstop: 0.045, shake: 0.14 }],
   sfx: [[0.07, 'swing_light']],
   combo: { attack: 'db4', special: 'dbFlurry' },
 };
@@ -662,7 +662,7 @@ const DB4 = {
   track: 0.08,
   motion: [[0.04, 0.18, 0.8]],
   stamina: 6,
-  hits: [{ t0: 0.08, t1: 0.19, mv: 18, hitstop: 0.045, shake: 0.14 }],
+  hits: [{ t0: 0.08, t1: 0.19, mv: 14, hitstop: 0.045, shake: 0.14 }],
   sfx: [[0.06, 'swing_light']],
   combo: { attack: 'db5', special: 'dbFlurry' },
 };
@@ -688,7 +688,7 @@ const DB5 = {
   track: 0.09,
   motion: [[0.05, 0.24, 0.7]],
   stamina: 6,
-  hits: [{ t0: 0.1, t1: 0.24, mv: 18, hitstop: 0.045, shake: 0.14 }],
+  hits: [{ t0: 0.1, t1: 0.24, mv: 14, hitstop: 0.045, shake: 0.14 }],
   sfx: [[0.08, 'swing_spin']],
   combo: { attack: 'db6', special: 'dbFlurry' },
 };
@@ -714,7 +714,7 @@ const DB6 = {
   track: 0.1,
   motion: [[0.06, 0.24, 0.9]],
   stamina: 7,
-  hits: [{ t0: 0.11, t1: 0.24, mv: 24, hitstop: 0.06, shake: 0.2 }],
+  hits: [{ t0: 0.11, t1: 0.24, mv: 19, hitstop: 0.06, shake: 0.2 }],
   sfx: [[0.09, 'swing_light']],
   combo: { attack: 'db1', special: 'dbFlurry' },
 };
@@ -730,7 +730,7 @@ function makeFlurry() {
     const hand = s > 0 ? 'R' : 'L';
     segs.push({ t0: t, t1: t + 0.07, hand, ease: 'out', arc: A(70 * s, 110 * s, 30, 45, 0.4, 0.4, [0.08 * s, 1.24, 0.04]) });
     segs.push({ t0: t + 0.07, t1: t + 0.14, hand, ease: 'in', arc: A(110 * s, -70 * s, 45, -25, 0.4, 0.52, [0.08 * s, 1.24, 0.04], [0.04 * s, 1.12, 0.16]) });
-    hits.push({ t0: t + 0.07, t1: t + 0.14, mv: 11, hitstop: 0.02, shake: 0.08 });
+    hits.push({ t0: t + 0.07, t1: t + 0.14, mv: 9, hitstop: 0.02, shake: 0.08 });
     sfx.push([t + 0.05, 'swing_spin']);
   }
   const t = 0.1 + N * 0.14;
@@ -742,7 +742,7 @@ function makeFlurry() {
   };
   segs.push({ t0: t + 0.12, t1: t + 0.26, ease: 'in', ...fin });
   segs.push(rest(fin, t + 0.26, t + 0.42));
-  hits.push({ t0: t + 0.13, t1: t + 0.26, mv: 36, hitstop: 0.1, shake: 0.4, heavy: true });
+  hits.push({ t0: t + 0.13, t1: t + 0.26, mv: 29, hitstop: 0.1, shake: 0.4, heavy: true });
   sfx.push([t + 0.1, 'swing_heavy']);
   return {
     id: 'dbFlurry',

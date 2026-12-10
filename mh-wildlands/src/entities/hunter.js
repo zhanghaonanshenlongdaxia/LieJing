@@ -272,10 +272,12 @@ const POSE = {
 };
 
 const TRAIL_COLOR = { gs: 0xdfe9ff, ls: 0xfff2d8, db: 0x9fe8ff };
-const SPIRIT_COLOR = [0xfff2d8, 0xffffff, 0xffd24a, 0xff5a3c];
 // 太刀「开刃」：气刃等级 1/2/3 对应 青 / 黄 / 赤 三档，伤害倍率与刀光颜色
-const SHEATH_COLOR = [0xffffff, 0x6fb7ff, 0xffd24a, 0xff5a3c];
+const SPIRIT_COLOR = [0xfff2d8, 0x5ad4e6, 0xf2c63c, 0xe0453f];
+const SHEATH_COLOR = [0xffffff, 0x5ad4e6, 0xf2c63c, 0xe0453f];
 const SHEATH_MUL = [1, 1.25, 1.5, 1.85];
+// 大剑蓄力时的移动速度（拔刀走路 7.2，蓄力时砍到一半）
+const GS_CHARGE_SPEED = 3.4;
 // 各品质档的特效颜色（与 hunterRig.js 的 WEAPON_LOOKS / ARMOR_LOOKS 对应）
 const GEAR_FX_COLOR = [0, 0xfff0d0, 0xd8f0c8, 0xffe0a0, 0xff9a4a, 0xc8a0ff];
 // 装备上的光尘（高档护甲身上飘的光点）按要求关掉；武器上的闪光也已全部关掉。想恢复改成 true。
@@ -380,6 +382,8 @@ export class Hunter {
     if (this.demon) c = 0xff7a3a;
     this.trail.setColor(c);
     this.trail2.setColor(c);
+    // 太刀开刃：刀身染上气刃色（青/黄/赤）；没开刃就恢复武器档位本色
+    if (this.weaponType === 'ls') this.rig.setSpiritTint(this.spiritLv > 0 ? SHEATH_COLOR[this.spiritLv] : null);
   }
 
   reset() {
@@ -406,7 +410,6 @@ export class Hunter {
     this.hitstopT = 0;
     this.spirit = 0;
     this.spiritLv = 0;
-    this.spiritTimer = 0;
     this.sheatheMul = 1; // 太刀开刃斩的伤害倍率（按气刃等级）
     this.sheatheColor = 0xffffff;
     this.blocking = false; // 大剑格挡中
@@ -501,13 +504,14 @@ export class Hunter {
       this.staminaDelay = 0.45;
       if (this.stamina <= 0) this._setDemon(false);
     }
-    // 练气等级计时
+    // 气刃能量随时间流失：流干了就掉一级颜色（青→黄→赤），掉完给下一级补满
     if (this.spiritLv > 0) {
-      this.spiritTimer -= dt;
-      if (this.spiritTimer <= 0) {
-        this.spiritLv--;
-        this.spiritTimer = 40;
+      this.spirit = Math.max(0, this.spirit - dt * TUNE.spiritDrain);
+      if (this.spirit <= 0) {
+        this.spiritLv = Math.max(0, this.spiritLv - 1);
+        this.spirit = this.spiritLv > 0 ? 3 : 0;
         this._refreshTrail();
+        this.emit('spirit', this.spiritLv);
       }
     }
     if (this.healPool > 0) {
@@ -598,9 +602,11 @@ export class Hunter {
 
   _stGsCharge(dt) {
     this.chargeT += dt;
-    // 蓄力时不能移动，但可以自由调整方向
-    this.vel.x = damp(this.vel.x, 0, 20, dt);
-    this.vel.z = damp(this.vel.z, 0, 20, dt);
+    // 蓄力时可以走（不能跑）：方向跟摇杆走，速度只有拔刀走路的一半左右
+    const tv = this.wishLen * GS_CHARGE_SPEED;
+    this.vel.x = damp(this.vel.x, this.wishX * tv, 10, dt);
+    this.vel.z = damp(this.vel.z, this.wishZ * tv, 10, dt);
+    // 朝向：推摇杆就朝移动方向，锁着怪又不动摇杆就朝怪（_aimYaw 已经处理了这两种）
     this.yaw = dampAngle(this.yaw, this._aimYaw(), 10, dt);
     const lv = Math.min(this.gsChargeMax, Math.floor(this.chargeT / 0.5) + 1);
     if (lv > this.chargeLv) {
@@ -755,7 +761,6 @@ export class Hunter {
       this.sheatheColor = SHEATH_COLOR[this.spiritLv];
       this.spiritLv = Math.max(0, this.spiritLv - 1);
       this.spirit = Math.max(0, this.spirit - 1);
-      this.spiritTimer = 45;
       this._refreshTrail();
       this.emit('spirit', this.spiritLv);
       this._startAttack('ls_sheathe');
@@ -938,7 +943,7 @@ export class Hunter {
       this.spiritUpDone = true;
       if (this.moveHits > 0 && this.spiritLv < 3) {
         this.spiritLv++;
-        this.spiritTimer = 45;
+        this.spirit = 3; // 升到新的一级，能量补满
         this._refreshTrail();
         this.fx.ring(this.pos, 0.5, 3.2, 0.5, SPIRIT_COLOR[this.spiritLv], 0.9);
         this.fx.light(this.bB, SPIRIT_COLOR[this.spiritLv], 10, 0.5);
@@ -1373,16 +1378,21 @@ export class Hunter {
         stiff = 34;
         break;
       case 'gs_charge': {
-        // 大剑拖刀蓄力：大剑斜拖在身后地上，人站定、身体后压
+        // 大剑拖刀蓄力：大剑斜拖在身后地上；上身保持拖刀姿势，腿脚跟着移动走
+        this._locoPose(s, dt);
+        const fl = s.footL.slice();
+        const fr = s.footR.slice();
         copySpec(s, READY.gs);
-        s.hips = [0, 0.8, -0.16];
+        // 脚保留走路循环的结果（不是奔跑速度，蓄力走得很慢）
+        s.footL = fl;
+        s.footR = fr;
+        const bob = Math.abs(Math.sin(this.walkPhase)) * 0.028;
+        s.hips = [0, 0.8 - bob, -0.16];
         s.hipsR = [0.22, 0.06, 0];
         s.spine = [0.14, 0.04, 0];
         s.chest = [0.16, 0.06, 0];
         s.neck = [0.12, -0.12, 0];
         s.head = [0.1, -0.18, 0];
-        s.footL = [-0.18, 0.09, 0.3];
-        s.footR = [0.2, 0.09, -0.34];
         s.handL = [-0.08, 0.62, -0.44];
         s.handR = [0.14, 0.58, -0.42];
         s.wpn = { p: [-0.02, 0.42, -0.52], dir: [-0.12, -0.42, 0.9], edge: [0, -1, 0] };
