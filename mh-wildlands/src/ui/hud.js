@@ -3,6 +3,7 @@ import { SHARP, WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, ITEMS, MATERIALS, SPECI
 import { GFX_SCHEMA } from '../core/gfx.js';
 import { clamp } from '../core/utils.js';
 import { TOUCH_ITEMS } from '../core/touch.js';
+import { ITEM_ART } from '../core/uiAssets.js';
 import { icon, itemIcon } from './icons.js';
 
 const el = (tag, cls, html) => {
@@ -223,7 +224,7 @@ export class HUD {
     const m = el('div', `menu ${cls || ''}`, html);
     this.menuHost.appendChild(m);
     this.menu = m;
-    const first = m.querySelector('.btn.primary, .quest:not(.locked), .btn');
+    const first = m.querySelector('.btn.primary, .mm-item.primary, .quest:not(.locked), .btn');
     // preventScroll：否则手机上矮面板会被浏览器滚动到"让第一个按钮可见"，标题和页签就被顶出去了
     if (first) first.focus({ preventScroll: true });
     return m;
@@ -240,21 +241,38 @@ export class HUD {
     return !!this.menu;
   }
 
-  showTitle({ hasSave, onStart, onHelp, onSettings }) {
+  /**
+   * 主菜单：左侧标题牌 + 右侧菜单列，背景是实时 3D 营地场景（不盖面板，让场景透出来）。
+   * 铁匠铺 / 装备仓库在这里也有入口，任务板里同样能进。
+   */
+  showMainMenu({ hasSave, stats, money, onStart, onVault, onSmithy, onRecords, onSettings, onHelp }) {
     const m = this._open(
-      'clear',
-      `<div class="panel narrow center">
-        <h1>猎境<small>WILDLANDS</small></h1>
-        <p class="sub">程序化生成的狩猎动作游戏 · 全部内容由代码实时生成</p>
-        <div class="mt"><button class="btn primary" data-a="start">${hasSave ? '继续狩猎' : '开始狩猎'}</button></div>
-        <div class="mt"><button class="btn" data-a="settings">设置</button></div>
-        <div class="mt"><button class="btn" data-a="help">操作说明</button></div>
-        <p class="sub mt" style="font-size:12px">点击画面锁定鼠标 · 支持手柄</p>
-      </div>`
+      'mainmenu',
+      `<div class="mm-brand">
+        <div class="mm-logo"><h1>猎境<small>WILDLANDS</small></h1></div>
+        <div class="mm-tag">程序化生成的狩猎动作游戏 · 全部内容由代码实时生成</div>
+        <div class="mm-stats">猎人：${stats.hunts} 次狩猎 · 累计 ${fmtTime(stats.time)} · 资金 <b>${money}</b> 金</div>
+      </div>
+      <div class="mm-nav">
+        <button class="mm-item primary" data-a="start">${hasSave ? '继续狩猎' : '开始狩猎'}</button>
+        <button class="mm-item" data-a="vault">装备仓库</button>
+        <button class="mm-item" data-a="smithy">铁匠铺</button>
+        <button class="mm-item" data-a="records">成就 / 排行榜</button>
+        <button class="mm-item" data-a="settings">设置</button>
+        <button class="mm-item" data-a="help">操作说明</button>
+      </div>
+      <div class="mm-foot">点击画面锁定鼠标 · 支持手柄</div>`
     );
-    m.querySelector('[data-a=start]').onclick = onStart;
-    m.querySelector('[data-a=help]').onclick = onHelp;
-    m.querySelector('[data-a=settings]').onclick = onSettings;
+    const bind = (a, fn) => {
+      const b = m.querySelector(`[data-a=${a}]`);
+      if (b && fn) b.onclick = fn;
+    };
+    bind('start', onStart);
+    bind('vault', onVault);
+    bind('smithy', onSmithy);
+    bind('records', onRecords);
+    bind('settings', onSettings);
+    bind('help', onHelp);
   }
 
   showBoard({ quests, save, onAccept, onSmithy, onVault, onHelp, onReset, resumeHunt, onResume }) {
@@ -477,12 +495,12 @@ export class HUD {
 
   /** 设置面板：画面 / 声音 / 操作 / 触屏 / 存档 五个页签 */
   showSettings({
-    options, gfx, preset, onChange, onPreset, onClose, backLabel = '返回',
+    options, gfx, preset, onChange, onPreset, onClose, backLabel = '返回', initialTab = 'gfx',
     touchLayout, canEditLayout, onLayoutChange, onEditLayout, onResetLayout,
     onExportSave, onImportSave, onResetSave,
     onSysHelp, onSysMute, onSysFull, onSysInfo, onRemoteRefresh, tapInfo, onTapLogin, onTapUpload, onTapDownload, onTapRanking,
   }) {
-    let tab = 'gfx';
+    let tab = initialTab;
     const row = (label, inner) => `<div class="opt wide"><label>${label}</label>${inner}</div>`;
     const pct = (v) => `${Math.round(v * 100)}%`;
     const fmtGfx = (k, v) => {
@@ -900,7 +918,12 @@ export class HUD {
         const d = this.itemEls[i];
         d.querySelector('.n').textContent = ITEMS[it.id].name.replace('回复药·大', '回复药大').replace('携行食料', '食料').replace('捕获用麻醉玉', '麻醉玉').replace('落穴陷阱', '陷阱');
         d.querySelector('.c').textContent = cnt;
-        d.querySelector('.ico').innerHTML = icon(itemIcon(it.id));
+        const ico = d.querySelector('.ico');
+        ico.innerHTML = icon(itemIcon(it.id));
+        // 有贴图素材时把 SVG 藏起来，交给 CSS 用 data-art 挂贴图
+        const art = ITEM_ART[it.id];
+        if (art) ico.dataset.art = art;
+        else delete ico.dataset.art;
         d.classList.toggle('empty', it.count <= 0);
       });
     }

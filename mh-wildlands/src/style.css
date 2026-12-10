@@ -1718,9 +1718,10 @@ body.mobile .bar.st {
 body.mobile .bar.sharp {
   height: 8px;
 }
-/* 右上角让开"设置"键（设置键在 cx=0.955 cy=0.065，约 x≥773 y≤42） */
+/* 右上角让开"设置"键（设置键在 cx=0.955 cy=0.065，按屏幕比例缩放）
+   固定 84px 只在 844 宽够用；宽屏要按比例放大，否则会压住"力尽"那行字 */
 body.mobile .hud-tr {
-  right: calc(84px + env(safe-area-inset-right));
+  right: calc(max(84px, 7.4vw) + env(safe-area-inset-right));
   top: calc(6px + env(safe-area-inset-top));
   width: 150px;
   transform: none;
@@ -1885,3 +1886,527 @@ body.mobile .item .n {
   top: 29px;
   font-size: 9px;
 }
+
+/* ------------------------------------------------------------ UI 贴图皮肤
+   素材由 _mh_tools\gen_ui_assets.py 生成到 src/assets/ui/*.webp，
+   由 core/uiAssets.js 以 CSS 变量（--ui-<名字>）注入。
+   只有 html.ui-art 时才生效；画质「低」档不注入，HUD 自动退回上面的渐变皮肤。
+   变量缺失时用 none / 保持原样兜底，所以删掉某张素材也不会让界面坏掉。 */
+
+/* 猎人状态铭牌：皮革 + 黄铜框 + 铜钉 */
+html.ui-art .vitals {
+  box-sizing: border-box;
+  background: none;
+  border: 11px solid transparent;
+  border-image: var(--ui-plate-leather, none) 48 fill / 11px / 0 stretch;
+  clip-path: none;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 2px 4px 3px;
+}
+html.ui-art .vitals.rivets::before,
+html.ui-art .vitals.rivets::after {
+  display: none;
+}
+
+/* 怪物名牌：铜框羊皮纸 */
+html.ui-art .monster-bar .nm {
+  background: none;
+  border: 5px solid transparent;
+  border-image: var(--ui-nameplate, none) 18 46 18 46 fill / 5px 13px / 0 stretch;
+  clip-path: none;
+  box-shadow: none;
+  min-width: 190px;
+  padding: 1px 8px 2px;
+}
+/* 怪物血条：铜框 + 两端圆徽 */
+html.ui-art .monster-bar .bar {
+  box-sizing: border-box;
+  height: 20px;
+  margin-top: 3px;
+  background: none;
+  border: 4px solid transparent;
+  border-image: var(--ui-hp-frame, none) 18 88 18 92 fill / 4px 17px / 0 stretch;
+  box-shadow: none;
+}
+
+/* 计时卡：羊皮纸 */
+html.ui-art .timer-card {
+  background: none;
+  border: 11px solid transparent;
+  border-image: var(--ui-plate-parchment, none) 60 fill / 11px / 0 stretch;
+  clip-path: none;
+  box-shadow: none;
+  padding: 1px 4px 2px;
+}
+
+/* 小地图：铜框垫底，画布内缩成八角 */
+html.ui-art .minimap {
+  clip-path: none;
+  background: var(--ui-minimap-frame, none) center / 100% 100% no-repeat;
+  box-shadow: none;
+  overflow: visible;
+}
+html.ui-art .minimap canvas {
+  position: absolute;
+  left: 9.5%;
+  top: 9.5%;
+  width: 81%;
+  height: 81%;
+  clip-path: polygon(8% 0, 100% 0, 100% 92%, 92% 100%, 0 100%, 0 8%);
+}
+
+/* 操作提示按钮 + 提示卡 */
+html.ui-art .help-toggle {
+  background: var(--ui-btn-base-small, none) center / 100% 100% no-repeat;
+  border: 0;
+  box-shadow: none;
+}
+html.ui-art .hud-bl .help-card {
+  background: none;
+  border: 11px solid transparent;
+  border-image: var(--ui-plate-leather, none) 48 fill / 11px / 0 stretch;
+  clip-path: none;
+  box-shadow: none;
+  padding: 3px 6px;
+}
+
+/* PC 道具槽：八角铜框 */
+html.ui-art .item {
+  background: var(--ui-slot-octagon, none) center / 100% 100% no-repeat;
+  clip-path: none;
+  box-shadow: none;
+}
+html.ui-art .item.sel {
+  filter: brightness(1.22) drop-shadow(0 0 7px var(--amber-glow));
+}
+html.ui-art .item .ico > svg {
+  display: none;
+}
+html.ui-art .item .ico[data-art] {
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  width: 28px;
+  height: 28px;
+  top: 5px;
+}
+html.ui-art .item .ico[data-art='ico_potion_s'] {
+  background-image: var(--ui-ico-potion-s, none);
+}
+html.ui-art .item .ico[data-art='ico_potion_l'] {
+  background-image: var(--ui-ico-potion-l, none);
+}
+html.ui-art .item .ico[data-art='ico_meal'] {
+  background-image: var(--ui-ico-meal, none);
+}
+html.ui-art .item .ico[data-art='ico_stone'] {
+  background-image: var(--ui-ico-stone, none);
+}
+html.ui-art .item .ico[data-art='ico_trap'] {
+  background-image: var(--ui-ico-trap, none);
+}
+html.ui-art .item .ico[data-art='ico_tranq'] {
+  background-image: var(--ui-ico-tranq, none);
+}
+html.ui-art body.mobile .item .ico[data-art] {
+  width: 24px;
+  height: 24px;
+  top: 4px;
+}
+
+/* 横幅：羊皮纸卷轴（居中按原比例铺，不拉伸） */
+html.ui-art .banner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 148px;
+  padding: 0;
+  background: var(--ui-banner-scroll, none) center / auto 100% no-repeat;
+}
+html.ui-art .banner h2 {
+  color: #2b1d0c;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+  letter-spacing: 6px;
+  font-size: 34px;
+}
+html.ui-art .banner p {
+  color: #5a431f;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.3);
+  margin-top: 2px;
+}
+html.ui-art .banner.bad h2 {
+  color: #8f2416;
+}
+
+/* 触屏：摇杆 */
+html.ui-art .joy-base {
+  background: var(--ui-joy-base, none) center / 100% 100% no-repeat;
+  border: 0;
+  box-shadow: none;
+}
+html.ui-art .joy-base::before {
+  display: none;
+}
+html.ui-art .joy-base.on,
+html.ui-art .joy-base.sprint {
+  filter: brightness(1.14) drop-shadow(0 0 10px var(--amber-glow));
+}
+html.ui-art .joy-knob {
+  background: var(--ui-joy-knob, none) center / 100% 100% no-repeat;
+  box-shadow: none;
+}
+
+/* 触屏：圆键 */
+html.ui-art .tbtn {
+  background: var(--ui-btn-base-small, none) center / 100% 100% no-repeat;
+  border: 0;
+  box-shadow: none;
+}
+html.ui-art .tbtn.big {
+  background-image: var(--ui-btn-base-large, none);
+}
+html.ui-art .tbtn.on {
+  filter: brightness(1.16) drop-shadow(0 0 8px var(--amber-glow));
+}
+html.ui-art .tbtn.alt {
+  filter: hue-rotate(95deg) saturate(1.25) brightness(1.1);
+}
+/* 触屏：道具直达键 */
+html.ui-art .tbtn.item {
+  background-image: var(--ui-slot-octagon, none);
+  border-radius: 0;
+}
+/* 触屏：右上设置键（横向铜牌） */
+html.ui-art .tbtn.sys {
+  background: none;
+  border: 4px solid transparent;
+  border-image: var(--ui-nameplate, none) 18 46 18 46 fill / 4px 11px / 0 stretch;
+  border-radius: 0;
+}
+
+/* ------------------------------------------------------------ 菜单页贴图皮肤
+   挂在 html.ui-art-menu 下（菜单素材齐全才启用；缺图只关菜单皮，HUD 不受影响）。
+   全部用 border-image 九宫格，框体不随内容宽度拉伸变形。 */
+
+/* 主面板：皮革底板 + 四角黄铜包边 + 缝线 */
+html.ui-art-menu .panel {
+  box-sizing: border-box;
+  background: none;
+  border: 22px solid transparent;
+  border-image: var(--ui-panel-leather, none) 72 fill / 22px / 0 stretch;
+  clip-path: none;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 12px 18px 16px;
+}
+
+/* 标题铭牌：羊皮纸 + 黄铜框 + 铜钉 */
+html.ui-art-menu .panel h1 {
+  background: none;
+  border: 10px solid transparent;
+  border-image: var(--ui-title-plaque, none) 40 fill / 10px / 0 stretch;
+  clip-path: none;
+  box-shadow: none;
+  padding: 4px 26px 6px;
+}
+html.ui-art-menu .panel h2 {
+  width: fit-content;
+  background: none;
+  border: 8px solid transparent;
+  border-image: var(--ui-title-plaque, none) 40 fill / 8px / 0 stretch;
+  clip-path: none;
+  box-shadow: none;
+  padding: 2px 18px 4px;
+}
+/* 标题牌只包标题文字；资金挪到面板右上角，别被框进去 */
+html.ui-art-menu .panel h2 .money {
+  float: none;
+  position: absolute;
+  right: 40px;
+  top: 38px;
+  font-size: 16px;
+}
+/* 手机铁匠铺右上角已经有「返回」键了，资金退回标题牌里跟着标题走，别撞上 */
+html.ui-art-menu body.mobile .panel h2 .money {
+  position: static;
+  margin-left: 10px;
+}
+
+/* 武器描述条（铁匠铺 / 装备仓库顶部那句说明） */
+html.ui-art-menu .menu.smithy .panel > p.sub {
+  background: none;
+  border: 4px solid transparent;
+  border-image: var(--ui-desc-bar, none) 14 22 14 22 fill / 4px 7px / 0 stretch;
+  padding: 3px 12px;
+  margin: 8px 0 12px;
+  color: var(--parch);
+}
+
+/* 页签：黄铜边羊皮纸标签；激活态换成琥珀发光款 */
+html.ui-art-menu .tab {
+  background: none;
+  border: 6px solid transparent;
+  border-image: var(--ui-tab-plain, none) 26 fill / 6px / 0 stretch;
+  border-radius: 0;
+  clip-path: none;
+  box-shadow: none;
+  padding: 1px 12px;
+  color: var(--parch-ink);
+}
+html.ui-art-menu .tab.on {
+  border-image-source: var(--ui-tab-active, none);
+  color: #2b1d0c;
+  filter: drop-shadow(0 0 7px var(--amber-glow));
+}
+html.ui-art-menu .tabs.sub .tab {
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+/* 任务卡 / 装备卡：羊皮纸内芯 + 皮革铜框 + 铜钉 */
+html.ui-art-menu .quest,
+html.ui-art-menu .gear {
+  background: none;
+  border: 8px solid transparent;
+  border-image: var(--ui-card-parchment, none) 36 fill / 8px / 0 stretch;
+  border-radius: 0;
+  clip-path: none;
+  box-shadow: none;
+  padding: 5px 10px;
+}
+html.ui-art-menu .quest:hover,
+html.ui-art-menu .gear.cur {
+  filter: brightness(1.07) drop-shadow(0 0 10px var(--amber-glow));
+}
+
+/* 按钮：铜框暗面；主按钮 / 悬停换成琥珀发光款 */
+html.ui-art-menu .btn {
+  background: none;
+  border: 7px solid transparent;
+  border-image: var(--ui-btn-brass, none) 34 fill / 7px / 0 stretch;
+  border-radius: 0;
+  clip-path: none;
+  box-shadow: none;
+  padding: 3px 14px;
+  color: var(--brass-hi);
+}
+html.ui-art-menu .btn.primary,
+html.ui-art-menu .btn:hover,
+html.ui-art-menu .btn:focus {
+  border-image-source: var(--ui-btn-amber, none);
+  color: #2b1d0c;
+}
+html.ui-art-menu .btn:hover,
+html.ui-art-menu .btn:focus {
+  filter: drop-shadow(0 0 8px var(--amber-glow));
+}
+html.ui-art-menu .btn.small {
+  padding: 1px 9px;
+  border-width: 6px;
+}
+html.ui-art-menu .btn.small.pv.pv-on {
+  border-image-source: var(--ui-btn-amber, none);
+  color: #2b1d0c;
+}
+
+/* 素材芯片：药丸形，横向拉伸（素材本身 4:1，芯片宽高比接近，不会明显变形） */
+html.ui-art-menu .mat {
+  background: var(--ui-chip-brass, none) center / 100% 100% no-repeat;
+  border: 0;
+  border-radius: 0;
+  padding: 3px 11px 4px;
+  color: var(--parch);
+}
+
+/* 装备预览框：皮革 + 黄铜包角 */
+html.ui-art-menu .gear-preview {
+  background: var(--ui-portrait-frame, none) center / 100% 100% no-repeat;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 20px 20px 14px;
+}
+
+/* ------------------------------------------------------------ 主菜单
+   左侧标题牌 + 右侧菜单列，背景是实时 3D 营地场景（不盖面板，两侧压暗保证可读）。 */
+.menu.mainmenu {
+  align-items: center;
+  justify-content: space-between;
+  gap: 40px;
+  padding: 0 6vw;
+  background:
+    linear-gradient(90deg, rgba(8, 6, 4, 0.84) 0%, rgba(8, 6, 4, 0.5) 32%, rgba(8, 6, 4, 0) 58%),
+    linear-gradient(270deg, rgba(8, 6, 4, 0.8) 0%, rgba(8, 6, 4, 0.38) 28%, rgba(8, 6, 4, 0) 52%);
+}
+.mm-brand {
+  flex: 0 1 auto;
+  max-width: 46%;
+}
+.mm-logo {
+  display: inline-block;
+  padding: 8px 38px 12px;
+  background-color: var(--parch);
+  background-image: var(--noise), radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, 0.32), transparent 70%);
+  background-blend-mode: multiply, normal;
+  clip-path: polygon(18px 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
+  box-shadow: 0 0 0 2px var(--brass-lo), 0 0 0 3px rgba(0, 0, 0, 0.55), 0 6px 18px rgba(0, 0, 0, 0.7);
+}
+.mm-logo h1 {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 62px;
+  font-weight: 700;
+  letter-spacing: 16px;
+  color: var(--parch-ink);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.mm-logo h1 small {
+  display: block;
+  margin-top: 2px;
+  font-size: 19px;
+  letter-spacing: 13px;
+  color: #6a5230;
+}
+.mm-tag {
+  margin-top: 18px;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--text);
+  text-shadow: 0 1px 3px #000;
+}
+.mm-stats {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--brass-hi);
+  text-shadow: 0 1px 3px #000;
+}
+.mm-stats b {
+  color: var(--amber);
+}
+.mm-nav {
+  flex: 0 0 auto;
+  width: 276px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mm-item {
+  display: block;
+  width: 100%;
+  padding: 11px 22px;
+  text-align: left;
+  font-family: inherit;
+  font-size: 17px;
+  letter-spacing: 5px;
+  color: var(--brass-hi);
+  background-color: var(--leather-2);
+  background-image: var(--noise), linear-gradient(160deg, rgba(255, 220, 170, 0.09), rgba(0, 0, 0, 0.25));
+  background-blend-mode: overlay, normal;
+  border: 1px solid var(--brass-lo);
+  border-radius: 3px;
+  clip-path: var(--chamfer-sm);
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 226, 180, 0.12), 0 3px 0 rgba(0, 0, 0, 0.45);
+}
+.mm-item:hover,
+.mm-item:focus {
+  color: var(--parch-ink);
+  background-color: var(--amber);
+  background-image: linear-gradient(160deg, rgba(255, 240, 200, 0.35), rgba(0, 0, 0, 0.1));
+  outline: none;
+  box-shadow: 0 0 14px var(--amber-glow), 0 3px 0 rgba(0, 0, 0, 0.45);
+}
+.mm-item.primary {
+  color: var(--parch-ink);
+  background-color: var(--amber);
+  background-image: linear-gradient(160deg, rgba(255, 244, 214, 0.4), rgba(0, 0, 0, 0.12));
+  font-weight: 700;
+}
+.mm-foot {
+  position: absolute;
+  left: 6vw;
+  bottom: 26px;
+  font-size: 12px;
+  color: var(--dim);
+  text-shadow: 0 1px 2px #000;
+}
+
+/* 主菜单贴图皮肤 */
+html.ui-art-menu .mm-logo {
+  background: none;
+  border: 14px solid transparent;
+  border-image: var(--ui-title-plaque, none) 40 fill / 14px / 0 stretch;
+  clip-path: none;
+  box-shadow: none;
+  padding: 4px 34px 8px;
+}
+html.ui-art-menu .mm-item {
+  background: none;
+  border: 8px solid transparent;
+  border-image: var(--ui-btn-brass, none) 34 fill / 8px / 0 stretch;
+  border-radius: 0;
+  clip-path: none;
+  box-shadow: none;
+  padding: 4px 18px;
+  color: var(--brass-hi);
+}
+html.ui-art-menu .mm-item.primary,
+html.ui-art-menu .mm-item:hover,
+html.ui-art-menu .mm-item:focus {
+  border-image-source: var(--ui-btn-amber, none);
+  color: #2b1d0c;
+}
+html.ui-art-menu .mm-item:hover,
+html.ui-art-menu .mm-item:focus {
+  filter: drop-shadow(0 0 8px var(--amber-glow));
+}
+
+/* 手机横屏：标题缩小、菜单列收窄 */
+body.mobile .menu.mainmenu {
+  gap: 14px;
+  padding: 0 4vw;
+}
+body.mobile .mm-logo {
+  padding: 4px 18px 6px;
+}
+body.mobile .mm-logo h1 {
+  font-size: 32px;
+  letter-spacing: 8px;
+}
+body.mobile .mm-logo h1 small {
+  font-size: 12px;
+  letter-spacing: 7px;
+}
+body.mobile .mm-tag {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+body.mobile .mm-stats {
+  margin-top: 5px;
+  font-size: 11px;
+}
+body.mobile .mm-nav {
+  width: 186px;
+  gap: 5px;
+}
+body.mobile .mm-item {
+  padding: 6px 14px;
+  font-size: 14px;
+  letter-spacing: 3px;
+}
+body.mobile .mm-foot {
+  display: none; /* 「点击画面锁定鼠标」对触屏没意义 */
+}
+html.ui-art-menu body.mobile .mm-logo {
+  border-width: 9px;
+  padding: 2px 20px 4px;
+}
+html.ui-art-menu body.mobile .mm-item {
+  border-width: 6px;
+  padding: 2px 12px;
+}
+
+

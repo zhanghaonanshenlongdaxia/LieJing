@@ -1,0 +1,75 @@
+{
+  "_note": "第三批：菜单页（任务板 / 铁匠铺 / 装备仓库 / 设置）。全部要求「空框、无文字」——运行时文字由 HTML 渲染。",
+  "assets": [
+    {
+      "name": "panel_leather",
+      "ref": "shots/ui_assets/ref/ref_menu_panel_corner.png",
+      "aspect": "4:3",
+      "max_px": 640,
+      "prompt": "Render ONE isolated game UI asset from Picture 1.\n\nPicture 1 shows the top-left corner of a large dark oiled leather menu panel: a hammered copper corner bracket with a rivet, a hand-stitched leather border, and a thin brass inner frame line.\n\nA premium fantasy adventure game UI asset in a \"traveler field journal\" visual language: dark oiled leather backing, aged brass frames with visible rivets, hammered copper fittings, hand-stitched borders, subtle grain texture, worn bevels, inner shadows. Primary accent is warm amber-gold. Hand-crafted game UI asset.\n\nDraw a COMPLETE, EMPTY rectangular leather menu panel in exactly this style: dark oiled leather field, hammered copper corner brackets with a rivet at all four corners, a hand-stitched border running around the whole edge, and a thin brass inner frame line. The interior must be completely blank dark leather.\n\nRemove everything else: no text, no letters, no cards, no buttons, no content at all. Front view, perfectly rectangular, centered, filling the frame edge to edge. Isolated on a plain solid pure white background. No scenery, no watermark. Soft even studio lighting."
+    },
+    {
+      "name": "title_plaque",
+      "ref": "shots/ui_assets/ref/ref_menu_title_plaque.png",
+      "aspect": "16:9",
+      "max_px": 512,
+      "prompt": "Render ONE isolated game UI asset from Picture 1.\n\nPicture 1 shows a title plaque: a weathered parchment insert with torn edges inside an aged brass frame with corner rivets, with writing on it.\n\nA premium fantasy adventure game UI asset in a \"traveler field journal\" visual language: weathered parchment, aged brass frames with visible rivets, subtle grain texture, worn bevels. Hand-crafted game UI asset.\n\nDraw ONLY the EMPTY title plaque: the aged brass frame with its corner rivets and the BLANK torn-edge parchment inside. Remove all writing, all letters, all characters. The parchment must be completely blank.\n\nFront view, perfectly horizontal rectangle, centered, filling the frame edge to edge. Isolated on a plain solid pure white background. No text, no scenery, no watermark. Soft even studio lighting."
+    },
+    {
+      "name": "tab_plain",
+      "ref": "shots/ui_assets/ref/ref_menu_tab_plain.png",
+      "aspect": "16:9",
+      "max_px": 256,
+      "prompt": "Render ONE isolated game UI asset from Picture 1.\n\nPicture 1 shows a small tab tag: a weathered parchment tag with a thin aged brass frame and small corner rivets, with writing on it.\n\nA premium fantasy adventure game UI asset in a \"traveler field journal\" visual language: weathered parchment, aged brass frames with visible rivets, subtle grain texture, worn bevels. Hand-crafted game UI asset.\n\nDraw ONLY the EMPTY tab tag: the thin aged brass frame with small corner rivets and the BLANK weathered parchment inside. Remove all writing, all letters, all characters. The parchment must be completely blank.\n\nFront view, perfectly horizontal rectangle, centered, filling the frame edge to edge. Isolated on a plain solid pure white background. No text, no scenery, no watermark. Soft even studio lighting."
+    },
+    {
+      "name": "tab_active",
+      "ref": "shots/ui_assets/ref/ref_menu_tab_active.png",
+      "aspect": "16:9",
+      "max_px": 256,
+      "prompt": "Render ONE isolated game UI asset from Picture 1.\n\nPicture 1 shows an ACTIVE tab tag: the same parchment tag but filled with a warm amber-gold glow and surrounded by a bright amber halo, with writing on it.\n\nA premium fantasy adventure game UI asset in a \"traveler field journal\" visual language: weathered parchment, aged brass frames with visible rivets, warm amber-gold accent. Hand-crafted game UI asset.\n\nDraw ONLY the EMPTY active tab tag: the thin aged brass frame with small corner rivets, the parchment filled with a warm amber-gold glow, and a bright amber halo around the outside. Remove all writing, all letters, all characters. The parchment must be completely blank.\n\nFront view, perfectly horizontal rectangle, centered, filling the frame edge to edge. Isolated on a plain solid pure white background. No text, no scenery, no watermark. Soft even studio lighting."
+    },
+    {
+      "name": "desc_bar",
+      "ref": "shots/ui_assets/ref/ref_menu_desc_bar.png",
+      "aspect": "16:9",
+      "max_px": 640,
+      "prompt": "Render ONE isolated game UI asset from Picture 1.\n\nPicture 1 shows a long horizontal description bar: a dark oiled leather strip with a thin aged brass frame, with writing on it.\n\nA premium fantasy adventure game UI asset in a \"traveler field journal\" visual language: dark oiled leather, aged brass frames, subtle grain texture, worn bevels. Hand-crafted game UI asset.\n\nDraw ONLY the EMPTY description bar: the dark oiled leather strip with its thin aged brass frame. Remove all writing, all letters, all characters. The leather must be completely blank.\n\nFront view, long perfectly horizontal rectangle, centered, filling the frame edge to edge. Isolated on a plain solid pure white background. No text, no scenery, no watermark. Soft even studio lighting."
+    },
+    {
+      "name": "card_parchment",
+      "ref": "shots/ui_assets/ref/ref_menu_card.png",
+      "aspect": "16:9",
+      "max_px": 640,
+      "prompt": "Render ONE isolated game UI asset from Picture 1.\n\nPicture 1 shows an equipment card: a weathered parchment card with a dark leather and aged brass frame and corner rivets, holding a name, tags, stats, a bar and two buttons.\n\nA premium fantasy adventure game UI asset in a \"traveler field journal\" visual language: weathered parchment, dark oiled leather, aged brass frames with visible rivets, subtle grain texture, worn bevels. Hand-crafted game UI asset.\n\nDraw ONLY the EMPTY card: the weathered parchment card with its dark leather and aged brass frame and its corner rivets. Remove the name, the tags, the stats, the bar, the buttons and all writing. The parchment must be completely blank.\n\nFront view, perfectly horizontal rectangle, centered, filling the frame edge to edge. Isolated on a plain solid pure white background. No text, no scenery, no watermark. Soft even studio lighting."
+    },
+    {
+      "name": "btn_brass",
+      "ref": "shots/ui_assets/ref/ref_menu_btn_brass.png",
+      "aspect": "1:1",
+      "max_px": 256,
+      "prompt": "Render ONE isolated game UI asset from Picture 1.\n\nPicture 1 shows a square brass button: an aged brass plate with a chamfered frame and a darker recessed inner face, with writing on it.\n\nA premium fantasy adventure game UI asset in a \"traveler field journal\" visual language: aged brass, hammered copper fittings, subtle grain texture, worn bevels, inner shadows. Hand-crafted game UI asset.\n\nDraw ONLY the EMPTY brass button: the chamfered aged brass frame plus the dark recessed inner face. Remove all writing, all letters, all characters. The inner face must be completely blank.\n\nFront view, perfectly square, centered, filling the frame edge to edge. Isolated on a plain solid pure white background. No text, no scenery, no watermark. Soft even studio lighting."
+    },
+    {
+      "name": "btn_amber",
+      "ref": "shots/ui_assets/ref/ref_menu_btn_amber.png",
+      "aspect": "1:1",
+      "max_px": 256,
+      "prompt": "Render ONE isolated game UI asset from Picture 1.\n\nPicture 1 shows a square amber button: a warm amber-gold plate with a chamfered brass frame and a bright glowing inner face, with writing on it.\n\nA premium fantasy adventure game UI asset in a \"traveler field journal\" visual language: aged brass frames, warm amber-gold accent, subtle grain texture, worn bevels. Hand-crafted game UI asset.\n\nDraw ONLY the EMPTY amber button: the chamfered aged brass frame plus the glowing warm amber-gold inner face. Remove all writing, all letters, all characters. The inner face must be completely blank.\n\nFront view, perfectly square, centered, filling the frame edge to edge. Isolated on a plain solid pure white background. No text, no scenery, no watermark. Soft even studio lighting."
+    },
+    {
+      "name": "portrait_frame",
+      "ref": "shots/ui_assets/ref/ref_menu_portrait.png",
+      "aspect": "3:4",
+      "max_px": 512,
+      "prompt": "Render ONE isolated game UI asset from Picture 1.\n\nPicture 1 shows a character preview frame: a dark oiled leather frame with brass corner brackets and rivets, holding a 3D character on a dark background.\n\nA premium fantasy adventure game UI asset in a \"traveler field journal\" visual language: dark oiled leather, aged brass corner brackets with visible rivets, subtle grain texture, worn bevels, inner shadows. Hand-crafted game UI asset.\n\nDraw ONLY the EMPTY preview frame: the dark oiled leather frame with its brass corner brackets and rivets, and a completely empty dark recessed interior. Remove the character, remove the scene, remove the caption and all writing.\n\nFront view, portrait rectangle, centered, filling the frame edge to edge. Isolated on a plain solid pure white background. No text, no character, no scenery, no watermark. Soft even studio lighting."
+    },
+    {
+      "name": "chip_brass",
+      "ref": "shots/ui_assets/ref/ref_menu_chip.png",
+      "aspect": "16:9",
+      "max_px": 192,
+      "prompt": "Render ONE isolated game UI asset from Picture 1.\n\nPicture 1 shows a small material chip: a dark rounded pill badge with a thin aged brass border, with writing on it.\n\nA premium fantasy adventure game UI asset in a \"traveler field journal\" visual language: dark oiled leather, aged brass, subtle grain texture, worn bevels. Hand-crafted game UI asset.\n\nDraw ONLY the EMPTY chip: the dark rounded pill badge with its thin aged brass border. Remove all writing, all letters, all numbers. The pill must be completely blank.\n\nFront view, horizontal pill shape, centered, filling the frame edge to edge. Isolated on a plain solid pure white background. No text, no scenery, no watermark. Soft even studio lighting."
+    }
+  ]
+}

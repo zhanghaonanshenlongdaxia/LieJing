@@ -24,6 +24,7 @@ import { detectRuntime, tap, login as tapLogin, syncSave, evaluateAchievements, 
 import { GFX_PRESETS, gfxFromSave } from './core/gfx.js';
 import { loadTexAssets } from './core/texAssets.js';
 import { loadModelAssets } from './core/modelAssets.js';
+import { setUiArt, uiArtForQuality } from './core/uiAssets.js';
 
 const SAVE_KEY = 'mh-wildlands-save-v1';
 const params = new URLSearchParams(location.search);
@@ -455,6 +456,8 @@ class Game {
     // 装备特效跟着画质走：手机档/低档完全关掉，中档减半，高档 / 自定义全开
     const q = this.save.options.quality;
     if (this.hunter) this.hunter.rig.setFxLevel(q === 'low' || q === 'mobile' ? 0 : q === 'medium' ? 1 : 2);
+    // HUD 贴图皮肤：低档不注入贴图，退回纯 CSS 渐变皮肤
+    setUiArt(uiArtForQuality(q));
     this.bloom.enabled = g.bloom > 0;
     if (g.bloom > 0) this.bloom.strength = g.bloomStrength;
     this.ao.enabled = g.ao > 0;
@@ -487,13 +490,19 @@ class Game {
     this.state = 'title';
     this._menuBack = () => this.toTitle();
     this.cam.locked = null;
+    this._closePreviewNow();
     this.hud.endHunt();
     this.audio.setMusic('menu');
-    this.hud.showTitle({
+    this.hud.showMainMenu({
       hasSave: this.save.stats.hunts > 0,
+      stats: this.save.stats,
+      money: this.save.money,
       onStart: () => this.toBoard(),
-      onHelp: () => this.hud.showHelp({ onClose: () => this.toTitle() }),
+      onVault: () => this.openVault(() => this.toTitle()),
+      onSmithy: () => this.openSmithy(() => this.toTitle()),
+      onRecords: () => this.openSettings(() => this.toTitle(), 'save'),
       onSettings: () => this.openSettings(() => this.toTitle()),
+      onHelp: () => this.hud.showHelp({ onClose: () => this.toTitle() }),
     });
   }
 
@@ -502,6 +511,7 @@ class Game {
     this._menuBack = () => this.toBoard();
     this.paused = false;
     this.cam.locked = null;
+    this._closePreviewNow();
     this.input.exitLock();
     this.hud.endHunt();
     this.clearMonsters();
@@ -527,8 +537,8 @@ class Game {
     });
   }
 
-  /** 设置面板（画面 / 声音 / 操作 / 触屏 / 存档） */
-  openSettings(onClose) {
+  /** 设置面板（画面 / 声音 / 操作 / 触屏 / 存档）；initialTab 可以直接落到某个页签 */
+  openSettings(onClose, initialTab) {
     const o = this.save.options;
     // 设置面板自己就有"返回"，这期间把右上角的设置键藏起来，免得盖住面板
     this._settingsOpen = true;
@@ -540,6 +550,7 @@ class Game {
       options: o,
       gfx: o.gfx,
       preset: o.quality,
+      initialTab,
       onPreset: (name) => {
         o.qualityPinned = true; // 用户自己选过画质，之后不再被"手机档"自动覆盖
         if (name === 'custom') {
@@ -794,6 +805,7 @@ class Game {
   startQuest(id) {
     const q = QUESTS.find((x) => x.id === id) || QUESTS[0];
     this.quest = q;
+    this._closePreviewNow(); // 铁匠铺的 3D 预览不是菜单的一部分，得单独收
     this.hud.closeMenu();
     this.clearMonsters();
     this.combat.clear();
@@ -1278,6 +1290,7 @@ class Game {
       sharpLv: h.sharpLv,
       spirit: h.spirit,
       spiritLv: h.spiritLv,
+      spiritT: h.spiritT,
       chargeLv: h.chargeLv,
       chargeStage: h.gsStage,
       demon: h.demon,

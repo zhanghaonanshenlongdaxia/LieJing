@@ -1,0 +1,54 @@
+{
+  "_style": "A premium fantasy adventure game HUD asset in a \"traveler field journal\" visual language: dark oiled leather backing, aged brass frames with visible rivets, hammered copper fittings, weathered parchment inserts, hand-stitched borders, subtle grain texture, worn bevels, inner shadows. Primary accent is warm amber-gold. Chamfered clipped corners, brass corner rivets, careful bevels. Nothing flat, nothing a plain rectangle. Hand-crafted game UI asset.",
+  "assets": [
+    {
+      "name": "joy_base",
+      "ref": "shots/ui_assets/ref/ref_joystick.png",
+      "aspect": "1:1",
+      "max_px": 512,
+      "prompt": "Render ONE isolated game UI asset from Picture 1.\n\nPicture 1 is a mobile game joystick: a large circular brass ring engraved with fine tick marks around its rim, a warm amber glowing outer rim, and a dark recessed inner disc in the middle.\n\nA premium fantasy adventure game HUD asset in a \"traveler field journal\" visual language: dark oiled leather backing, aged brass frames with visible rivets, hammered copper fittings, weathered parchment inserts, hand-stitched borders, subtle grain texture, worn bevels, inner shadows. Primary accent is warm amber-gold. Chamfered clipped corners, brass corner rivets, careful bevels. Nothing flat, nothing a plain rectangle. Hand-crafted game UI asset.\n\nDraw ONLY the joystick base: the brass ring with its tick marks and the amber glowing rim, with an EMPTY recessed inner disc (no knob in the middle). Orthographic top-down front view. Perfectly circular and perfectly centered, filling the frame edge to edge.\n\nIsolated on a plain solid pure white background. No grass, no scenery, no ground shadow, no knob, no text, no letters, no numbers, no watermark. Soft even studio lighting."
+    },
+    {
+      "name": "btn_base_large",
+      "ref": "shots/ui_assets/ref/ref_btn_attack.png",
+      "aspect": "1:1",
+      "max_px": 512,
+      "prompt": "Render ONE isolated game UI asset from Picture 1.\n\nPicture 1 shows a large round action button: a thick aged brass outer rim with worn highlights and rivets, and a dark charcoal concave inner face.\n\nA premium fantasy adventure game HUD asset in a \"traveler field journal\" visual language: dark oiled leather backing, aged brass frames with visible rivets, hammered copper fittings, weathered parchment inserts, hand-stitched borders, subtle grain texture, worn bevels, inner shadows. Primary accent is warm amber-gold. Chamfered clipped corners, brass corner rivets, careful bevels. Nothing flat, nothing a plain rectangle. Hand-crafted game UI asset.\n\nDraw ONLY the empty button base: the brass rim plus the empty dark concave face. Orthographic front view. Perfectly circular, perfectly centered, filling the frame edge to edge.\n\nIsolated on a plain solid pure white background. No sword, no text, no letters, no grass, no scenery, no neighbouring buttons, no watermark. Soft even studio lighting."
+    },
+    {
+      "name": "slot_octagon",
+      "ref": "shots/ui_assets/ref/ref_slot_1.png",
+      "aspect": "1:1",
+      "max_px": 256,
+      "prompt": "Render ONE isolated game UI asset from Picture 1.\n\nPicture 1 shows a small octagonal item slot: a brass-framed octagon plate with chamfered corners, corner rivets, and a dark brown leather interior with a stitched inner border. Ignore the writing and the small item illustration painted on it.\n\nA premium fantasy adventure game HUD asset in a \"traveler field journal\" visual language: dark oiled leather backing, aged brass frames with visible rivets, hammered copper fittings, weathered parchment inserts, hand-stitched borders, subtle grain texture, worn bevels, inner shadows. Primary accent is warm amber-gold. Chamfered clipped corners, brass corner rivets, careful bevels. Nothing flat, nothing a plain rectangle. Hand-crafted game UI asset.\n\nDraw ONLY ONE single EMPTY octagonal item slot plate, with a completely blank dark leather interior. Remove all writing, all letters, all numbers and the small item illustration. Front view, perfectly centered, filling the frame edge to edge.\n\nIsolated on a plain solid pure white background. No item, no icon, no quantity number, no text, no other slots, no grass, no scenery, no watermark. Soft even studio lighting."
+    },
+    {
+      "name": "nameplate",
+      "ref": "shots/ui_assets/ref/ref_nameplate.png",
+      "aspect": "16:9",
+      "max_px": 640,
+      "prompt": "Render ONE isolated game UI asset from Picture 1.\n\nPicture 1 shows an engraved monster-name plaque: a horizontal aged brass frame with visible rivets and bevels holding a weathered parchment insert.\n\nA premium fantasy adventure game HUD asset in a \"traveler field journal\" visual language: dark oiled leather backing, aged brass frames with visible rivets, hammered copper fittings, weathered parchment inserts, hand-stitched borders, subtle grain texture, worn bevels, inner shadows. Primary accent is warm amber-gold. Chamfered clipped corners, brass corner rivets, careful bevels. Nothing flat, nothing a plain rectangle. Hand-crafted game UI asset.\n\nDraw ONLY the empty horizontal plaque: the brass frame plus BLANK weathered parchment, absolutely no writing. Front view, perfectly horizontal, centered, filling the frame edge to edge.\n\nIsolated on a plain solid pure white background. No text, no letters, no characters, no scenery, no watermark. Soft even studio lighting."
+    },
+    {
+      "name": "btn_base_small",
+      "ref": "shots/ui_assets/ref/ref_btn_small.png",
+      "aspect": "1:1",
+      "max_px": 256,
+      "prompt": "Render ONE isolated game UI asset from Picture 1.\n\nPicture 1 shows a small round action button: a thick aged brass outer rim with worn highlights and rivets, and a dark charcoal concave inner face.\n\nA premium fantasy adventure game HUD asset in a \"traveler field journal\" visual language: dark oiled leather backing, aged brass frames with visible rivets, hammered copper fittings, weathered parchment inserts, hand-stitched borders, subtle grain texture, worn bevels, inner shadows. Primary accent is warm amber-gold. Chamfered clipped corners, brass corner rivets, careful bevels. Nothing flat, nothing a plain rectangle. Hand-crafted game UI asset.\n\nDraw ONLY the empty button base: the brass rim plus the empty dark concave face. Orthographic front view. Perfectly circular, perfectly centered, filling the frame edge to edge.\n\nIsolated on a plain solid pure white background. No text, no letters, no grass, no scenery, no neighbouring buttons, no watermark. Soft even studio lighting."
+    },
+    {
+      "name": "status_plate",
+      "ref": "shots/ui_assets/ref/ref_status_plate.png",
+      "aspect": "16:9",
+      "max_px": 640,
+      "prompt": "Render ONE isolated game UI asset from Picture 1.\n\nPicture 1 shows a hunter status plaque in the top-left corner: a dark oiled leather backing plate with brass corner rivets and a worn brass frame, holding three horizontal recessed gauge slots stacked vertically, each slot a dark channel with a brass rim. On the left of each slot is a small round brass emblem. On the right are numbers.\n\nA premium fantasy adventure game HUD asset in a \"traveler field journal\" visual language: dark oiled leather backing, aged brass frames with visible rivets, hammered copper fittings, weathered parchment inserts, hand-stitched borders, subtle grain texture, worn bevels, inner shadows. Primary accent is warm amber-gold. Chamfered clipped corners, brass corner rivets, careful bevels. Nothing flat, nothing a plain rectangle. Hand-crafted game UI asset.\n\nDraw ONLY the EMPTY plaque: leather plate, brass frame, brass corner rivets and the three EMPTY recessed gauge slots. Remove all writing, all numbers, all letters and the small round emblems. Front view, perfectly horizontal rectangle, centered, filling the frame edge to edge.\n\nIsolated on a plain solid pure white background. No text, no letters, no numbers, no scenery, no watermark. Soft even studio lighting."
+    },
+    {
+      "name": "joy_knob",
+      "ref": "shots/ui_assets/ref/ref_joystick.png",
+      "aspect": "1:1",
+      "max_px": 256,
+      "prompt": "Render ONE isolated game UI asset from Picture 1.\n\nPicture 1 shows a mobile game joystick: a brass ring with tick marks and, in the very middle, a round dark brown knob that looks like a polished worn leather and metal ball with a soft specular highlight on its upper left.\n\nA premium fantasy adventure game HUD asset in a \"traveler field journal\" visual language: aged brass, worn bevels, subtle grain texture, soft inner shadows. Hand-crafted game UI asset.\n\nDraw ONLY the round joystick knob ball: a single sphere of dark worn leather-over-metal with a brass collar ring around its base. No outer ring, no tick marks, no flat disc, no glow ring.\n\nOrthographic front view, perfectly circular, perfectly centered, filling the frame edge to edge. Isolated on a plain solid pure white background. No text, no scenery, no grass, no watermark. Soft even studio lighting."
+    }
+  ]
+}

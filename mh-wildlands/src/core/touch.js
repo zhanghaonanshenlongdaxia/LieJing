@@ -307,7 +307,8 @@ export class TouchControls {
     if (!d || d._alt === on) return;
     d._alt = on;
     d.classList.toggle('alt', on);
-    d.querySelector('span').textContent = on ? '互动' : '攻击';
+    // 只改文字 span（.tbl）；第一个 span 是图标 .tbi，改它会把图标覆盖成文字
+    d.querySelector('.tbl').textContent = on ? '互动' : '攻击';
   }
 
   /** 摇杆是否跟随手指：false = 底座固定常驻（默认），true = 点哪底座就出现在哪 */

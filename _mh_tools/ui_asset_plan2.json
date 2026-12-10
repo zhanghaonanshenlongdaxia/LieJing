@@ -1,0 +1,89 @@
+{
+  "_note": "第二批：通用底板 / 血条框 / 小地图框 / 横幅 / 6 个道具图标。第一批（joy_base / joy_knob / btn_base_large / btn_base_small / slot_octagon / nameplate）已在 ui_asset_plan.json。",
+  "assets": [
+    {
+      "name": "plate_leather",
+      "ref": "shots/ui_assets/ref/ref_plate_leather.png",
+      "aspect": "1:1",
+      "max_px": 512,
+      "prompt": "Render ONE isolated game UI asset from Picture 1.\n\nPicture 1 shows a dark oiled leather panel with a stitched border, brass corner rivets and a worn brass outer frame, holding three labelled gauge bars.\n\nA premium fantasy adventure game HUD asset in a \"traveler field journal\" visual language: dark oiled leather backing, aged brass frames with visible rivets, hammered copper fittings, hand-stitched borders, subtle grain texture, worn bevels, inner shadows. Primary accent is warm amber-gold. Chamfered clipped corners, brass corner rivets, careful bevels. Nothing flat, nothing a plain rectangle. Hand-crafted game UI asset.\n\nDraw ONLY the EMPTY leather panel: the brass outer frame, the hand-stitched leather border and the brass corner rivets. Remove all gauge bars, all icons, all labels, all numbers and all writing. The interior must be plain dark oiled leather, completely blank.\n\nFront view, perfectly rectangular, centered, filling the frame edge to edge. Isolated on a plain solid pure white background. No text, no letters, no numbers, no scenery, no watermark. Soft even studio lighting."
+    },
+    {
+      "name": "plate_parchment",
+      "ref": "shots/ui_assets/ref/ref_plate_parchment.png",
+      "aspect": "4:3",
+      "max_px": 512,
+      "prompt": "Render ONE isolated game UI asset from Picture 1.\n\nPicture 1 shows a weathered parchment information card: torn-edge parchment with a hand-stitched leather border, brass corner rivets and a dark leather backing.\n\nA premium fantasy adventure game HUD asset in a \"traveler field journal\" visual language: dark oiled leather backing, aged brass frames with visible rivets, hammered copper fittings, weathered parchment inserts, hand-stitched borders, subtle grain texture, worn bevels, inner shadows. Primary accent is warm amber-gold. Chamfered clipped corners, brass corner rivets, careful bevels. Nothing flat, nothing a plain rectangle. Hand-crafted game UI asset.\n\nDraw ONLY the EMPTY parchment card: the torn-edge parchment, the stitched leather border and the brass corner rivets. Remove all icons, all labels, all numbers and all writing. The parchment must be completely blank.\n\nFront view, perfectly rectangular, centered, filling the frame edge to edge. Isolated on a plain solid pure white background. No text, no letters, no numbers, no scenery, no watermark. Soft even studio lighting."
+    },
+    {
+      "name": "gauge_slot",
+      "ref": "shots/ui_assets/ref/ref_gauge_slot.png",
+      "aspect": "16:9",
+      "max_px": 512,
+      "prompt": "Render ONE isolated game UI asset from Picture 1.\n\nPicture 1 shows a single horizontal gauge bar: a long thin rounded channel with an aged brass rim, holding a coloured fill, an icon on the left, a text label and a number.\n\nA premium fantasy adventure game HUD asset in a \"traveler field journal\" visual language: aged brass frames with visible rivets, hammered copper fittings, subtle grain texture, worn bevels, inner shadows. Hand-crafted game UI asset.\n\nDraw ONLY ONE single EMPTY horizontal gauge channel: the brass rim plus a deep dark recessed interior, completely empty. Remove the coloured fill, the icon, the label and the number. No red, no amber, no colour at all inside the channel.\n\nFront view, perfectly horizontal, centered, filling the frame edge to edge. Isolated on a plain solid pure white background. No text, no letters, no numbers, no icons, no scenery, no watermark. Soft even studio lighting."
+    },
+    {
+      "name": "hp_frame",
+      "ref": "shots/ui_assets/ref/ref_hp_frame.png",
+      "aspect": "16:9",
+      "max_px": 512,
+      "prompt": "Render ONE isolated game UI asset from Picture 1.\n\nPicture 1 shows a long horizontal monster health bar: a brass frame holding a red segmented fill, with small round brass emblems at its ends.\n\nA premium fantasy adventure game HUD asset in a \"traveler field journal\" visual language: aged brass frames with visible rivets, hammered copper fittings, subtle grain texture, worn bevels, inner shadows. Hand-crafted game UI asset.\n\nDraw ONLY the EMPTY health bar frame: the brass frame with a deep dark recessed channel inside, and one small round brass emblem at each end. The channel must be completely empty. Remove the red fill, remove the segment dividers, remove all writing.\n\nFront view, perfectly horizontal, centered, filling the frame edge to edge. Isolated on a plain solid pure white background. No red, no colour fill, no text, no letters, no scenery, no watermark. Soft even studio lighting."
+    },
+    {
+      "name": "minimap_frame",
+      "ref": "shots/ui_assets/ref/ref_minimap_frame.png",
+      "aspect": "1:1",
+      "max_px": 512,
+      "prompt": "Render ONE isolated game UI asset from Picture 1.\n\nPicture 1 shows a square aged brass frame with corner rivets and a beveled inner edge, holding a compass rose illustration and a small gear button.\n\nA premium fantasy adventure game HUD asset in a \"traveler field journal\" visual language: aged brass frames with visible rivets, hammered copper fittings, subtle grain texture, worn bevels, inner shadows. Hand-crafted game UI asset.\n\nDraw ONLY the EMPTY frame: the square aged brass outer frame with corner rivets and the beveled inner edge. The interior must be completely empty and flat dark brown, like a recessed empty plate. Remove the compass rose, remove the gear button, remove all writing.\n\nFront view, perfectly square, centered, filling the frame edge to edge. Isolated on a plain solid pure white background. No compass, no star, no gear, no text, no scenery, no watermark. Soft even studio lighting."
+    },
+    {
+      "name": "banner_scroll",
+      "ref": "shots/ui_assets/ref/ref_banner.png",
+      "aspect": "16:9",
+      "max_px": 640,
+      "prompt": "Render ONE isolated game UI asset from Picture 1.\n\nPicture 1 shows a horizontal weathered parchment scroll banner with curled ends and a brass rod through each end, with writing on it.\n\nA premium fantasy adventure game HUD asset in a \"traveler field journal\" visual language: weathered parchment, aged brass fittings, subtle grain texture, worn edges, soft inner shadows. Hand-crafted game UI asset.\n\nDraw ONLY the EMPTY parchment scroll: the parchment sheet with curled ends and the brass rods. The parchment must be completely blank. Remove all writing, all letters, all characters.\n\nFront view, perfectly horizontal, centered, filling the frame edge to edge. Isolated on a plain solid pure white background. No text, no letters, no scenery, no watermark. Soft even studio lighting."
+    },
+    {
+      "name": "ico_potion_s",
+      "ref": "shots/ui_assets/ref/ref_ico_potion_s.png",
+      "aspect": "1:1",
+      "max_px": 128,
+      "prompt": "Render ONE isolated game item icon from Picture 1.\n\nPicture 1 shows an item slot holding a round glass potion flask filled with glowing red liquid, with a cork stopper and a brass collar.\n\nDraw ONLY that single red potion flask, isolated. Remove the slot frame, remove the number badge, remove the quantity number, remove all writing.\n\nHand-painted fantasy game item icon in the same rendering style, shading and palette as Picture 1. Centered, filling the frame edge to edge. Isolated on a plain solid pure white background. No frame, no badge, no text, no scenery, no watermark."
+    },
+    {
+      "name": "ico_potion_l",
+      "ref": "shots/ui_assets/ref/ref_ico_potion_l.png",
+      "aspect": "1:1",
+      "max_px": 128,
+      "prompt": "Render ONE isolated game item icon from Picture 1.\n\nPicture 1 shows an item slot holding a round glass potion flask filled with glowing blue liquid, with a cork stopper and a brass collar.\n\nDraw ONLY that single blue potion flask, isolated. Remove the slot frame, remove the number badge, remove the quantity number, remove all writing.\n\nHand-painted fantasy game item icon in the same rendering style, shading and palette as Picture 1. Centered, filling the frame edge to edge. Isolated on a plain solid pure white background. No frame, no badge, no text, no scenery, no watermark."
+    },
+    {
+      "name": "ico_meal",
+      "ref": "shots/ui_assets/ref/ref_ico_meal.png",
+      "aspect": "1:1",
+      "max_px": 128,
+      "prompt": "Render ONE isolated game item icon from Picture 1.\n\nPicture 1 shows an item slot holding a piece of raw red meat on the bone, like a drumstick.\n\nDraw ONLY that single piece of meat on the bone, isolated. Remove the slot frame, remove the number badge, remove the quantity number, remove all writing.\n\nHand-painted fantasy game item icon in the same rendering style, shading and palette as Picture 1. Centered, filling the frame edge to edge. Isolated on a plain solid pure white background. No frame, no badge, no text, no scenery, no watermark."
+    },
+    {
+      "name": "ico_stone",
+      "ref": "shots/ui_assets/ref/ref_ico_stone.png",
+      "aspect": "1:1",
+      "max_px": 128,
+      "prompt": "Render ONE isolated game item icon from Picture 1.\n\nPicture 1 shows an item slot holding a grey rectangular whetstone block with a slot in it.\n\nDraw ONLY that single grey whetstone block, isolated. Remove the slot frame, remove the number badge, remove the quantity number, remove all writing.\n\nHand-painted fantasy game item icon in the same rendering style, shading and palette as Picture 1. Centered, filling the frame edge to edge. Isolated on a plain solid pure white background. No frame, no badge, no text, no scenery, no watermark."
+    },
+    {
+      "name": "ico_trap",
+      "ref": "shots/ui_assets/ref/ref_ico_trap.png",
+      "aspect": "1:1",
+      "max_px": 128,
+      "prompt": "Render ONE isolated game item icon from Picture 1.\n\nPicture 1 shows an item slot holding a woven rope net trap, like a conical fishing net.\n\nDraw ONLY that single rope net trap, isolated. Remove the slot frame, remove the number badge, remove the quantity number, remove all writing.\n\nHand-painted fantasy game item icon in the same rendering style, shading and palette as Picture 1. Centered, filling the frame edge to edge. Isolated on a plain solid pure white background. No frame, no badge, no text, no scenery, no watermark."
+    },
+    {
+      "name": "ico_tranq",
+      "ref": "shots/ui_assets/ref/ref_ico_tranq.png",
+      "aspect": "1:1",
+      "max_px": 128,
+      "prompt": "Render ONE isolated game item icon from Picture 1.\n\nPicture 1 shows an item slot holding a short steel throwing dart with a pointed tip.\n\nDraw ONLY that single steel throwing dart, isolated. Remove the slot frame, remove the number badge, remove the quantity number, remove all writing.\n\nHand-painted fantasy game item icon in the same rendering style, shading and palette as Picture 1. Centered, filling the frame edge to edge. Isolated on a plain solid pure white background. No frame, no badge, no text, no scenery, no watermark."
+    }
+  ]
+}
