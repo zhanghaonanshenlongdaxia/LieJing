@@ -1,0 +1,19 @@
+{
+  "version": "2026-12-11-1",
+  "notice": "猎场已开放：炎鳞飞龙狩猎、狩猎中自动存档已上线。",
+  "staminaCost": 0.72,
+  "staminaRegen": 46,
+  "staminaDelay": 0.6,
+  "sharpLossMul": 1,
+  "monsterStaminaMul": 1,
+  "monsterStaminaRegen": 7,
+  "monsterIdleRegen": 5,
+  "tiredDmgMul": 1.15,
+  "tiredWindow": 3,
+  "tiredExtend": 0.2,
+  "tiredRegenAt": 0.45,
+  "hungerRate": 0.006,
+  "autosaveMs": 8000,
+  "perfGuardMs": 110,
+  "perfGuardAfter": 3
+}
