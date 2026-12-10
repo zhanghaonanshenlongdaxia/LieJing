@@ -4,6 +4,7 @@
 // 按键和摇杆的位置/大小/是否显示存在"布局"里，设置 → 触屏 → 布局编辑里可以直接拖、捏合、调大小。
 import { clamp } from './utils.js';
 import { ITEMS } from '../data/data.js';
+import { icon } from '../ui/icons.js';
 
 const el = (tag, cls, html) => {
   const e = document.createElement(tag);
@@ -36,6 +37,16 @@ export const TOUCH_BUTTONS = [
 
 // 摇杆也是布局里的一项（id = stick）
 const STICK = { id: 'stick', label: '摇杆', cls: 'stick', w: 136, h: 136 };
+
+// 每个键配一个刻在铜面上的图标
+const TOUCH_ICON = {
+  attack: 'sword',
+  special: 'bolt',
+  dodge: 'shield',
+  lock: 'target',
+  sheathe: 'sheath',
+  menu: 'gear',
+};
 export const TOUCH_ITEMS = [...TOUCH_BUTTONS, STICK];
 
 // 默认布局：PSP 模拟器式 —— 左下摇杆、右侧四键菱形（攻击/特殊/翻滚/锁定）+ 收刀，
@@ -155,7 +166,16 @@ export class TouchControls {
     this.knob = this.base.firstChild;
     this.btnBox = el('div', 'touch-btns');
     for (const b of TOUCH_BUTTONS) {
-      const d = el('div', 'tbtn ' + b.cls, b.cls === 'item' ? '<b></b><span></span>' : `<span>${b.label}</span>`);
+      const ic = TOUCH_ICON[b.id] || '';
+      const d = el(
+        'div',
+        'tbtn ' + b.cls,
+        b.cls === 'item'
+          ? '<b></b><span></span>'
+          : ic
+            ? `<span class="tbi">${icon(ic)}</span><span class="tbl">${b.label}</span>`
+            : `<span class="tbl">${b.label}</span>`
+      );
       d.dataset.id = b.id;
       this.btnBox.appendChild(d);
       this.items.push({ def: b, el: d });

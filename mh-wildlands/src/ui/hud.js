@@ -3,6 +3,7 @@ import { SHARP, WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, ITEMS, MATERIALS, SPECI
 import { GFX_SCHEMA } from '../core/gfx.js';
 import { clamp } from '../core/utils.js';
 import { TOUCH_ITEMS } from '../core/touch.js';
+import { icon, itemIcon } from './icons.js';
 
 const el = (tag, cls, html) => {
   const e = document.createElement(tag);
@@ -46,9 +47,11 @@ export class HUD {
     this.hud.innerHTML = `
       <div class="vignette"></div>
       <div class="hud-tl">
-        <div class="bar hp"><b></b><i></i></div>
-        <div class="bar st"><i></i></div>
-        <div class="bar sharp"><div class="segs"></div><div class="used"></div><div class="cur"></div></div>
+        <div class="vitals leather rivets">
+          <div class="gauge hp">${icon('heart')}<div class="bar hp"><b></b><i></i></div><span class="num"></span></div>
+          <div class="gauge st">${icon('boot')}<div class="bar st"><i></i></div><span class="num"></span></div>
+          <div class="gauge sharp">${icon('sword')}<div class="bar sharp"><div class="segs"></div><div class="used"></div><div class="cur"></div></div><span class="num"></span></div>
+        </div>
         <div class="bar spirit"><i></i><span class="spirit-lv"></span></div>
         <div class="charge-lv"></div>
         <div class="wpn-name"></div>
@@ -59,12 +62,12 @@ export class HUD {
         <div class="mstat"><div class="bar mstam"><i></i></div><span class="mstat-t"></span></div>
       </div>
       <div class="hud-tr">
-        <div class="timer">00:00</div>
+        <div class="timer-card parchment">${icon('clock')}<div class="timer">00:00</div></div>
         <div class="faints"></div>
         <div class="objective"></div>
         <div class="minimap"><canvas width="168" height="168"></canvas></div>
       </div>
-      <div class="hud-bl"></div>
+      <div class="hud-bl"><button class="help-toggle" title="操作提示">?</button><div class="help-card leather rivets"></div></div>
       <div class="hud-br">
         <div class="item-name"></div>
         <div class="items"></div>
@@ -80,12 +83,15 @@ export class HUD {
       hp: q('.bar.hp'),
       hpFill: q('.bar.hp > i'),
       hpLag: q('.bar.hp > b'),
+      hpNum: q('.gauge.hp .num'),
       st: q('.bar.st'),
       stFill: q('.bar.st > i'),
+      stNum: q('.gauge.st .num'),
       sharp: q('.bar.sharp'),
       sharpSegs: q('.bar.sharp > .segs'),
       sharpUsed: q('.bar.sharp > .used'),
       sharpCur: q('.bar.sharp > .cur'),
+      sharpNum: q('.gauge.sharp .num'),
       spirit: q('.bar.spirit'),
       spiritFill: q('.bar.spirit > i'),
       spiritLv: q('.spirit-lv'),
@@ -101,7 +107,8 @@ export class HUD {
       faints: q('.faints'),
       objective: q('.objective'),
       map: q('.minimap canvas'),
-      help: q('.hud-bl'),
+      help: q('.help-card'),
+      helpBtn: q('.help-toggle'),
       itemName: q('.item-name'),
       items: q('.items'),
       reticle: q('.reticle'),
@@ -116,9 +123,16 @@ export class HUD {
     this.mapCtx = this.e.map.getContext('2d');
     this.itemEls = [];
     for (let i = 0; i < 6; i++) {
-      const d = el('div', 'item', `<span class="k">${i + 1}</span><span class="n"></span><span class="c"></span>`);
+      const d = el('div', 'item', `<span class="k">${i + 1}</span><span class="ico"></span><span class="n"></span><span class="c"></span>`);
       this.e.items.appendChild(d);
       this.itemEls.push(d);
+    }
+    // 左下角"?"按钮：点开才显示操作提示，不再糊一整块字在画面上
+    if (this.e.helpBtn) {
+      this.e.helpBtn.onclick = () => {
+        const box = this.e.helpBtn.parentElement;
+        box.classList.toggle('open');
+      };
     }
     this.dmgLayer = el('div');
     this.dmgLayer.style.cssText = 'position:absolute;inset:0;overflow:hidden';
@@ -801,11 +815,15 @@ export class HUD {
     set('hp', hp.toFixed(3), () => {
       e.hpFill.style.transform = `scaleX(${hp})`;
       e.hpLag.style.transform = `scaleX(${hp})`;
+      e.hpNum.textContent = `${Math.round(c.hp)}/${Math.round(c.maxHp)}`;
     });
     set('hpLow', hp < 0.3, (v) => e.hp.classList.toggle('low', v));
     set('vig', hp < 0.3 ? (0.35 + 0.25 * Math.sin(performance.now() / 260)).toFixed(2) : '0', (v) => (e.vignette.style.opacity = v));
     const st = clamp(c.stamina / c.maxStamina, 0, 1);
-    set('st', st.toFixed(3), () => (e.stFill.style.transform = `scaleX(${st})`));
+    set('st', st.toFixed(3), () => {
+      e.stFill.style.transform = `scaleX(${st})`;
+      e.stNum.textContent = `${Math.round(c.stamina)}/${Math.round(c.maxStamina)}`;
+    });
     set('stOut', c.stamina <= 0, (v) => e.st.classList.toggle('out', v));
     // 锋利度：怪物猎人式分色分段条。每把武器的条不一样（c.sharpBar），
     // 从最高档开始消耗 —— 右侧被"用掉"的深色盖住，游标停在当前点数处。
@@ -824,6 +842,7 @@ export class HUD {
       e.sharpCur.style.left = `${(sk * 100).toFixed(2)}%`;
       e.sharp.classList.toggle('low', c.sharpLv <= 1);
       e.sharp.title = `锋利度：${SHARP[c.sharpLv].name}`;
+      e.sharpNum.textContent = `${Math.round(c.sharp)}/${total}`;
     });
     set('spiritOn', c.weaponType === 'ls', (v) => e.spirit.classList.toggle('hidden', !v));
     if (c.weaponType === 'ls') {
@@ -858,6 +877,7 @@ export class HUD {
         const d = this.itemEls[i];
         d.querySelector('.n').textContent = ITEMS[it.id].name.replace('回复药·大', '回复药大').replace('携行食料', '食料').replace('捕获用麻醉玉', '麻醉玉').replace('落穴陷阱', '陷阱');
         d.querySelector('.c').textContent = cnt;
+        d.querySelector('.ico').innerHTML = icon(itemIcon(it.id));
         d.classList.toggle('empty', it.count <= 0);
       });
     }
