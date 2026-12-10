@@ -261,7 +261,9 @@ export const QUESTS = [
 
 // 可热改的数值 / 文案 / 开关（远程配置会覆盖这里的同名键，远程改错类型会被忽略）
 export const TUNE = {
-  remoteConfigUrl: '', // 远程配置地址（也可在设置里填，或用 ?cfg= 临时指定）
+  // 远程配置地址（也可在设置里填，或用 ?cfg= 临时指定）
+  // GitHub raw 自带 Access-Control-Allow-Origin: *，游戏直接 fetch 即可
+  remoteConfigUrl: 'https://raw.githubusercontent.com/zhanghaonanshenlongdaxia/LieJing/main/taptap_assets/config.json',
   // 猎人
   staminaCost: 0.72, // 招式 / 翻滚耐力消耗系数
   staminaRegen: 46, // 耐力回复（每秒）
