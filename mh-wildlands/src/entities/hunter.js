@@ -2,12 +2,13 @@
 import * as THREE from 'three';
 import { HunterRig, specToPose } from './hunterRig.js';
 import { MOVES, movePose } from './weapons.js';
-import { WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, ITEMS, ITEM_ORDER, SHARP, sharpTotal, sharpLevel } from '../data/data.js';
+import { WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, ITEMS, ITEM_ORDER, SHARP, sharpTotal, sharpLevel, TUNE } from '../data/data.js';
 import { Trail } from '../core/fx.js';
 import { clamp, lerp, damp, dampAngle, angleDiff, wrapAngle, TAU, easeInOut, rand } from '../core/utils.js';
 
 // 耐力消耗总系数：招式 / 翻滚的耐力都乘它。调大更耐用，调小更紧张。
-const STAMINA_COST = 0.72;
+// 耐力消耗总系数：招式 / 翻滚的耐力都乘它（可在远程配置里热改）
+const STAMINA_COST_UNUSED = 0;
 
 // ---------------------------------------------------------------- 姿态
 function blankSpec() {
@@ -565,7 +566,7 @@ export class Hunter {
 
   _regen(dt) {
     if (this.staminaDelay > 0) this.staminaDelay -= dt;
-    else this.stamina = Math.min(this.maxStamina, this.stamina + 46 * dt);
+    else this.stamina = Math.min(this.maxStamina, this.stamina + TUNE.staminaRegen * dt);
   }
 
   // ---------------------------------------------------------------- 大剑格挡
@@ -801,7 +802,7 @@ export class Hunter {
     m.hitDone.fill(false);
     m.sfxDone.fill(false);
     this.rate = this.demon && this.weaponType === 'db' ? 1.38 : 1;
-    this._useStamina(m.stamina * STAMINA_COST * (this.demon ? 0.6 : 1));
+    this._useStamina(m.stamina * TUNE.staminaCost * (this.demon ? 0.6 : 1));
     if (m.spiritCost) this.spirit = Math.max(0, this.spirit - m.spiritCost);
     if (id === 'ls_sheathe') {
       // 开刃斩：刀光用气刃等级的颜色
@@ -976,7 +977,7 @@ export class Hunter {
 
   _startRoll() {
     const dash = this.demon && this.weaponType === 'db';
-    this._useStamina((dash ? 12 : WEAPON_TYPES[this.weaponType].rollCost) * STAMINA_COST);
+    this._useStamina((dash ? 12 : WEAPON_TYPES[this.weaponType].rollCost) * TUNE.staminaCost);
     this.yaw = this.wishLen > 0.2 ? Math.atan2(this.wishX, this.wishZ) : this.yaw;
     this.state = 'roll';
     this.stateT = 0;
@@ -1225,7 +1226,7 @@ export class Hunter {
     m.hitDone[i] = true;
     this.moveHits++;
     if (!res.bounced) {
-      const loss = WEAPON_TYPES[this.weaponType].sharpLoss * (res.weak ? 1.3 : 1);
+      const loss = WEAPON_TYPES[this.weaponType].sharpLoss * (res.weak ? 1.3 : 1) * TUNE.sharpLossMul;
       this.sharp = Math.max(0, this.sharp - loss);
     }
     if (this.weaponType === 'ls') this.spirit = Math.min(3, this.spirit + (h.spirit ? 0.12 : 0.18));

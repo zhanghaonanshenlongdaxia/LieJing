@@ -259,6 +259,31 @@ export const QUESTS = [
   },
 ];
 
+// 可热改的数值 / 文案 / 开关（远程配置会覆盖这里的同名键，远程改错类型会被忽略）
+export const TUNE = {
+  remoteConfigUrl: '', // 远程配置地址（也可在设置里填，或用 ?cfg= 临时指定）
+  // 猎人
+  staminaCost: 0.72, // 招式 / 翻滚耐力消耗系数
+  staminaRegen: 46, // 耐力回复（每秒）
+  staminaDelay: 0.6, // 出招后多久开始回耐力（秒）
+  sharpLossMul: 1, // 锋利度消耗系数
+  // 怪物
+  monsterStaminaMul: 1, // 怪物耐力消耗系数
+  monsterStaminaRegen: 7, // 怪物疲惫时耐力回复（每秒）
+  monsterIdleRegen: 5, // 怪物待机时耐力回复（每秒）
+  tiredDmgMul: 1.15, // 疲惫时被攻击的伤害倍率
+  tiredWindow: 3, // 疲惫持续时间（秒）
+  tiredExtend: 0.2, // 每打一下延长疲惫（秒）
+  tiredRegenAt: 0.45, // 耐力回到这个比例才爬起来
+  hungerRate: 0.006, // 饱食度下降速度（每秒）
+  // 系统
+  autosaveMs: 8000, // 狩猎中自动存档间隔（毫秒）
+  perfGuardMs: 110, // 掉帧多少毫秒算"卡"（手机上触发自动降画质）
+  perfGuardAfter: 3, // 连续掉帧多少秒才降画质
+  // 文案
+  notice: '', // 任务板顶部公告（空 = 不显示）
+};
+
 export function defaultSave() {
   return {
     money: 0,

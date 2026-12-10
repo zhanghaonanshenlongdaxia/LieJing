@@ -17,8 +17,9 @@ import { Monster } from './entities/monster.js';
 import { Combat } from './entities/combat.js';
 import { HUD } from './ui/hud.js';
 import { Bot } from './dev/bot.js';
-import { QUESTS, ITEMS, ITEM_ORDER, WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, MATERIALS, SPECIES_NAME, defaultSave, normalizeOwned, isOwned } from './data/data.js';
+import { QUESTS, ITEMS, ITEM_ORDER, WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, MATERIALS, SPECIES_NAME, defaultSave, normalizeOwned, isOwned, TUNE } from './data/data.js';
 import { clamp, damp, angleDiff } from './core/utils.js';
+import { remote, initRemoteConfig, refreshRemoteConfig, currentUrl, setUrl } from './core/remoteConfig.js';
 import { GFX_PRESETS, gfxFromSave } from './core/gfx.js';
 import { loadTexAssets } from './core/texAssets.js';
 import { loadModelAssets } from './core/modelAssets.js';
@@ -180,6 +181,10 @@ class Game {
     this.toTitle();
     const auto = params.get('q');
     if (auto) this.startQuest(auto);
+    // 远程配置（热更新）：先用缓存，再后台拉最新的；拉不到就用包内默认值
+    initRemoteConfig((r) => {
+      if (this.hud && this.hud.setRemoteStatus) this.hud.setRemoteStatus(r);
+    });
     // 切后台 / 关页面时立刻把狩猎进度写盘（手机上被系统杀掉也不丢）
     const flush = () => {
       if (this.state === 'hunt' && this.phase === 'active') this.saveHuntState();
@@ -208,12 +213,12 @@ class Game {
   _perfGuard(raw) {
     if (!this.mobile || this.save.options.qualityPinned) return;
     const ms = raw * 1000;
-    if (!(ms > 110)) {
+    if (!(ms > TUNE.perfGuardMs)) {
       this._slowT = 0;
       return;
     }
     this._slowT = (this._slowT || 0) + raw;
-    if (this._slowT < 3) return; // 连续掉 3 秒才动手
+    if (this._slowT < TUNE.perfGuardAfter) return; // 连续掉几秒才动手
     this._slowT = 0;
     const g = this.save.options.gfx;
     const cur = g.scale || 0.6;
@@ -221,6 +226,13 @@ class Game {
     g.scale = Math.max(0.45, cur - 0.15);
     this.applyQuality();
     this.hud.notify('帧率偏低，已自动降低渲染画质', 'good');
+  }
+
+  /** 手动拉一次远程配置（热更新） */
+  refreshRemote() {
+    refreshRemoteConfig((r) => {
+      if (this.hud && this.hud.setRemoteStatus) this.hud.setRemoteStatus(r);
+    });
   }
 
   /** 狩猎中的自动存档：把已用时间、已捡素材、道具余量写进存档（崩溃/关页面也不丢） */
@@ -466,6 +478,12 @@ class Game {
           o.gfx[k.slice(4)] = v;
           o.quality = 'custom'; // 改了具体参数就是自定义档
           this.applyQuality();
+        } else if (k === 'remoteCfgUrl') {
+          // 远程配置地址：存下来并立刻拉一次（热更新）
+          o.remoteCfgUrl = String(v || '').trim();
+          setUrl(o.remoteCfgUrl);
+          this.refreshRemote();
+          this.hud.notify(o.remoteCfgUrl ? '已保存配置地址，正在拉取…' : '已清除远程配置地址');
         } else {
           o[k] = v;
           this.applyOptions();
@@ -515,6 +533,10 @@ class Game {
       onSysFull: () => this.toggleFullscreen(),
       onSysInfo: () => {
         this.showInfo = !this.showInfo;
+      },
+      onRemoteRefresh: () => {
+        this.refreshRemote();
+        this.hud.notify('正在重新拉取远程配置…');
       },
       onClose: done,
     });
@@ -1085,7 +1107,7 @@ class Game {
     // 狩猎中定期自动存档：手机上一旦卡死/闪退，重进还能接着打
     // 用真实时间计时（游戏 dt 会被截断，低帧率下会算慢）
     const nowMs = performance.now();
-    if (!this._lastAuto || nowMs - this._lastAuto > 8000) {
+    if (!this._lastAuto || nowMs - this._lastAuto > TUNE.autosaveMs) {
       this._lastAuto = nowMs;
       this.saveHuntState();
     }

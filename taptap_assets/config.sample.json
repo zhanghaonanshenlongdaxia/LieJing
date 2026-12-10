@@ -1,0 +1,17 @@
+{
+  "version": "2026-12-11-1",
+  "notice": "限时活动：本周狩猎素材收益 ×1.5",
+  "staminaCost": 0.65,
+  "staminaRegen": 50,
+  "sharpLossMul": 0.85,
+  "monsterStaminaMul": 0.9,
+  "monsterStaminaRegen": 8,
+  "tiredDmgMul": 1.2,
+  "tiredWindow": 3.5,
+  "tiredExtend": 0.25,
+  "tiredRegenAt": 0.4,
+  "hungerRate": 0.005,
+  "autosaveMs": 6000,
+  "perfGuardMs": 120,
+  "perfGuardAfter": 3
+}

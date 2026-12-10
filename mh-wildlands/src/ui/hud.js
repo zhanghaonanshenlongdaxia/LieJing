@@ -1,5 +1,5 @@
 // HUD 与菜单：全部用 DOM 构建
-import { SHARP, WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, ITEMS, MATERIALS, SPECIES_NAME, QUALITY_NAME, GEAR_FX_NAME, isOwned } from '../data/data.js';
+import { SHARP, WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, ITEMS, MATERIALS, SPECIES_NAME, QUALITY_NAME, GEAR_FX_NAME, isOwned, TUNE } from '../data/data.js';
 import { GFX_SCHEMA } from '../core/gfx.js';
 import { clamp } from '../core/utils.js';
 import { TOUCH_ITEMS } from '../core/touch.js';
@@ -174,6 +174,18 @@ export class HUD {
     this.fadeEl.style.opacity = a;
   }
 
+  /** 远程配置（热更新）状态显示 */
+  setRemoteStatus(r) {
+    const txt = !r.url
+      ? '未配置远程地址（用包内默认值）'
+      : r.error
+        ? `拉取失败：${r.error}（继续用缓存/默认值）`
+        : `已生效：${r.version}（来源：${r.source === 'network' ? '网络' : r.source === 'cache' ? '本地缓存' : '包内'}）`;
+    this._remoteStatusText = txt;
+    const el = this.root.querySelector('[data-a=remoteStatus]');
+    if (el) el.textContent = txt;
+  }
+
   /** 左上角性能读数（设置里的"显示性能"） */
   setPerf(text) {
     if (!this.perfEl) return;
@@ -247,6 +259,7 @@ export class HUD {
       '',
       `<div class="panel">
         <h2>任务板</h2>
+        ${TUNE.notice ? `<div class="notice-bar">${TUNE.notice}</div>` : ''}
         <div class="row"><div class="grow sub" style="text-align:left">猎人：${save.stats.hunts} 次狩猎 · 累计 ${fmtTime(save.stats.time)} · 资金 <b class="money">${save.money} 金</b></div>
           <button class="btn small" data-a="vault">装备仓库</button>
           <button class="btn small" data-a="smithy">铁匠铺</button>
@@ -443,7 +456,7 @@ export class HUD {
     options, gfx, preset, onChange, onPreset, onClose, backLabel = '返回',
     touchLayout, canEditLayout, onLayoutChange, onEditLayout, onResetLayout,
     onExportSave, onImportSave, onResetSave,
-    onSysHelp, onSysMute, onSysFull, onSysInfo,
+    onSysHelp, onSysMute, onSysFull, onSysInfo, onRemoteRefresh,
   }) {
     let tab = 'gfx';
     const row = (label, inner) => `<div class="opt wide"><label>${label}</label>${inner}</div>`;
@@ -498,7 +511,12 @@ export class HUD {
       `<div class="row mt"><button class="btn grow" data-a="sysHelp">操作说明</button>` +
       `<button class="btn grow" data-a="sysMute">静音</button>` +
       `<button class="btn grow" data-a="sysFull">全屏</button>` +
-      `<button class="btn grow" data-a="sysInfo">操作提示</button></div>`;
+      `<button class="btn grow" data-a="sysInfo">操作提示</button></div>` +
+      `<h3 style="margin-top:12px">热更新（远程配置）</h3>` +
+      `<p class="dim">填一个远程 JSON 地址，游戏启动时会自动拉取，用来免提审改数值和文案。拉不到就用包内默认值。</p>` +
+      row('配置地址', `<input type="text" data-o="remoteCfgUrl" value="${options.remoteCfgUrl || ''}" placeholder="https://.../config.json">`) +
+      `<div class="row mt"><button class="btn grow" data-a="remoteRefresh">重新拉取</button>` +
+      `<span class="dim remote-status" data-a="remoteStatus">${this._remoteStatusText || '未配置'}</span></div>`;
 
     // 触屏按键：显示开关 + 大小；位置要进"布局编辑"拖
     const touchBody = () => {
@@ -575,7 +593,7 @@ export class HUD {
         i.oninput = () => {
           const k = i.dataset.o;
           // 下拉框给字符串（操作模式），复选框给布尔，其余是数字
-          const v = i.type === 'checkbox' ? i.checked : i.tagName === 'SELECT' ? i.value : +i.value;
+          const v = i.type === 'checkbox' ? i.checked : i.tagName === 'SELECT' ? i.value : i.type === 'range' ? +i.value : i.value;
           const vs = i.parentElement.querySelector('.v');
           if (vs && i.type === 'range') vs.textContent = k === 'sens' || k === 'shake' || k === 'touchSens' ? (+v).toFixed(2) : pct(v);
           onChange(k, v);
@@ -612,6 +630,7 @@ export class HUD {
       bind('[data-a=sysMute]', onSysMute ? () => onSysMute() : null);
       bind('[data-a=sysFull]', onSysFull ? () => onSysFull() : null);
       bind('[data-a=sysInfo]', onSysInfo ? () => onSysInfo() : null);
+      bind('[data-a=remoteRefresh]', onRemoteRefresh ? () => onRemoteRefresh() : null);
       const file = m.querySelector('[data-a=importFile]');
       bind('[data-a=importSave]', onImportSave && file ? () => file.click() : null);
       if (file && onImportSave) {

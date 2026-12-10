@@ -1,6 +1,7 @@
 // 怪物：AI 状态机 + 招式表 + 部位破坏 / 断尾 / 愤怒 / 睡眠 / 捕获
 import * as THREE from 'three';
 import { SPECIES, MonsterBody } from './monsterBody.js';
+import { TUNE } from '../data/data.js';
 import { clamp, lerp, damp, angleDiff, approachAngle, rand, pick, sampleKeys, pointSegDistSq, weightedPick } from '../core/utils.js';
 
 const CH = ['pitch', 'crouch', 'roll', 'headYaw', 'headPitch', 'lunge', 'tailYaw', 'tailLift', 'jaw', 'wing', 'flap', 'air', 'arm'];
@@ -373,7 +374,7 @@ export class Monster {
     this.flinchAcc = Math.max(0, this.flinchAcc - dt * this.maxHp * 0.02);
     // 饱食度随时间下降；饿了就去找浆果丛
     if (this.state !== 'dead' && this.state !== 'captured' && this.state !== 'feed') {
-      this.hunger = Math.min(1, this.hunger + this.hungerRate * dt);
+      this.hunger = Math.min(1, this.hunger + this.hungerRate * TUNE.hungerRate * dt);
     }
     if (this.hunger >= 1 && (this.state === 'idle' || this.state === 'return')) {
       const spot = this._nearestFood();
@@ -494,11 +495,11 @@ export class Monster {
         this.tg.roll = Math.sin(this.stateT * 2.2) * 0.06;
         this.tg.tailLift = -0.25; // 尾巴耷拉
         this.tg.wing = -0.15;
-        this.stamina = Math.min(this.maxStamina, this.stamina + 7 * dt);
+        this.stamina = Math.min(this.maxStamina, this.stamina + TUNE.monsterStaminaRegen * dt);
         this.tiredT -= dt;
         if (Math.random() < dt * 2.2) this.fx.drool(this._headTip(_v1));
         // 耐力回到一半才重新动，而且要重新"发现"玩家
-        if (this.stamina >= this.maxStamina * 0.45 && this.tiredT <= 0) {
+        if (this.stamina >= this.maxStamina * TUNE.tiredRegenAt && this.tiredT <= 0) {
           const d = Math.hypot(hunter.pos.x - this.pos.x, hunter.pos.z - this.pos.z);
           if (d > this.cfg.detect) {
             this._setState('return');
@@ -594,10 +595,10 @@ export class Monster {
   _stIdle(dt, c) {
     const cfg = this.cfg;
     // 待机时慢慢回耐力
-    this.stamina = Math.min(this.maxStamina, this.stamina + 5 * dt);
+    this.stamina = Math.min(this.maxStamina, this.stamina + TUNE.monsterIdleRegen * dt);
     if (this.stamina <= 0) {
       this.stamina = 0;
-      this.tiredT = 3;
+      this.tiredT = TUNE.tiredWindow;
       this._setState('tired');
       this.emit('tired');
       return;
@@ -704,7 +705,7 @@ export class Monster {
     // 耐力耗尽：累趴下，站着流口水喘气，玩家可以放心输出
     if (this.stamina <= 0) {
       this.stamina = 0;
-      this.tiredT = 3;
+      this.tiredT = TUNE.tiredWindow;
       this._setState('tired');
       this.emit('tired');
       return;
@@ -780,7 +781,7 @@ export class Monster {
   _atkCost(a) {
     if (!a) return 0;
     const base = a.stam !== undefined ? a.stam : 6 + a.dur * 5;
-    return base * this.S;
+    return base * this.S * TUNE.monsterStaminaMul;
   }
 
   /** 最近的浆果丛 */
@@ -998,9 +999,9 @@ export class Monster {
     if (this.state === 'topple' || this.state === 'sleep' || this.state === 'trapped') dmg *= 1.1;
     // 疲惫：站都站不稳的怪兽挨打更疼（追打窗口）
     if (this.state === 'tired') {
-      dmg *= 1.15;
+      dmg *= TUNE.tiredDmgMul;
       // 一直打就能把它压住：每一下都延长疲惫窗口（最多 6 秒）
-      this.tiredT = Math.min(this.tiredT + 0.2, 4.5);
+      this.tiredT = Math.min(this.tiredT + TUNE.tiredExtend, TUNE.tiredWindow + 1.5);
     }
     this.hp -= dmg;
     this.rageAcc += dmg;
