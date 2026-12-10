@@ -215,7 +215,7 @@ export class Combat {
         }
         memo.set.add(i);
         const ci = h.chargeLv;
-        const sm = h.move && h.move.id === 'ls_sheathe' ? h.sheatheMul || 1 : 1;
+        const sm = h.move && h.move.spirit ? (h.spiritMul || 1) : 1;
         const power = ((lv(hit.mv, ci) * h.atk) / 100) * smul * buff * sm;
         _dir.set(best.b.x - best.a.x, 0, best.b.z - best.a.z);
         if (_dir.lengthSq() < 1e-6) _dir.set(Math.sin(h.yaw), 0, Math.cos(h.yaw));

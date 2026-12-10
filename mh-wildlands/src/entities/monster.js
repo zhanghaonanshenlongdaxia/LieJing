@@ -887,7 +887,13 @@ export class Monster {
     if (hunter.state === 'faint') return false;
     _hp.copy(hunter.pos);
     _hp.y += 1.0;
+    // 贴身判定：站到脖子下面 / 肚子底下也算被近身招式打中。
+    // 不然玩家能找到一个"打不到的安全位"贴着怪站，怪的所有近身招式都够不着他，
+    // 只有横扫（判定部位胶囊）能碰到 —— 看着像 bug，其实是判定漏了贴身范围。
+    const nearD = Math.hypot(hunter.pos.x - this.pos.x, hunter.pos.z - this.pos.z);
+    const touch = nearD < this.radius + 1.6 && hunter.pos.y - this.pos.y < 3.8;
     if (h.area) {
+      if (touch) return true;
       const cx = this.pos.x + Math.sin(this.yaw) * h.area.fwd;
       const cz = this.pos.z + Math.cos(this.yaw) * h.area.fwd;
       if (Math.hypot(hunter.pos.x - cx, hunter.pos.z - cz) < h.area.r + 0.4 && hunter.pos.y - this.pos.y < 3.2) return true;
@@ -896,15 +902,17 @@ export class Monster {
       const tip = this._headTip(_v1);
       const dir = _v2.copy(this.body.headDir);
       dir.y = 0;
-      if (dir.lengthSq() < 1e-6) return false;
+      if (dir.lengthSq() < 1e-6) return touch;
       dir.normalize();
       const dx = hunter.pos.x - tip.x;
       const dz = hunter.pos.z - tip.z;
       const d = Math.hypot(dx, dz);
       if (d < h.cone.len) {
         const ang = Math.acos(clamp((dx * dir.x + dz * dir.z) / (d || 1), -1, 1));
-        if (ang < h.cone.half || d < 1.3) return true;
+        // 锥形是从头尖算的：站到脖子下面时离头尖不远但角度很偏，所以贴身一律算中
+        if (ang < h.cone.half || d < 1.9 || touch) return true;
       }
+      if (touch) return true;
     }
     if (h.parts) {
       for (const cap of this.body.capsules) {
@@ -912,6 +920,7 @@ export class Monster {
         const rr = cap.r + h.r;
         if (pointSegDistSq(_hp, cap.a, cap.b) < rr * rr) return true;
       }
+      if (touch) return true;
     }
     return false;
   }

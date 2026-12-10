@@ -149,6 +149,20 @@ export function isOwned(save, slot, i) {
   return !!(save.owned && save.owned[slot] && save.owned[slot].includes(i));
 }
 
+// 太刀「气刃」：共 4 个等级
+//   0 = 普通条（未开刃，显示充能进度）
+//   1 = 白条（开刃一级，开始变成太刀形）
+//   2 = 黄条（开刃二级）
+//   3 = 赤条（开刃三级）
+// time：每一级的维持时间（秒）——等级越高掉得越快，维持时间越短
+// mul：每一级的伤害倍率——等级越高伤害越高
+export const SPIRIT = {
+  time: [0, 45, 28, 16],
+  hex: ['#fff2d8', '#ffffff', '#f2c63c', '#e0453f'],
+  color: [0xfff2d8, 0xffffff, 0xf2c63c, 0xe0453f],
+  mul: [1, 1.25, 1.5, 1.85],
+};
+
 export const ITEMS = {
   potion: { name: '回复药', desc: '回复约 40 点体力', count: 8, heal: 40, time: 1.3, sfx: 'drink' },
   mega: { name: '回复药·大', desc: '回复约 90 点体力', count: 3, heal: 90, time: 1.3, sfx: 'drink' },
@@ -278,7 +292,7 @@ export const TUNE = {
   tiredExtend: 0.2, // 每打一下延长疲惫（秒）
   tiredRegenAt: 0.45, // 耐力回到这个比例才爬起来
   hungerRate: 0.006, // 饱食度下降速度（每秒）
-  spiritDrain: 0.075, // 太刀气刃能量每秒流失（流干掉一级颜色）
+  spiritCharge: 0.2, // 太刀气刃充能：每次命中充多少（充满自动开刃一级）
   // 系统
   autosaveMs: 8000, // 狩猎中自动存档间隔（毫秒）
   perfGuardMs: 110, // 掉帧多少毫秒算"卡"（手机上触发自动降画质）

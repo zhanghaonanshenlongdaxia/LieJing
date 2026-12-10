@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { HunterRig, specToPose } from './hunterRig.js';
 import { MOVES, movePose } from './weapons.js';
-import { WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, ITEMS, ITEM_ORDER, SHARP, sharpTotal, sharpLevel, TUNE } from '../data/data.js';
+import { WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, ITEMS, ITEM_ORDER, SHARP, sharpTotal, sharpLevel, SPIRIT, TUNE } from '../data/data.js';
 import { Trail } from '../core/fx.js';
 import { clamp, lerp, damp, dampAngle, angleDiff, wrapAngle, TAU, easeInOut, rand } from '../core/utils.js';
 
@@ -272,10 +272,10 @@ const POSE = {
 };
 
 const TRAIL_COLOR = { gs: 0xdfe9ff, ls: 0xfff2d8, db: 0x9fe8ff };
-// 太刀「开刃」：气刃等级 1/2/3 对应 青 / 黄 / 赤 三档，伤害倍率与刀光颜色
-const SPIRIT_COLOR = [0xfff2d8, 0x5ad4e6, 0xf2c63c, 0xe0453f];
-const SHEATH_COLOR = [0xffffff, 0x5ad4e6, 0xf2c63c, 0xe0453f];
-const SHEATH_MUL = [1, 1.25, 1.5, 1.85];
+// 太刀「开刃」四档：普通 / 白 / 黄 / 赤（常量在 data.js 的 SPIRIT 里）
+const SPIRIT_COLOR = SPIRIT.color;
+const SHEATH_COLOR = SPIRIT.color;
+const SHEATH_MUL = SPIRIT.mul;
 // 大剑蓄力时的移动速度（拔刀走路 7.2，蓄力时砍到一半）
 const GS_CHARGE_SPEED = 3.4;
 // 各品质档的特效颜色（与 hunterRig.js 的 WEAPON_LOOKS / ARMOR_LOOKS 对应）
@@ -408,8 +408,10 @@ export class Hunter {
     this.iframe = 0;
     this.invuln = 0;
     this.hitstopT = 0;
-    this.spirit = 0;
-    this.spiritLv = 0;
+    this.spirit = 0; // 气刃充能 0..1（挥刀累积，满了要按特殊键开刃）
+    this.spiritLv = 0; // 气刃等级 0..3（普通 / 白 / 黄 / 赤）
+    this.spiritT = 0; // 当前等级的剩余维持时间（秒）
+    this.spiritMul = 1; // 当前等级的气刃招式伤害倍率
     this.sheatheMul = 1; // 太刀开刃斩的伤害倍率（按气刃等级）
     this.sheatheColor = 0xffffff;
     this.blocking = false; // 大剑格挡中
@@ -504,15 +506,22 @@ export class Hunter {
       this.staminaDelay = 0.45;
       if (this.stamina <= 0) this._setDemon(false);
     }
-    // 气刃能量随时间流失：流干了就掉一级颜色（青→黄→赤），掉完给下一级补满
-    if (this.spiritLv > 0) {
-      this.spirit = Math.max(0, this.spirit - dt * TUNE.spiritDrain);
-      if (this.spirit <= 0) {
-        this.spiritLv = Math.max(0, this.spiritLv - 1);
-        this.spirit = this.spiritLv > 0 ? 3 : 0;
-        this._refreshTrail();
-        this.emit('spirit', this.spiritLv);
+    // 太刀气刃：
+    //  · 挥刀只充能，不掉等级；充能满了要玩家主动按特殊键"开刃"才会升一级
+    //  · 开刃后随时间自动掉级，一次只掉一级；等级越高掉得越快（维持时间越短）
+    if (this.weaponType === 'ls') {
+      this.spiritMul = SPIRIT.mul[this.spiritLv];
+      if (this.spiritLv > 0) {
+        this.spiritT -= dt;
+        if (this.spiritT <= 0) {
+          this.spiritLv = Math.max(0, this.spiritLv - 1);
+          this.spiritT = this.spiritLv > 0 ? SPIRIT.time[this.spiritLv] : 0;
+          this._refreshTrail();
+          this.emit('spirit', this.spiritLv);
+        }
       }
+    } else {
+      this.spiritMul = 1;
     }
     if (this.healPool > 0) {
       const h = Math.min(this.healPool, 48 * dt);
@@ -754,23 +763,33 @@ export class Hunter {
     }
     if (type === 'gs' && kind === 'attack' && (this.sprinting || this.rollEndT > 0)) id = 'gs_tackle';
     if (type === 'ls' && kind === 'special' && this.rollEndT > 0) id = 'ls_foresight';
-    // 太刀「开刃」：气刃等级 ≥1 时，特殊键发动拔刀气刃斩（青/黄/赤三档），消耗一级气刃
-    if (type === 'ls' && kind === 'special' && this.rollEndT <= 0 && this.spiritLv >= 1) {
-      this.input.consume('special'); // 别让输入缓冲再触发一次普通气刃斩
-      this.sheatheMul = SHEATH_MUL[this.spiritLv];
-      this.sheatheColor = SHEATH_COLOR[this.spiritLv];
-      this.spiritLv = Math.max(0, this.spiritLv - 1);
-      this.spirit = Math.max(0, this.spirit - 1);
-      this._refreshTrail();
-      this.emit('spirit', this.spiritLv);
-      this._startAttack('ls_sheathe');
-      return;
+    // 太刀「开刃」：
+    //  · 充能满了 + 特殊键 = 开刃一级（普通 → 白 → 黄 → 赤），同时放一记开刃斩
+    //  · 充能没满 + 特殊键 = 普通气刃斩（sp1/sp2/sp3 连段），有等级时按等级加伤
+    if (type === 'ls' && kind === 'special' && this.rollEndT <= 0) {
+      if (this.spirit >= 1 && this.spiritLv < 3) {
+        this.input.consume('special'); // 别让输入缓冲再触发一次普通气刃斩
+        const lv = this.spiritLv + 1;
+        this.spiritLv = lv;
+        this.spirit = 0;
+        this.spiritT = SPIRIT.time[lv];
+        this.spiritMul = SPIRIT.mul[lv];
+        this.sheatheMul = SPIRIT.mul[lv];
+        this.sheatheColor = SHEATH_COLOR[lv];
+        this._refreshTrail();
+        this.fx.ring(this.pos, 0.4, 2.6, 0.4, this.sheatheColor, 0.8);
+        this.audio.play('levelup', { vol: 0.7 });
+        this.emit('spirit', this.spiritLv);
+        this._startAttack('ls_sheathe');
+        return;
+      }
+      if (this.spiritLv >= 1) {
+        // 已有气刃等级：普通气刃斩按等级加伤
+        this.sheatheMul = SPIRIT.mul[this.spiritLv];
+        this.sheatheColor = SHEATH_COLOR[this.spiritLv];
+      }
     }
     const m = MOVES[id];
-    if (m.spiritCost && this.spirit < m.spiritCost) {
-      if (this.spirit < 1) this.emit('nogauge');
-      id = id === 'sp1' ? 'ls2' : id === 'sp2' ? 'ls3' : 'ls4';
-    }
     this._startAttack(id);
   }
 
@@ -808,7 +827,6 @@ export class Hunter {
     m.sfxDone.fill(false);
     this.rate = this.demon && this.weaponType === 'db' ? 1.38 : 1;
     this._useStamina(m.stamina * TUNE.staminaCost * (this.demon ? 0.6 : 1));
-    if (m.spiritCost) this.spirit = Math.max(0, this.spirit - m.spiritCost);
     if (id === 'ls_sheathe') {
       // 开刃斩：刀光用气刃等级的颜色
       this.trail.setColor(this.sheatheColor);
@@ -940,16 +958,8 @@ export class Hunter {
     }
     if (m.iframe && t >= m.iframe[0] && t <= m.iframe[1]) this.iframe = Math.max(this.iframe, 0.02);
     if (m.spiritUp && !this.spiritUpDone && t >= m.dur - 0.3) {
+      // 气刃升级现在靠"充能满了自动升"，这里只负责放特效提示
       this.spiritUpDone = true;
-      if (this.moveHits > 0 && this.spiritLv < 3) {
-        this.spiritLv++;
-        this.spirit = 3; // 升到新的一级，能量补满
-        this._refreshTrail();
-        this.fx.ring(this.pos, 0.5, 3.2, 0.5, SPIRIT_COLOR[this.spiritLv], 0.9);
-        this.fx.light(this.bB, SPIRIT_COLOR[this.spiritLv], 10, 0.5);
-        this.audio.play('levelup', { vol: 0.7 });
-        this.emit('spirit', this.spiritLv);
-      }
     }
     // 派生
     if (t >= m.nextAt && this._tryActions(true)) return;
@@ -1140,7 +1150,7 @@ export class Hunter {
     if (this.iframe > 0) {
       if (this.foresight) {
         this.foresight = false;
-        this.spirit = Math.min(3, this.spirit + 1.2);
+        this.spirit = Math.min(1, this.spirit + 1.2); // 见切斩：直接充满气刃充能
         this.emit('foresight');
         this.fx.ring(this.pos, 0.4, 3.6, 0.45, 0x9fd8ff, 0.9);
         this.fx.light(this.pos.clone().setY(this.pos.y + 1.2), 0x9fd8ff, 12, 0.4);
@@ -1234,7 +1244,8 @@ export class Hunter {
       const loss = WEAPON_TYPES[this.weaponType].sharpLoss * (res.weak ? 1.3 : 1) * TUNE.sharpLossMul;
       this.sharp = Math.max(0, this.sharp - loss);
     }
-    if (this.weaponType === 'ls') this.spirit = Math.min(3, this.spirit + (h.spirit ? 0.12 : 0.18));
+    // 太刀气刃充能：挥刀只充能，不掉等级（等级只随时间掉）
+    if (this.weaponType === 'ls') this.spirit = Math.min(1, this.spirit + TUNE.spiritCharge * (h.spirit ? 0.7 : 1));
     this.hitstopT = Math.max(this.hitstopT, res.hitstop || 0);
     if (res.bounced && this.weaponType !== 'db') {
       this.state = 'bounce';

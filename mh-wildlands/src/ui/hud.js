@@ -1,5 +1,5 @@
 // HUD 与菜单：全部用 DOM 构建
-import { SHARP, WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, ITEMS, MATERIALS, SPECIES_NAME, QUALITY_NAME, GEAR_FX_NAME, isOwned, TUNE } from '../data/data.js';
+import { SHARP, WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, ITEMS, MATERIALS, SPECIES_NAME, QUALITY_NAME, GEAR_FX_NAME, SPIRIT, isOwned, TUNE } from '../data/data.js';
 import { GFX_SCHEMA } from '../core/gfx.js';
 import { clamp } from '../core/utils.js';
 import { TOUCH_ITEMS } from '../core/touch.js';
@@ -57,9 +57,9 @@ export class HUD {
         <div class="vitals leather rivets">
           <div class="gauge hp">${icon('heart')}<div class="bar hp"><b></b><i></i></div><span class="num"></span></div>
           <div class="gauge st">${icon('boot')}<div class="bar st"><i></i></div><span class="num"></span></div>
-          <div class="gauge sharp">${icon('sword')}<div class="bar sharp"><div class="segs"></div><div class="used"></div><div class="cur"></div></div><div class="bar kata hidden"><i></i></div><span class="num"></span></div>
+          <div class="gauge sharp">${icon('sword')}<div class="bar sharp"><div class="segs"></div><div class="used"></div><div class="cur"></div></div><span class="num"></span></div>
+          <div class="gauge kgauge hidden">${icon('katana')}<div class="bar ksp"><i></i></div><div class="bar ksp kshape hidden"><i></i></div><span class="num"></span></div>
         </div>
-        <div class="bar spirit"><i></i><span class="spirit-lv"></span></div>
         <div class="charge-lv"></div>
         <div class="wpn-name"></div>
       </div>
@@ -99,11 +99,12 @@ export class HUD {
       sharpUsed: q('.bar.sharp > .used'),
       sharpCur: q('.bar.sharp > .cur'),
       sharpNum: q('.gauge.sharp .num'),
-      kata: q('.bar.kata'),
-      kataFill: q('.bar.kata > i'),
-      spirit: q('.bar.spirit'),
-      spiritFill: q('.bar.spirit > i'),
-      spiritLv: q('.spirit-lv'),
+      kgauge: q('.gauge.kgauge'),
+      ksp: q('.gauge.kgauge .bar.ksp'),
+      kspFill: q('.gauge.kgauge .bar.ksp > i'),
+      kshape: q('.gauge.kgauge .bar.kshape'),
+      kshapeFill: q('.gauge.kgauge .bar.kshape > i'),
+      kgaugeNum: q('.gauge.kgauge .num'),
       chargeLv: q('.charge-lv'),
       mstam: q('.monster-bar .mstam > i'),
       mstatT: q('.monster-bar .mstat-t'),
@@ -853,25 +854,26 @@ export class HUD {
       e.sharp.title = `锋利度：${SHARP[c.sharpLv].name}`;
       e.sharpNum.textContent = `${Math.round(c.sharp)}/${total}`;
     });
-    set('spiritOn', c.weaponType === 'ls', (v) => e.spirit.classList.toggle('hidden', !v));
+    set('spiritOn', c.weaponType === 'ls', (v) => e.kgauge.classList.toggle('hidden', !v));
     if (c.weaponType === 'ls') {
-      set('spirit', c.spirit.toFixed(2), () => (e.spiritFill.style.transform = `scaleX(${clamp(c.spirit / 3, 0, 1)})`));
-      set('spiritLv', c.spiritLv, (v) => {
-        e.spiritLv.textContent = v > 0 ? `气刃 ${'◆'.repeat(v)}` : '';
-        // 气刃三色：青 / 黄 / 赤
-        e.spiritFill.style.background = ['#fff2d8', '#5ad4e6', '#f2c63c', '#e0453f'][v];
-      });
-      // 太刀开刃后，锋利度槽换成"太刀形状"的气刃槽（像怪猎）：能量随时间掉，掉光掉一级
-      set('kata', `${c.spiritLv}|${c.spirit.toFixed(2)}`, () => {
-        const on = c.spiritLv > 0;
-        e.kata.classList.toggle('hidden', !on);
-        e.sharp.classList.toggle('hidden', on);
-        if (on) {
-          e.kataFill.style.transform = `scaleX(${clamp(c.spirit / 3, 0, 1)})`;
-          e.kataFill.style.background = ['#fff2d8', '#5ad4e6', '#f2c63c', '#e0453f'][c.spiritLv];
-          e.kataFill.style.boxShadow = `0 0 10px ${['#fff2d8', '#5ad4e6', '#f2c63c', '#e0453f'][c.spiritLv]}`;
-          e.sharpNum.textContent = `气刃${'◆'.repeat(c.spiritLv)}`;
+      // 太刀气刃条：4 级 —— 普通条（充能进度）→ 白条 → 黄条 → 赤条（都变成太刀形）
+      set('kgauge', `${c.spiritLv}|${c.spirit.toFixed(2)}|${(c.spiritT || 0).toFixed(1)}`, () => {
+        const lv = c.spiritLv || 0;
+        const shape = lv > 0;
+        e.kshape.classList.toggle('hidden', !shape);
+        e.ksp.classList.toggle('hidden', shape);
+        if (shape) {
+          const total = SPIRIT.time[lv] || 1;
+          e.kshapeFill.style.transform = `scaleX(${clamp((c.spiritT || 0) / total, 0, 1)})`;
+          e.kshapeFill.style.background = SPIRIT.hex[lv];
+          e.kshapeFill.style.boxShadow = `0 0 10px ${SPIRIT.hex[lv]}`;
+          e.kgaugeNum.textContent = `气刃${'◆'.repeat(lv)}`;
+        } else {
+          e.kspFill.style.transform = `scaleX(${clamp(c.spirit || 0, 0, 1)})`;
+          e.kgaugeNum.textContent = '气刃充能';
         }
+        // 充能满了：图标亮一下，提示可以按特殊键开刃
+        e.kgauge.classList.toggle('ready', (c.spirit || 0) >= 1 && lv < 3);
       });
     }
     // 大剑蓄力段数

@@ -753,14 +753,33 @@ body {
   text-shadow: 0 1px 2px #000;
 }
 
-/* 太刀开刃：锋利度槽换成"太刀形状"的气刃槽（像怪猎），能量随时间掉，掉光掉一级 */
+/* 太刀气刃条：4 级 —— 普通条（充能进度）/ 白条 / 黄条 / 赤条（都变成太刀形） */
 .svg-defs {
   position: absolute;
   width: 0;
   height: 0;
   overflow: hidden;
 }
-.bar.kata {
+/* 普通条（还没开刃）：显示充能进度 */
+.bar.ksp {
+  flex: 1;
+  height: 12px;
+  background: #100c07;
+  box-shadow: inset 0 0 0 1px rgba(242, 213, 150, 0.24), inset 0 2px 5px rgba(0, 0, 0, 0.85);
+  overflow: hidden;
+}
+.bar.ksp > i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 100%;
+  transform-origin: left center;
+  background: linear-gradient(180deg, #f6cf72, var(--amber) 62%, #a97524);
+  transition: transform 0.15s linear;
+}
+/* 开刃后：整条变成太刀形 */
+.bar.kshape {
   flex: 1;
   height: 24px;
   background: #100c07;
@@ -768,7 +787,7 @@ body {
   filter: drop-shadow(0 0 1px rgba(242, 213, 150, 0.45));
   overflow: hidden;
 }
-.bar.kata > i {
+.bar.kshape > i {
   position: absolute;
   left: 0;
   top: 0;
@@ -777,12 +796,23 @@ body {
   transform-origin: left center;
   transition: transform 0.15s linear;
 }
-.gauge.sharp .bar.kata + .num,
-.gauge.sharp .num {
-  min-width: 54px;
+.gauge.kgauge > .ic {
+  color: var(--brass-hi);
 }
-body.mobile .bar.kata {
+/* 充能满了：图标发光，提示可以按特殊键开刃 */
+.gauge.kgauge.ready > .ic {
+  color: var(--amber);
+  filter: drop-shadow(0 0 5px var(--amber-glow));
+}
+.gauge.kgauge .num {
+  min-width: 58px;
+}
+body.mobile .bar.kshape {
   height: 19px;
+}
+body.mobile .gauge.kgauge .num {
+  min-width: 48px;
+  font-size: 11px;
 }
 
 /* 窄窗口时左上状态卡和顶部中间的怪物血条会撞上，这里收窄两边 */
@@ -1709,7 +1739,7 @@ body.mobile .objective {
 body.mobile .minimap {
   position: absolute;
   right: -66px;
-  top: 62px;
+  top: 100px;
   width: 96px;
   height: 96px;
   margin: 0;
