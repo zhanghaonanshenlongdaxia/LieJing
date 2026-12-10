@@ -20,7 +20,7 @@ import { Bot } from './dev/bot.js';
 import { QUESTS, ITEMS, ITEM_ORDER, WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, MATERIALS, SPECIES_NAME, defaultSave, normalizeOwned, isOwned, TUNE } from './data/data.js';
 import { clamp, damp, angleDiff } from './core/utils.js';
 import { remote, initRemoteConfig, refreshRemoteConfig, currentUrl, setUrl } from './core/remoteConfig.js';
-import { detectRuntime, tap, login as tapLogin, syncSave, evaluateAchievements, unlockAchievement, hunterScore, localRanking, describeStatus, downloadCloudSave as downloadCloudSaveSafe, submitHunterScore, ACHIEVEMENTS as ACHIEVEMENT_DEFS } from './core/taptap.js';
+import { detectRuntime, tap, login as tapLogin, syncSave, evaluateAchievements, unlockAchievement, hunterScore, localRanking, describeStatus, downloadCloudSave as downloadCloudSaveSafe, submitHunterScore, fetchRanking, LEADERBOARD_ID, ACHIEVEMENTS as ACHIEVEMENT_DEFS } from './core/taptap.js';
 import { GFX_PRESETS, gfxFromSave } from './core/gfx.js';
 import { loadTexAssets } from './core/texAssets.js';
 import { loadModelAssets } from './core/modelAssets.js';
@@ -260,13 +260,18 @@ class Game {
   tapInfo() {
     const st = describeStatus();
     const got = new Set((this.save && this.save.achievements) || []);
+    // 有云端榜单就显示云端的，没有才退回本地榜单
+    const cloud = this._cloudRanking;
+    const ranking = cloud && cloud.length ? cloud : localRanking(this.save);
     return {
       status: st.status,
       lastError: st.lastError,
       loggedIn: st.loggedIn,
+      pendingCloud: st.pendingCloud,
       score: hunterScore(this.save),
+      cloudRanking: !!(cloud && cloud.length),
       achievements: ACHIEVEMENT_DEFS.map((a) => ({ ...a, got: got.has(a.id) })),
-      ranking: localRanking(this.save),
+      ranking,
     };
   }
 
@@ -290,6 +295,23 @@ class Game {
     const cloudScore = hunterScore(data);
     this.hud.notify(`云端积分 ${cloudScore} 分（本地 ${localScore} 分）——确认后再覆盖`, 'good');
     this._cloudSave = data;
+  }
+
+  /** 拉取 TapTap 云端排行榜（没 SDK / 没联网时只提示，不影响游戏） */
+  async tapRanking() {
+    const list = await fetchRanking(LEADERBOARD_ID);
+    if (!list || !list.length) {
+      this.hud.notify('没能拉取云端榜单：' + (tap.lastError || '当前环境不支持排行榜'), 'bad');
+      return;
+    }
+    this._cloudRanking = list.map((r, i) => ({
+      rank: r.rank || i + 1,
+      name: (r.nickname || r.name || (r.openid ? String(r.openid).slice(0, 8) : '')) || '玩家',
+      score: r.score != null ? r.score : r.rawScore || 0,
+      self: !!(tap.user && r.openid && r.openid === (tap.user.openId || tap.user.openid)),
+    }));
+    this.hud.notify(`已拉取云端榜单（${list.length} 条）`, 'good');
+    if (this.hud.refreshSettings) this.hud.refreshSettings();
   }
 
   /** 狩猎中的自动存档：把已用时间、已捡素材、道具余量写进存档（崩溃/关页面也不丢） */
@@ -596,10 +618,11 @@ class Game {
         this.hud.notify('正在重新拉取远程配置…');
       },
       // ---- TapTap 账号 / 云存档 / 成就 / 排行榜 ----
-      tapInfo: this.tapInfo(),
+      tapInfo: () => this.tapInfo(),
       onTapLogin: () => this.tapLogin(),
       onTapUpload: () => this.tapUpload(),
       onTapDownload: () => this.tapDownload(),
+      onTapRanking: () => this.tapRanking(),
       onClose: done,
     });
   }

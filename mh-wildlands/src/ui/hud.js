@@ -456,7 +456,7 @@ export class HUD {
     options, gfx, preset, onChange, onPreset, onClose, backLabel = '返回',
     touchLayout, canEditLayout, onLayoutChange, onEditLayout, onResetLayout,
     onExportSave, onImportSave, onResetSave,
-    onSysHelp, onSysMute, onSysFull, onSysInfo, onRemoteRefresh, tapInfo, onTapLogin, onTapUpload, onTapDownload,
+    onSysHelp, onSysMute, onSysFull, onSysInfo, onRemoteRefresh, tapInfo, onTapLogin, onTapUpload, onTapDownload, onTapRanking,
   }) {
     let tab = 'gfx';
     const row = (label, inner) => `<div class="opt wide"><label>${label}</label>${inner}</div>`;
@@ -541,7 +541,15 @@ export class HUD {
     };
 
     // 存档：导出 / 导入 / 清空 + TapTap 云存档 / 成就 / 排行榜
-    const saveBody = () =>
+    // tapInfo 可以传对象，也可以传函数（函数每次渲染都取最新状态，榜单/云端错误能实时刷新）
+    const info = () => (typeof tapInfo === 'function' ? tapInfo() : tapInfo || {});
+    const rankRows = (list) =>
+      (list || [])
+        .map((r, i) => `<div class="ach"><b>#${r.rank || i + 1} ${r.name || '玩家'}</b><span>${r.score || 0} 分</span></div>`)
+        .join('');
+    const saveBody = () => {
+      const t = info();
+      return (
       `<p class="dim">存档保存在这台设备的浏览器里。换设备或清缓存前可以先导出一份。</p>` +
       `<div class="row mt"><button class="btn grow" data-a="exportSave">导出存档</button>` +
       `<button class="btn grow" data-a="importSave">导入存档</button>` +
@@ -549,19 +557,21 @@ export class HUD {
       `<input type="file" accept="application/json,.json" data-a="importFile" style="display:none">` +
       `<p class="dim">导入会覆盖当前存档并重新载入游戏。</p>` +
       `<h3 style="margin-top:12px">TapTap 账号 / 云存档</h3>` +
-      `<p class="dim">${tapInfo ? tapInfo.status : '检测中…'}${tapInfo && tapInfo.lastError ? `（${tapInfo.lastError}）` : ''}</p>` +
+      `<p class="dim">${t.status || '检测中…'}${t.lastError ? `（${t.lastError}）` : ''}` +
+      `${t.pendingCloud ? '　<span class="dim">云存档待同步</span>' : ''}</p>` +
       `<div class="row mt"><button class="btn grow" data-a="tapLogin">登录 TapTap</button>` +
       `<button class="btn grow" data-a="tapUpload">上传云存档</button>` +
       `<button class="btn grow" data-a="tapDownload">读取云存档</button></div>` +
       `<h3 style="margin-top:12px">成就</h3>` +
-      `<div class="ach-list">${(tapInfo && tapInfo.achievements ? tapInfo.achievements : [])
+      `<div class="ach-list">${(t.achievements || [])
         .map((a) => `<div class="ach ${a.got ? 'got' : ''}"><b>${a.name}</b><span>${a.desc}</span></div>`)
         .join('')}</div>` +
       `<h3 style="margin-top:12px">排行榜</h3>` +
-      `<div class="ach-list">${(tapInfo && tapInfo.ranking ? tapInfo.ranking : [])
-        .map((r, i) => `<div class="ach"><b>#${i + 1} ${r.name}</b><span>${r.score} 分</span></div>`)
-        .join('') || '<p class="dim">暂无记录</p>'}</div>` +
-      `<p class="dim">当前狩猎积分：<b>${tapInfo ? tapInfo.score : 0}</b> 分（次数 × 220 − 力尽 × 120 − 每 2 分钟 × 15）</p>`;
+      `<div class="ach-list">${rankRows(t.ranking) || '<p class="dim">暂无记录</p>'}</div>` +
+      `<div class="row mt"><button class="btn grow" data-a="tapRanking">${t.cloudRanking ? '刷新云端榜单' : '拉取云端榜单'}</button></div>` +
+      `<p class="dim">当前狩猎积分：<b>${t.score || 0}</b> 分（次数 × 220 − 力尽 × 120 − 每 2 分钟 × 15）</p>`
+      );
+    };
 
     const render = () => {
       const body = tab === 'gfx' ? gfxBody() : tab === 'audio' ? audioBody() : tab === 'touch' ? touchBody() : tab === 'save' ? saveBody() : ctrlBody();
@@ -648,6 +658,7 @@ export class HUD {
       bind('[data-a=tapLogin]', onTapLogin ? () => onTapLogin() : null);
       bind('[data-a=tapUpload]', onTapUpload ? () => onTapUpload() : null);
       bind('[data-a=tapDownload]', onTapDownload ? () => onTapDownload() : null);
+      bind('[data-a=tapRanking]', onTapRanking ? () => onTapRanking() : null);
       const file = m.querySelector('[data-a=importFile]');
       bind('[data-a=importSave]', onImportSave && file ? () => file.click() : null);
       if (file && onImportSave) {
@@ -659,7 +670,14 @@ export class HUD {
       }
       m.querySelector('[data-a=close]').onclick = onClose;
     };
+    // 外部（比如拉到云端榜单后）可以要求面板重新渲染一次
+    this._settingsRender = render;
     render();
+  }
+
+  /** 重新渲染当前打开的设置面板（没有打开就什么都不做） */
+  refreshSettings() {
+    if (this._settingsRender) this._settingsRender();
   }
 
   showHelp({ onClose }) {
