@@ -82,7 +82,7 @@
       "format": "png",
       "width": 1920,
       "height": 1080,
-      "file_size": 2609648,
+      "file_size": 2498548,
       "valid": true,
       "upload_command": "taptap-cli upload \"taptap_assets\\screenshots\\01_title.png\" --app-id 1144069 --dev-id 58792 --idempotency-key <stable-image-intent-key> --yes"
     },
@@ -92,7 +92,7 @@
       "format": "png",
       "width": 1920,
       "height": 1080,
-      "file_size": 2618692,
+      "file_size": 2139841,
       "valid": true,
       "upload_command": "taptap-cli upload \"taptap_assets\\screenshots\\02_board.png\" --app-id 1144069 --dev-id 58792 --idempotency-key <stable-image-intent-key> --yes"
     },
@@ -102,7 +102,7 @@
       "format": "png",
       "width": 1920,
       "height": 1080,
-      "file_size": 2386181,
+      "file_size": 2288805,
       "valid": true,
       "upload_command": "taptap-cli upload \"taptap_assets\\screenshots\\03_smithy.png\" --app-id 1144069 --dev-id 58792 --idempotency-key <stable-image-intent-key> --yes"
     },
@@ -112,7 +112,7 @@
       "format": "png",
       "width": 1920,
       "height": 1080,
-      "file_size": 2284183,
+      "file_size": 2289085,
       "valid": true,
       "upload_command": "taptap-cli upload \"taptap_assets\\screenshots\\04_vault.png\" --app-id 1144069 --dev-id 58792 --idempotency-key <stable-image-intent-key> --yes"
     },
@@ -122,7 +122,7 @@
       "format": "png",
       "width": 1920,
       "height": 1080,
-      "file_size": 3559909,
+      "file_size": 3753264,
       "valid": true,
       "upload_command": "taptap-cli upload \"taptap_assets\\screenshots\\05_hunt.png\" --app-id 1144069 --dev-id 58792 --idempotency-key <stable-image-intent-key> --yes"
     },
@@ -132,7 +132,7 @@
       "format": "png",
       "width": 1920,
       "height": 1080,
-      "file_size": 2647410,
+      "file_size": 2734149,
       "valid": true,
       "upload_command": "taptap-cli upload \"taptap_assets\\screenshots\\06_lockon.png\" --app-id 1144069 --dev-id 58792 --idempotency-key <stable-image-intent-key> --yes"
     },
@@ -142,7 +142,7 @@
       "format": "png",
       "width": 1920,
       "height": 1080,
-      "file_size": 2835449,
+      "file_size": 2900067,
       "valid": true,
       "upload_command": "taptap-cli upload \"taptap_assets\\screenshots\\07_attack.png\" --app-id 1144069 --dev-id 58792 --idempotency-key <stable-image-intent-key> --yes"
     },
@@ -152,7 +152,7 @@
       "format": "png",
       "width": 1920,
       "height": 1080,
-      "file_size": 3187765,
+      "file_size": 2794257,
       "valid": true,
       "upload_command": "taptap-cli upload \"taptap_assets\\screenshots\\08_hit.png\" --app-id 1144069 --dev-id 58792 --idempotency-key <stable-image-intent-key> --yes"
     },
@@ -162,7 +162,7 @@
       "format": "png",
       "width": 1920,
       "height": 1080,
-      "file_size": 2349709,
+      "file_size": 2041024,
       "valid": true,
       "upload_command": "taptap-cli upload \"taptap_assets\\screenshots\\09_settings.png\" --app-id 1144069 --dev-id 58792 --idempotency-key <stable-image-intent-key> --yes"
     },
@@ -172,7 +172,7 @@
       "format": "png",
       "width": 1920,
       "height": 1080,
-      "file_size": 2768484,
+      "file_size": 2791459,
       "valid": true,
       "upload_command": "taptap-cli upload \"taptap_assets\\screenshots\\10_mobile_touch.png\" --app-id 1144069 --dev-id 58792 --idempotency-key <stable-image-intent-key> --yes"
     }
@@ -184,5 +184,5 @@
     "图片仅保存在本地，CLI 未上传或修改资料字段。",
     "请先确认候选图；确认后再执行候选项中的 upload_command 上传到素材库。"
   ],
-  "updated_at": "2026-12-10T19:14:27.139Z"
+  "updated_at": "2026-12-10T21:41:20.971Z"
 }

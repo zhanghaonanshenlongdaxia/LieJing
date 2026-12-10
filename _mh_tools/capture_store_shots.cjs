@@ -36,8 +36,19 @@ const POSITION = `(()=>{
   page.on('pageerror', (e) => errs.push(String(e.message).slice(0, 120)));
 
   const shot = async (name) => {
-    await page.screenshot({ path: path.join(OUT, name) });
-    console.log('  ' + name);
+    // 偶发 "UNKNOWN: unknown error, open"（文件系统/句柄抖动），重试三次
+    let lastErr = null;
+    for (let i = 0; i < 3; i++) {
+      try {
+        await page.screenshot({ path: path.join(OUT, name) });
+        console.log('  ' + name);
+        return;
+      } catch (e) {
+        lastErr = e;
+        await sleep(1200);
+      }
+    }
+    throw lastErr;
   };
 
   console.log('== 截图 ==');
@@ -109,11 +120,23 @@ const POSITION = `(()=>{
     return 1;
   })()`);
   await sleep(1500);
-  await mpage.screenshot({ path: path.join(OUT, '10_mobile_touch.png') });
-  console.log('  10_mobile_touch.png');
+  // 手机端这张也走重试
+  let mobErr = null;
+  for (let i = 0; i < 3; i++) {
+    try {
+      await mpage.screenshot({ path: path.join(OUT, '10_mobile_touch.png') });
+      console.log('  10_mobile_touch.png');
+      mobErr = null;
+      break;
+    } catch (e) {
+      mobErr = e;
+      await sleep(1200);
+    }
+  }
   await mpage.close();
 
   await browser.close();
   console.log('错误数 = ' + errs.length);
   if (errs.length) console.log(errs.slice(0, 5).join('\n'));
+  if (mobErr) throw mobErr;
 })().catch((e) => { console.log('ERR', String(e).slice(0, 300)); process.exit(1); });
