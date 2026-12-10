@@ -1,0 +1,32 @@
+{
+  "out": "猎境WILDLANDS_实机演示_带字幕版.mp4",
+  "bgm": "battle.ogg",
+  "bgm_gain": 0.20,
+  "game_gain": 1.0,
+  "master_gain_db": 14.0,
+  "fade_in": 0.8,
+  "fade_out": 0.9,
+  "src_crop": [1920, 982, 0, 75],
+  "sources": {
+    "V1": "C:\\Users\\zhn\\.minimax\\v2\\assets\\2026\\12\\11\\03-57-23-342-asset_20261211-035723-342_146aea1d585a_03764b63-QQ20261211-035213.mp4",
+    "V2": "C:\\Users\\zhn\\.minimax\\v2\\assets\\2026\\12\\11\\03-57-23-507-asset_20261211-035723-507_550db6a78975_37fa405d-QQ20261211-035443.mp4",
+    "V3": "C:\\Users\\zhn\\.minimax\\v2\\assets\\2026\\12\\11\\03-57-23-553-asset_20261211-035723-553_e35b2e378a45_e922afeb-QQ20261211-035611.mp4"
+  },
+  "segments": [
+    { "src": "V1", "in": 4.3,  "out": 7.2,  "label": null },
+    { "src": "V1", "in": 15.0, "out": 24.5, "label": "大剑 · 蓄力斩", "sub": "长按蓄力，一击定胜负" },
+    { "src": "V1", "in": 54.0, "out": 58.8, "label": "大剑 · 举剑蓄力", "sub": "剑举过肩，力贯刃锋" },
+    { "src": "V1", "in": 77.2, "out": 82.2, "label": "大剑 · 终结重斩", "sub": "暴击 240" },
+    { "src": "V2", "in": 8.6,  "out": 12.0, "label": "太刀 · 见切斩", "sub": "翻滚蓄力，白刃一闪" },
+    { "src": "V2", "in": 27.3, "out": 32.0, "label": "太刀 · 开刃 · 气刃", "sub": "蓄能开刃，气刃破敌" },
+    { "src": "V2", "in": 40.5, "out": 42.3, "label": "太刀 · 金色刀光", "sub": null },
+    { "src": "V3", "in": 25.0, "out": 30.4, "label": "双刀 · 鬼人化 · 连段", "sub": "双刀六连斩，快如疾风" },
+    { "src": "V3", "in": 37.6, "out": 42.2, "label": "双刀 · 连斩 · 金光", "sub": "贴身快攻，金光收尾" }
+  ],
+  "end_card": {
+    "duration": 1.8,
+    "title": "猎境 WILDLANDS",
+    "sub": "实 机 演 示",
+    "foot": "TapTap 搜索 · 猎境 WILDLANDS"
+  }
+}

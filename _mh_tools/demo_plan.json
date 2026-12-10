@@ -1,0 +1,27 @@
+{
+  "out": "猎境WILDLANDS_实机演示.mp4",
+  "bgm": "battle.ogg",
+  "bgm_gain": 0.20,
+  "game_gain": 1.0,
+  "master_gain_db": 14.0,
+  "fade_in": 0.8,
+  "fade_out": 0.9,
+  "src_crop": [1920, 982, 0, 75],
+  "sources": {
+    "V1": "C:\\Users\\zhn\\.minimax\\v2\\assets\\2026\\12\\11\\03-57-23-342-asset_20261211-035723-342_146aea1d585a_03764b63-QQ20261211-035213.mp4",
+    "V2": "C:\\Users\\zhn\\.minimax\\v2\\assets\\2026\\12\\11\\03-57-23-507-asset_20261211-035723-507_550db6a78975_37fa405d-QQ20261211-035443.mp4",
+    "V3": "C:\\Users\\zhn\\.minimax\\v2\\assets\\2026\\12\\11\\03-57-23-553-asset_20261211-035723-553_e35b2e378a45_e922afeb-QQ20261211-035611.mp4"
+  },
+  "_comment": "TapTap 实机录屏规格：不得使用额外人声配音及字幕，故本版无角标、无尾卡，纯实机画面",
+  "segments": [
+    { "src": "V1", "in": 4.3,  "out": 6.3,  "label": null },
+    { "src": "V1", "in": 15.0, "out": 24.5, "label": null },
+    { "src": "V1", "in": 54.0, "out": 58.8, "label": null },
+    { "src": "V1", "in": 77.2, "out": 82.2, "label": null },
+    { "src": "V2", "in": 8.6,  "out": 12.0, "label": null },
+    { "src": "V2", "in": 27.3, "out": 32.0, "label": null },
+    { "src": "V2", "in": 40.5, "out": 42.3, "label": null },
+    { "src": "V3", "in": 25.0, "out": 30.4, "label": null },
+    { "src": "V3", "in": 37.6, "out": 42.2, "label": null }
+  ]
+}
