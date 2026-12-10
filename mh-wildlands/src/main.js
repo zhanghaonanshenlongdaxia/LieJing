@@ -20,6 +20,7 @@ import { Bot } from './dev/bot.js';
 import { QUESTS, ITEMS, ITEM_ORDER, WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS, MATERIALS, SPECIES_NAME, defaultSave, normalizeOwned, isOwned, TUNE } from './data/data.js';
 import { clamp, damp, angleDiff } from './core/utils.js';
 import { remote, initRemoteConfig, refreshRemoteConfig, currentUrl, setUrl } from './core/remoteConfig.js';
+import { detectRuntime, tap, login as tapLogin, syncSave, evaluateAchievements, unlockAchievement, hunterScore, localRanking, describeStatus, downloadCloudSave as downloadCloudSaveSafe, submitHunterScore, ACHIEVEMENTS as ACHIEVEMENT_DEFS } from './core/taptap.js';
 import { GFX_PRESETS, gfxFromSave } from './core/gfx.js';
 import { loadTexAssets } from './core/texAssets.js';
 import { loadModelAssets } from './core/modelAssets.js';
@@ -181,6 +182,9 @@ class Game {
     this.toTitle();
     const auto = params.get('q');
     if (auto) this.startQuest(auto);
+    // TapTap 环境检测 + 云存档恢复（失败也不影响游戏）
+    detectRuntime();
+    this.restoreCloudSave();
     // 远程配置（热更新）：先用缓存，再后台拉最新的；拉不到就用包内默认值
     initRemoteConfig((r) => {
       if (this.hud && this.hud.setRemoteStatus) this.hud.setRemoteStatus(r);
@@ -233,6 +237,59 @@ class Game {
     refreshRemoteConfig((r) => {
       if (this.hud && this.hud.setRemoteStatus) this.hud.setRemoteStatus(r);
     });
+  }
+
+  // ---------------------------------------------------------------- TapTap 接入
+  /** 启动时尝试用云存档兜底（只在云端明显更新时提示，不静默覆盖本地） */
+  async restoreCloudSave() {
+    try {
+      const data = await downloadCloudSaveSafe();
+      if (!data) return;
+      const cloudT = (data.stats && data.stats.time) || 0;
+      const localT = (this.save.stats && this.save.stats.time) || 0;
+      if (cloudT > localT + 60) {
+        this._cloudSave = data;
+        this.hud.notify(`发现更靠前的云端进度（${Math.round(cloudT / 60)} 分钟），可在存档页读取`, 'good');
+      }
+    } catch (e) {
+      /* 云存档不可用就忽略 */
+    }
+  }
+
+  /** 设置页要显示的 TapTap 状态 / 成就 / 排行榜 */
+  tapInfo() {
+    const st = describeStatus();
+    const got = new Set((this.save && this.save.achievements) || []);
+    return {
+      status: st.status,
+      lastError: st.lastError,
+      loggedIn: st.loggedIn,
+      score: hunterScore(this.save),
+      achievements: ACHIEVEMENT_DEFS.map((a) => ({ ...a, got: got.has(a.id) })),
+      ranking: localRanking(this.save),
+    };
+  }
+
+  async tapLogin() {
+    const r = await tapLogin();
+    this.hud.notify(r ? '已登录 TapTap' : '登录失败：' + (tap.lastError || '当前环境不支持'), r ? 'good' : 'bad');
+  }
+
+  async tapUpload() {
+    const ok = await syncSave(this.save);
+    this.hud.notify(ok ? '云存档已上传' : '云存档上传失败：' + (tap.lastError || '当前环境不支持云存档'), ok ? 'good' : 'bad');
+  }
+
+  async tapDownload() {
+    const data = await downloadCloudSaveSafe();    if (!data) {
+      this.hud.notify('没有读到云存档：' + (tap.lastError || '当前环境不支持云存档'), 'bad');
+      return;
+    }
+    // 以云端为准会丢本地进度，所以只提示，不自动覆盖
+    const localScore = hunterScore(this.save);
+    const cloudScore = hunterScore(data);
+    this.hud.notify(`云端积分 ${cloudScore} 分（本地 ${localScore} 分）——确认后再覆盖`, 'good');
+    this._cloudSave = data;
   }
 
   /** 狩猎中的自动存档：把已用时间、已捡素材、道具余量写进存档（崩溃/关页面也不丢） */
@@ -538,6 +595,11 @@ class Game {
         this.refreshRemote();
         this.hud.notify('正在重新拉取远程配置…');
       },
+      // ---- TapTap 账号 / 云存档 / 成就 / 排行榜 ----
+      tapInfo: this.tapInfo(),
+      onTapLogin: () => this.tapLogin(),
+      onTapUpload: () => this.tapUpload(),
+      onTapDownload: () => this.tapDownload(),
       onClose: done,
     });
   }
@@ -901,6 +963,25 @@ class Game {
     this.audio.play('quest_fail', { vol: 1 });
   }
 
+  /** 结算后判定成就：本地记录 + 有 TapTap 接口时上报 */
+  checkAchievements(success) {
+    const s = this.save;
+    const extra = {
+      flawless: success && this.faints === 0,
+      fastTime: success && this.huntTime < 600,
+      sharpened: !!(s.stats && s.stats.sharpened),
+      weaponsUsed: Object.keys(s.usedWeapons || {}),
+    };
+    const hits = evaluateAchievements(s, extra);
+    for (const id of hits) {
+      const def = ACHIEVEMENT_DEFS.find((a) => a.id === id);
+      this.hud.notify(`成就达成：${def ? def.name : id}`, 'good');
+      unlockAchievement(id);
+    }
+    if (hits.length) this.saveNow();
+    return hits;
+  }
+
   finishQuest(success) {
     const q = this.quest;
     const s = this.save;
@@ -916,7 +997,12 @@ class Game {
     s.stats.faints += this.faints;
     for (const it of this.hunter.items) if (it.count !== Infinity) s.items[it.id] = it.count;
     this.save.hunt = null; // 狩猎结束，断点作废
+    // 成就判定（本地）+ 有 TapTap 接口时上报
+    this.checkAchievements(success);
     this.saveNow();
+    // 云存档 + 排行榜：把最新进度备份 / 提交积分到 TapTap（失败也不影响结算）
+    syncSave(this.save);
+    submitHunterScore(this.save);
     this.state = 'result';
     this.hud.endHunt();
     this.audio.setMusic('menu');

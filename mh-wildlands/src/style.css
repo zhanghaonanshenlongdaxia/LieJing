@@ -1203,6 +1203,31 @@ body.mobile .hud-bl { display: none; }  /* 左下角是摇杆；操作提示在�
 body.mobile .hud-br { display: none; }
 /* 铁匠铺 / 装备仓库：手机上改成"预览在上、列表在下"，不再互相重叠 */
 body.mobile .menu.smithy { align-items: flex-end; }
+/* 成就 / 排行榜列表 */
+.ach-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.ach {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  color: #8d93a0;
+  font-size: 13px;
+}
+.ach b { color: #cfd3da; font-weight: 600; }
+.ach.got {
+  border-color: rgba(217, 164, 65, 0.5);
+  background: rgba(217, 164, 65, 0.1);
+  color: var(--gold2);
+}
+.ach.got b { color: var(--gold2); }
+
 /* 远程配置（热更新）：任务板公告 + 设置里的状态行 */
 .notice-bar {
   margin: 6px 0 10px;
