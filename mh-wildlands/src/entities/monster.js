@@ -275,6 +275,7 @@ export class Monster {
     this.carves = 3;
     this.tranqN = 0;
     this.trapFailCd = 0; // 陷阱失败的提示冷却
+    this.lowFx = false; // 手机上：火焰等特效降密度，避免掉帧卡死
     this.fled = false;
     this.cool = 1.5; // 刚发现玩家先给点反应时间，别立刻扑上来
     this.atkCd = {};
@@ -846,11 +847,12 @@ export class Monster {
       this.fx.debris(p, 10);
       this.emit('impact', { pos: p, power: 0.9 });
     }
-    // 火焰吐息
+    // 火焰吐息：按时间生成而不是"每帧固定几个"，手机上才不会被火焰粒子拖垮
     if (a.stream && t >= a.stream[0] && t <= a.stream[1]) {
       const tip = this._headTip(_v1);
-      this.fx.fire(tip, this.body.headDir, 3, 1.5 * this.S, 0.22);
-      if (Math.random() < dt * 30) this.fx.light(tip, 0xff7a2a, 40, 0.12);
+      const n = Math.max(1, Math.min(this.lowFx ? 2 : 3, Math.round(dt * (this.lowFx ? 34 : 60))));
+      this.fx.fire(tip, this.body.headDir, n, 1.4 * this.S, 0.22);
+      if (Math.random() < dt * (this.lowFx ? 5 : 10)) this.fx.light(tip, 0xff7a2a, 40, 0.12);
     }
     // 火球
     while (a.spawn && this.atkSpawn < a.spawn.length && t >= a.spawn[this.atkSpawn][0]) {
@@ -920,7 +922,7 @@ export class Monster {
     const dmg = h.dmg * this.cfg.dmg * (this.enraged ? 1.2 : 1);
     const res = hunter.takeHit({ dmg, from, knock: h.knock, push: h.push || 6, element: h.element || null });
     if (h.element === 'fire') {
-      this.fx.fire(hunter.pos.clone().setY(hunter.pos.y + 1), null, 12, 1.2, 1);
+      this.fx.fire(hunter.pos.clone().setY(hunter.pos.y + 1), null, this.lowFx ? 7 : 12, 1.2, 1);
       this.sfx('fire_hit', { vol: 0.8 });
     }
     this.emit('hitHunter', { res, hit: h, dmg });
@@ -940,7 +942,7 @@ export class Monster {
     mesh.position.copy(tip);
     this.scene.add(mesh);
     this.shots.push({ pos: tip, vel: dir.multiplyScalar(speed), life: 3.2, mesh, r: 0.9 * this.S, blast: 3.4 * this.S, dmg: 28 });
-    this.fx.fire(tip, null, 14, 1.4 * this.S, 1);
+    this.fx.fire(tip, null, this.lowFx ? 8 : 14, 1.4 * this.S, 1);
     this.fx.light(tip, 0xff8a3a, 60, 0.2);
   }
 

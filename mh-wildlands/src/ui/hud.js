@@ -221,7 +221,7 @@ export class HUD {
     m.querySelector('[data-a=settings]').onclick = onSettings;
   }
 
-  showBoard({ quests, save, onAccept, onSmithy, onVault, onHelp, onReset }) {
+  showBoard({ quests, save, onAccept, onSmithy, onVault, onHelp, onReset, resumeHunt, onResume }) {
     const list = quests
       .map((q) => {
         const unlocked = q.rank === 1 || save.cleared[`q${q.rank - 1}`] || q.rank <= Object.keys(save.cleared).length + 1;
@@ -242,6 +242,7 @@ export class HUD {
         </div>`;
       })
       .join('');
+    const resumeInfo = resumeHunt && onResume ? resumeHunt : null;
     const m = this._open(
       '',
       `<div class="panel">
@@ -252,12 +253,20 @@ export class HUD {
           <button class="btn small" data-a="help">操作说明</button>
           <button class="btn small" data-a="reset">重置存档</button></div>
         <h3>委托</h3>
+        ${resumeInfo ? `<div class="quest resume" data-q="${resumeInfo.q}">
+          <div class="rk">▶</div>
+          <div class="grow">
+            <div class="tt">继续上次狩猎</div>
+            <div class="ds">上次打到一半（已用 ${fmtTime(resumeInfo.t)}），进度已自动保存</div>
+          </div>
+          <div class="st">继续</div>
+        </div>` : ''}
         ${list}
       </div>`
     );
     m.querySelectorAll('.quest').forEach((d) => {
       if (d.classList.contains('locked')) return;
-      d.onclick = () => onAccept(d.dataset.q);
+      d.onclick = () => (d.classList.contains('resume') ? onResume() : onAccept(d.dataset.q));
     });
     m.querySelector('[data-a=smithy]').onclick = onSmithy;
     if (onVault) m.querySelector('[data-a=vault]').onclick = onVault;

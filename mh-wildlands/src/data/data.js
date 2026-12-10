@@ -271,5 +271,6 @@ export function defaultSave() {
     items: { potion: 8, mega: 3, ration: 5, trap: 1, tranq: 3 },
     options: { sens: 1, invertY: false, master: 0.8, sfx: 0.9, music: 0.6, ambience: 0.7, shake: 1, quality: 'high', gfx: null, controlMode: 'auto', touchSens: 1, touchLayout: null, haptic: true },
     stats: { hunts: 0, time: 0, faints: 0 },
+    hunt: null, // 进行中的狩猎快照（自动存档用，崩溃/关页面也不丢进度）
   };
 }

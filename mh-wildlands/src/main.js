@@ -180,6 +180,15 @@ class Game {
     this.toTitle();
     const auto = params.get('q');
     if (auto) this.startQuest(auto);
+    // 切后台 / 关页面时立刻把狩猎进度写盘（手机上被系统杀掉也不丢）
+    const flush = () => {
+      if (this.state === 'hunt' && this.phase === 'active') this.saveHuntState();
+    };
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', flush);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) flush();
+    });
     requestAnimationFrame((t) => this.frame(t));
   }
 
@@ -190,6 +199,64 @@ class Game {
     } catch (e) {
       /* 无痕模式等 */
     }
+  }
+
+  /**
+   * 性能兜底：手机上连续掉帧（打火龙这种特效重的场景）就自动降渲染倍率，
+   * 避免帧率塌到"假死"、连暂停菜单都点不动。
+   */
+  _perfGuard(raw) {
+    if (!this.mobile || this.save.options.qualityPinned) return;
+    const ms = raw * 1000;
+    if (!(ms > 110)) {
+      this._slowT = 0;
+      return;
+    }
+    this._slowT = (this._slowT || 0) + raw;
+    if (this._slowT < 3) return; // 连续掉 3 秒才动手
+    this._slowT = 0;
+    const g = this.save.options.gfx;
+    const cur = g.scale || 0.6;
+    if (cur <= 0.45) return;
+    g.scale = Math.max(0.45, cur - 0.15);
+    this.applyQuality();
+    this.hud.notify('帧率偏低，已自动降低渲染画质', 'good');
+  }
+
+  /** 狩猎中的自动存档：把已用时间、已捡素材、道具余量写进存档（崩溃/关页面也不丢） */
+  saveHuntState() {
+    if (!this.quest || this.phase !== 'active') return;
+    const items = {};
+    for (const it of this.hunter.items) if (it.count !== Infinity) items[it.id] = it.count;
+    this.save.hunt = {
+      q: this.quest.id,
+      t: Math.round(this.huntTime),
+      mats: { ...this.huntMats },
+      items,
+    };
+    this.saveNow();
+  }
+
+  /** 继续上次没打完的狩猎 */
+  resumeHunt() {
+    const h = this.save && this.save.hunt;
+    if (!h || !h.q) {
+      this.toBoard();
+      return;
+    }
+    const q = QUESTS.find((x) => x.id === h.q);
+    if (!q) {
+      this.toBoard();
+      return;
+    }
+    this.startQuest(q.id);
+    this.huntTime = h.t || 0;
+    for (const k in h.mats || {}) this.huntMats[k] = (this.huntMats[k] || 0) + h.mats[k];
+    for (const it of this.hunter.items) {
+      if (h.items && h.items[it.id] !== undefined) it.count = h.items[it.id];
+    }
+    this.hud.notify('已恢复上次狩猎的进度', 'good');
+    this.saveHuntState();
   }
 
   applyOptions() {
@@ -353,6 +420,8 @@ class Game {
       quests: QUESTS,
       save: this.save,
       onAccept: (id) => this.startQuest(id),
+      resumeHunt: this.save.hunt ? { q: this.save.hunt.q, t: this.save.hunt.t } : null,
+      onResume: () => this.resumeHunt(),
       onSmithy: () => this.openSmithy(() => this.toBoard()),
       onVault: () => this.openVault(() => this.toBoard()),
       onHelp: () => this.hud.showHelp({ onClose: () => this.toBoard() }),
@@ -626,6 +695,7 @@ class Game {
     for (const t of q.targets) {
       for (let i = 0; i < t.count; i++) {
         const m = new Monster(this.scene, this.world, this.fx, this.audio, t.species, arena);
+        m.lowFx = this.mobile; // 手机上降低火焰等特效密度，防止打火龙时掉帧卡死
         if (k > 0) {
           m.pos.x += 14;
           m.pos.z += 12;
@@ -653,6 +723,9 @@ class Game {
     this.phase = 'active';
     this.state = 'hunt';
     this.paused = false;
+    this.autosaveT = 0;
+    this.save.hunt = null; // 新的一次狩猎，旧的断点作废
+    this.saveNow();
     this.hud.startHunt();
     this.hud.banner(q.name, q.type === 'capture' ? '捕获目标' : '讨伐目标');
     this.audio.setMusic('explore');
@@ -820,6 +893,7 @@ class Game {
     s.stats.time += Math.round(this.huntTime);
     s.stats.faints += this.faints;
     for (const it of this.hunter.items) if (it.count !== Infinity) s.items[it.id] = it.count;
+    this.save.hunt = null; // 狩猎结束，断点作废
     this.saveNow();
     this.state = 'result';
     this.hud.endHunt();
@@ -909,6 +983,7 @@ class Game {
     this.last = t;
     // 帧时间（用未截断的真实间隔），设置里的"显示性能"用
     if (raw > 0 && raw < 1) this.frameMs = this.frameMs ? this.frameMs * 0.88 + raw * 1000 * 0.12 : raw * 1000;
+    this._perfGuard(raw);
     const input = this.input;
     input.update(dt);
     // 菜单打开时把摇杆和动作键藏起来，免得盖住面板、误触按键；
@@ -1007,6 +1082,13 @@ class Game {
     const input = this.input;
     if (this.bot) this.bot.update(dt);
     if (this.god) h.invuln = 1;
+    // 狩猎中定期自动存档：手机上一旦卡死/闪退，重进还能接着打
+    // 用真实时间计时（游戏 dt 会被截断，低帧率下会算慢）
+    const nowMs = performance.now();
+    if (!this._lastAuto || nowMs - this._lastAuto > 8000) {
+      this._lastAuto = nowMs;
+      this.saveHuntState();
+    }
     if (input.pressed('lock')) this.toggleLock();
     if (this.cam.locked && !this.cam.locked.targetable) this.cam.locked = this.nearestMonster(60);
     h.target = this.cam.locked || this.nearestMonster(14);
