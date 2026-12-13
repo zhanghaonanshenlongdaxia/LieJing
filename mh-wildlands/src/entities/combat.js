@@ -39,10 +39,19 @@ export class Combat {
   }
 
   clear() {
-    for (const t of this.traps) this.scene.remove(t.mesh);
-    for (const b of this.bombs) this.scene.remove(b.mesh);
+    for (const t of this.traps) this._disposeItem(t.mesh);
+    for (const b of this.bombs) this._disposeItem(b.mesh);
     this.traps.length = 0;
     this.bombs.length = 0;
+  }
+
+  _disposeItem(mesh) {
+    this.scene.remove(mesh);
+    const resources = new Set();
+    mesh.traverse(o => {
+      if (o.isMesh) resources.add(o.geometry).add(o.material);
+    });
+    for (const resource of resources) resource.dispose();
   }
 
   sfx(name, o) {
@@ -293,7 +302,7 @@ export class Combat {
   }
 
   // ---------------------------------------------------------------- 陷阱
-  addTrap(pos) {
+  addTrap(pos, elapsed = 0) {
     const g = new THREE.Group();
     const disc = new THREE.Mesh(
       new THREE.CylinderGeometry(1.7, 1.9, 0.1, 20),
@@ -314,8 +323,8 @@ export class Combat {
     const y = this.world.heightAt(pos.x, pos.z);
     g.position.set(pos.x, y, pos.z);
     this.scene.add(g);
-    this.traps.push({ pos: new THREE.Vector3(pos.x, y, pos.z), r: 2.0, mesh: g, t: 0, used: false, usedT: 0 });
-    this.fx.dust(g.position, 8, 1.2);
+    this.traps.push({ pos: new THREE.Vector3(pos.x, y, pos.z), r: 2.0, mesh: g, t: elapsed, used: false, usedT: 0 });
+    if (!elapsed) this.fx.dust(g.position, 8, 1.2);
   }
 
   _updateTraps(dt) {
@@ -339,10 +348,7 @@ export class Combat {
         t.usedT += dt;
       }
       if (t.t > 100 || t.usedT > 8.5) {
-        this.scene.remove(t.mesh);
-        t.mesh.traverse((o) => {
-          if (o.geometry) o.geometry.dispose();
-        });
+        this._disposeItem(t.mesh);
         this.traps.splice(i, 1);
       }
     }
@@ -375,9 +381,7 @@ export class Combat {
           if (!mon.targetable) continue;
           if (Math.hypot(mon.pos.x - p.x, mon.pos.z - p.z) < 4.8 + mon.radius * 0.5) mon.tranq();
         }
-        this.scene.remove(b.mesh);
-        b.mesh.geometry.dispose();
-        b.mesh.material.dispose();
+        this._disposeItem(b.mesh);
         this.bombs.splice(i, 1);
       }
     }

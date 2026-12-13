@@ -23,7 +23,8 @@ import { remote, initRemoteConfig, refreshRemoteConfig, currentUrl, setUrl } fro
 import { detectRuntime, tap, login as tapLogin, syncSave, evaluateAchievements, unlockAchievement, hunterScore, localRanking, describeStatus, downloadCloudSave as downloadCloudSaveSafe, submitHunterScore, fetchRanking, LEADERBOARD_ID, ACHIEVEMENTS as ACHIEVEMENT_DEFS } from './core/taptap.js';
 import { GFX_PRESETS, gfxFromSave } from './core/gfx.js';
 import { loadTexAssets } from './core/texAssets.js';
-import { loadModelAssets } from './core/modelAssets.js';
+import { loadModelAssets, gearModels, MODELS } from './core/modelAssets.js';
+import { snapshot, restoreSnapshot } from './core/huntSave.js';
 import { setUiArt, uiArtForQuality } from './core/uiAssets.js';
 
 const SAVE_KEY = 'mh-wildlands-save-v1';
@@ -45,8 +46,9 @@ function loadSave() {
 }
 
 class Game {
-  constructor() {
-    this.save = params.has('nosave') ? defaultSave() : loadSave();
+  constructor(save) {
+    this.noSave = params.has('nosave');
+    this.save = save;
     // 画质参数：老存档只有 quality 字符串，按预设补一份；?quality= 会覆盖
     gfxFromSave(this.save.options);
     if (params.get('quality')) {
@@ -67,7 +69,7 @@ class Game {
     this.world.setTime(params.get('time') || 'day');
     this.fx = new FX(this.scene, this.world);
     this.audio = new AudioSys({ assets: !params.get('synth') }); // ?synth=1 强制全部走合成音，方便和素材对比
-    this.input = new Input(this.canvas);
+    this.input = new Input(this.canvas, () => this.state === 'hunt' && !this.paused && !this.hud.menuOpen);
     this.hud = new HUD(document.getElementById('ui'));
     // 触屏操作层（摇杆 + 动作键）：默认隐藏，按"操作模式"决定开不开
     this.touch = new TouchControls(document.getElementById('ui'), this.input, {
@@ -89,9 +91,11 @@ class Game {
     });
     this.mobile = false;
     this.hunter = new Hunter(this.scene, this.world, this.fx, this.audio, this.input);
+    if (save.weapon !== 'gs' || save.tier.gs || save.armor) this.applyGear();
     this.cam = new CameraRig(this.camera, this.world);
     this.combat = new Combat(this.scene, this.world, this.fx, this.audio, this.hunter, this.cam, this.input);
     this.combat.onDamage = (p, v, weak, bounced) => {
+      (this.save.usedWeapons ??= {})[this.hunter.weaponType] = true;
       this.hud.dmg(p, v, weak, bounced);
       this.input.vibrate(weak ? 45 : 20); // 手机震动反馈（设置里可关）
     };
@@ -165,9 +169,6 @@ class Game {
     };
     window.addEventListener('pointerdown', wake);
     window.addEventListener('keydown', wake);
-    this.canvas.addEventListener('click', () => {
-      if (this.state === 'hunt' && !this.paused) this.input.requestLock();
-    });
     this.input.onLockChange = (locked) => {
       if (!locked && this.state === 'hunt' && !this.paused && !this.bot) this.openPause();
     };
@@ -185,14 +186,14 @@ class Game {
     if (auto) this.startQuest(auto);
     // TapTap 环境检测 + 云存档恢复（失败也不影响游戏）
     detectRuntime();
-    this.restoreCloudSave();
+    if (!this.noSave) this.restoreCloudSave();
     // 远程配置（热更新）：先用缓存，再后台拉最新的；拉不到就用包内默认值
     initRemoteConfig((r) => {
       if (this.hud && this.hud.setRemoteStatus) this.hud.setRemoteStatus(r);
     });
     // 切后台 / 关页面时立刻把狩猎进度写盘（手机上被系统杀掉也不丢）
     const flush = () => {
-      if (this.state === 'hunt' && this.phase === 'active') this.saveHuntState();
+      if (this.state === 'hunt' && !this.reloadingSave) this.saveHuntState();
     };
     window.addEventListener('pagehide', flush);
     window.addEventListener('beforeunload', flush);
@@ -204,6 +205,7 @@ class Game {
 
   // ---------------------------------------------------------------- 存档 / 选项
   saveNow() {
+    if (this.noSave || this.reloadingSave) return;
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(this.save));
     } catch (e) {
@@ -282,6 +284,7 @@ class Game {
   }
 
   async tapUpload() {
+    if (this.noSave) return this.hud.notify('测试模式不上传存档');
     const ok = await syncSave(this.save);
     this.hud.notify(ok ? '云存档已上传' : '云存档上传失败：' + (tap.lastError || '当前环境不支持云存档'), ok ? 'good' : 'bad');
   }
@@ -315,17 +318,11 @@ class Game {
     if (this.hud.refreshSettings) this.hud.refreshSettings();
   }
 
-  /** 狩猎中的自动存档：把已用时间、已捡素材、道具余量写进存档（崩溃/关页面也不丢） */
+  /** 包括任务结束后的短暂剥取/结算期，避免关页回滚成未完成。 */
   saveHuntState() {
-    if (!this.quest || this.phase !== 'active') return;
-    const items = {};
-    for (const it of this.hunter.items) if (it.count !== Infinity) items[it.id] = it.count;
-    this.save.hunt = {
-      q: this.quest.id,
-      t: Math.round(this.huntTime),
-      mats: { ...this.huntMats },
-      items,
-    };
+    if (!this.quest || this.state !== 'hunt') return;
+    this._lastAuto = performance.now();
+    this.save.hunt = snapshot(this);
     this.saveNow();
   }
 
@@ -341,14 +338,8 @@ class Game {
       this.toBoard();
       return;
     }
-    this.startQuest(q.id);
-    this.huntTime = h.t || 0;
-    for (const k in h.mats || {}) this.huntMats[k] = (this.huntMats[k] || 0) + h.mats[k];
-    for (const it of this.hunter.items) {
-      if (h.items && h.items[it.id] !== undefined) it.count = h.items[it.id];
-    }
+    this.startQuest(q.id, h);
     this.hud.notify('已恢复上次狩猎的进度', 'good');
-    this.saveHuntState();
   }
 
   applyOptions() {
@@ -494,7 +485,7 @@ class Game {
     this.hud.endHunt();
     this.audio.setMusic('menu');
     this.hud.showMainMenu({
-      hasSave: this.save.stats.hunts > 0,
+      hasSave: !!this.save.hunt || this.save.stats.hunts > 0,
       stats: this.save.stats,
       money: this.save.money,
       onStart: () => this.toBoard(),
@@ -527,6 +518,7 @@ class Game {
       onVault: () => this.openVault(() => this.toBoard()),
       onHelp: () => this.hud.showHelp({ onClose: () => this.toBoard() }),
       onReset: () => {
+        if (!confirm('确定清空存档？所有装备和进度都会回到初始状态。')) return;
         this.save = defaultSave();
         gfxFromSave(this.save.options);
         this.saveNow();
@@ -612,6 +604,7 @@ class Game {
         this.save = defaultSave();
         gfxFromSave(this.save.options);
         this.saveNow();
+        this.reloadingSave = true;
         location.reload();
       },
       // ---- 系统（原来在触屏层上的帮助/静音/全屏/操作提示，现在都收进设置）----
@@ -640,6 +633,7 @@ class Game {
 
   /** 导出存档为 JSON 文件 */
   exportSave() {
+    this.saveHuntState();
     try {
       const blob = new Blob([JSON.stringify(this.save, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
@@ -655,6 +649,7 @@ class Game {
 
   /** 导入存档：覆盖当前存档并重新载入 */
   importSave(file) {
+    if (this.noSave) return this.hud.notify('测试模式不覆盖存档');
     const rd = new FileReader();
     rd.onload = () => {
       let s;
@@ -682,6 +677,7 @@ class Game {
         this.hud.notify('导入失败：浏览器不允许写入存档', 'bad');
         return;
       }
+      this.reloadingSave = true;
       location.reload();
     };
     rd.onerror = () => this.hud.notify('导入失败：读不了这个文件', 'bad');
@@ -762,12 +758,24 @@ class Game {
   }
 
   applyGear() {
-    this.hunter.setWeapon(this.save.weapon, this.save.tier[this.save.weapon], this.save.armor);
+    const { weapon, tier, armor } = this.save;
+    const idx = tier[weapon];
+    const names = gearModels(weapon, idx, armor);
+    const hunter = this.hunter;
+    hunter.setWeapon(weapon, idx, armor);
+    // 玩家可以在预览解码完之前直接装备。只替换外观，不能重置锋利度或覆盖后来选择的装备。
+    if (names.some(name => !MODELS[name])) loadModelAssets(names).then(() => {
+      if (hunter.weaponType !== weapon || hunter.tierIdx !== idx || hunter.armorIdx !== armor) return;
+      hunter.rig.setWeapon(weapon, hunter.tier.id, true);
+      hunter.rig.setArmorTier(armor);
+      hunter._refreshTrail();
+    });
   }
 
   openPause() {
     if (this.state !== 'hunt' || this.paused) return;
     this.paused = true;
+    this.saveHuntState();
     this.input.exitLock();
     const show = () =>
       this.hud.showPause({        options: this.save.options,
@@ -802,7 +810,7 @@ class Game {
   }
 
   // ---------------------------------------------------------------- 任务
-  startQuest(id) {
+  startQuest(id, checkpoint = null) {
     const q = QUESTS.find((x) => x.id === id) || QUESTS[0];
     this.quest = q;
     this._closePreviewNow(); // 铁匠铺的 3D 预览不是菜单的一部分，得单独收
@@ -827,7 +835,6 @@ class Game {
     this.combat.setMonsters(this.monsters);
     this.applyGear();
     const h = this.hunter;
-    h.reset();
     h.items = ITEM_ORDER.map((id2) => ({ id: id2, count: id2 === 'whetstone' ? Infinity : this.save.items[id2] ?? ITEMS[id2].count }));
     h.itemIdx = 0;
     h.respawn(this.world.spawn.pos, this.world.spawn.yaw);
@@ -842,12 +849,15 @@ class Game {
     this.phase = 'active';
     this.state = 'hunt';
     this.paused = false;
-    this.autosaveT = 0;
-    this.save.hunt = null; // 新的一次狩猎，旧的断点作废
-    this.saveNow();
+    const gathered = Array.isArray(checkpoint?.gathered) ? checkpoint.gathered : [];
+    for (const patch of this.world.berries) patch.mesh.visible = !gathered.includes(patch.id);
+    if (checkpoint) restoreSnapshot(this, checkpoint, MAX_FAINTS);
+    this.saveHuntState();
     this.hud.startHunt();
-    this.hud.banner(q.name, q.type === 'capture' ? '捕获目标' : '讨伐目标');
-    this.audio.setMusic('explore');
+    if (this.phase === 'clear') this.hud.banner('任务完成', '趁现在剥取素材');
+    else if (this.phase === 'fail') this.hud.banner('任务失败', this.failReason, true);
+    else this.hud.banner(q.name, q.type === 'capture' ? '捕获目标' : '讨伐目标');
+    this.audio.setMusic(this.phase === 'clear' ? 'victory' : this.phase === 'fail' ? 'defeat' : 'explore');
     if (!this.bot) this.input.requestLock();
   }
 
@@ -876,6 +886,7 @@ class Game {
         hud.notify('锋利度已满');
         break;
       case 'sharpened':
+        this.save.stats.sharpened = true;
         hud.notify('锋利度恢复', 'good');
         break;
       case 'nogauge':
@@ -958,7 +969,10 @@ class Game {
         break;
       default:
     }
-    if (type === 'die' || type === 'capture') this.checkObjectives();
+    if (type === 'die' || type === 'capture') {
+      this.checkObjectives();
+      this.saveHuntState();
+    }
   }
 
   checkObjectives() {
@@ -982,10 +996,14 @@ class Game {
   }
 
   onFaint() {
+    if (this.phase !== 'active') return;
     this.faints++;
     this.respawnT = 3.4;
     if (this.faints >= MAX_FAINTS) this.fail('力尽三次');
-    else this.hud.banner('力尽', `剩余机会 ${MAX_FAINTS - this.faints} 次`, true, 2.4);
+    else {
+      this.hud.banner('力尽', `剩余机会 ${MAX_FAINTS - this.faints} 次`, true, 2.4);
+      this.saveHuntState();
+    }
   }
 
   fail(reason) {
@@ -993,6 +1011,7 @@ class Game {
     this.phase = 'fail';
     this.phaseT = 3.2;
     this.failReason = reason;
+    this.saveHuntState();
     this.hud.banner('任务失败', reason, true, 3);
     this.audio.setMusic('defeat');
     this.audio.play('quest_fail', { vol: 1 });
@@ -1011,13 +1030,13 @@ class Game {
     for (const id of hits) {
       const def = ACHIEVEMENT_DEFS.find((a) => a.id === id);
       this.hud.notify(`成就达成：${def ? def.name : id}`, 'good');
-      unlockAchievement(id);
+      if (!this.noSave) unlockAchievement(id);
     }
-    if (hits.length) this.saveNow();
     return hits;
   }
 
   finishQuest(success) {
+    if (this.state !== 'hunt') return;
     const q = this.quest;
     const s = this.save;
     this.input.exitLock();
@@ -1026,8 +1045,10 @@ class Game {
       s.money += q.money;
       for (const k in this.huntMats) s.mats[k] = (s.mats[k] || 0) + this.huntMats[k];
       s.cleared[q.id] = true;
+      s.stats.hunts++;
+      const captures = this.monsters.filter(m => m.state === 'captured').length;
+      if (captures) s.stats.captures = (s.stats.captures || 0) + captures;
     }
-    s.stats.hunts++;
     s.stats.time += Math.round(this.huntTime);
     s.stats.faints += this.faints;
     for (const it of this.hunter.items) if (it.count !== Infinity) s.items[it.id] = it.count;
@@ -1036,8 +1057,10 @@ class Game {
     this.checkAchievements(success);
     this.saveNow();
     // 云存档 + 排行榜：把最新进度备份 / 提交积分到 TapTap（失败也不影响结算）
-    syncSave(this.save);
-    submitHunterScore(this.save);
+    if (!this.noSave) {
+      syncSave(this.save);
+      if (success) submitHunterScore(this.save);
+    }
     this.state = 'result';
     this.hud.endHunt();
     this.audio.setMusic('menu');
@@ -1064,6 +1087,12 @@ class Game {
       const tp = m.tailPiece;
       if (tp && tp.carves > 0 && Math.hypot(h.x - tp.pos.x, h.z - tp.pos.z) < tp.r + 1.4) return { type: 'carve', label: '剥取尾巴', target: tp };
     }
+    // 战斗中触屏的攻击键不能被采集提示抢走。
+    if (this.phase === 'active' && !this.nearestMonster(14)) {
+      for (const patch of this.world.berries) {
+        if (patch.mesh.visible && Math.hypot(h.x - patch.pos.x, h.z - patch.pos.z) < 2.5) return patch;
+      }
+    }
     return null;
   }
 
@@ -1071,8 +1100,17 @@ class Game {
     const h = this.hunter;
     if (it.type === 'carve') {
       h.startCarve(it.target);
+    } else if (it.type === 'berry' && it.mesh.visible) {
+      const slot = h.items.find(s => s.id === 'ration');
+      if (slot.count >= ITEMS.ration.count + 1) return this.hud.notify('携行食料已满');
+      it.mesh.visible = false;
+      slot.count++;
+      this.fx.ring(it.pos, 0.2, 1.2, 0.45, 0xffbf60, 0.7);
+      this.hud.notify('采摘浆果 · 携行食料 +1', 'good');
+      this.audio.play('ui_ok', { vol: 0.6 });
+      this.saveHuntState();
     } else if (it.type === 'supply') {
-      for (const s of h.items) if (s.count !== Infinity) s.count = ITEMS[s.id].count;
+      for (const s of h.items) if (s.count !== Infinity) s.count = Math.max(s.count, ITEMS[s.id].count);
       this.hud.notify('补给完成', 'good');
       this.audio.play('ui_ok', { vol: 0.7 });
     } else if (it.type === 'smithy') {
@@ -1211,12 +1249,12 @@ class Game {
   updateMenuScene(dt) {
     this.menuYaw += dt * 0.06;
     const c = this.world.campPos;
-    const fy = this.world.heightAt(c.x, c.z) + 5;
-    this.camera.position.set(c.x + Math.sin(this.menuYaw) * 46, fy + 12, c.z + Math.cos(this.menuYaw) * 46);
-    this.camera.lookAt(c.x, fy + 2, c.z - 30);
+    const fy = this.world.heightAt(c.x, c.z);
+    // 镜头限制在营地内，缓慢横移，避免环绕时穿进树冠。
+    this.camera.position.set(c.x + Math.sin(this.menuYaw) * 5, fy + 3.35, c.z + 4.7);
+    this.camera.lookAt(c.x, fy + 1.8, c.z - 10);
     this.world.update(dt, this.camera.position, this.camera.position, this.fx);
-    this.hunter.rig.root.position.copy(this.world.spawn.pos);
-    this.hunter.rig.root.rotation.y = this.world.spawn.yaw;
+    this.hunter.updateCampPose(dt, this.world.spawn);
     this.audio.update(dt, { inMenu: true, night: this.world.sky.preset.night });
   }
 
@@ -1229,7 +1267,6 @@ class Game {
     // 用真实时间计时（游戏 dt 会被截断，低帧率下会算慢）
     const nowMs = performance.now();
     if (!this._lastAuto || nowMs - this._lastAuto > TUNE.autosaveMs) {
-      this._lastAuto = nowMs;
       this.saveHuntState();
     }
     if (input.pressed('lock')) this.toggleLock();
@@ -1264,7 +1301,7 @@ class Game {
     }
     // 互动
     const it = h.state === 'move' ? this.findInteract() : null;
-    this.hud.prompt(it ? `<kbd>${this.mobile ? '攻击键' : 'E'}</kbd>${it.label}` : null);
+    this.hud.prompt(it ? `<kbd>${this.mobile ? '互动' : 'E'}</kbd>${it.label}` : null);
     if (it && input.pressed('interact')) this.doInteract(it);
     // 触屏层：攻击键在有可交互物时显示成"互动"；道具键上的名字和数量
     if (this.touch.enabled) {
@@ -1342,6 +1379,8 @@ class Game {
   }
 
   render() {
+    if (this.state === 'hunt') this.world.updateContacts(this.hunter, this.monsters);
+    else this.world.updateContacts(this.world.spawn, []);
     this.renderer.toneMappingExposure = this.world.sky.preset.exposure;
     this.world.sky.preRender();
     // 手动重置统计，这样一个帧里所有渲染通道的三角形/draw call 会累加起来
@@ -1352,7 +1391,9 @@ class Game {
   }
 }
 
-// 贴图必须先解码完再建场景，否则未解码的贴图会被采样成黑色
-Promise.all([loadTexAssets(), loadModelAssets()]).then(() => {
-  window.__mh = new Game();
+// 保留单文件离线运行。首屏只解码初始外观、当前装备和怪物角。
+const save = params.has('nosave') ? defaultSave() : loadSave();
+const startup = new Set(['horn', ...gearModels('gs', 0, 0), ...gearModels(save.weapon, save.tier[save.weapon], save.armor)]);
+Promise.all([loadTexAssets(), loadModelAssets(startup)]).then(() => {
+  window.__mh = new Game(save);
 });

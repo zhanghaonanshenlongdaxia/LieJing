@@ -298,6 +298,8 @@ export class Monster {
     this.feedingT = 0;
     this.zzzT = 0;
     this.hitstopT = 0;
+    this.reaction = null;
+    this.renderPose = {};
     this.time = 0;
     this.look = null;
     this.onEvent = null;
@@ -340,6 +342,16 @@ export class Monster {
   _updateAim() {
     const b = this.body;
     this.aimPoint.copy(b.chest).lerp(b.headBase, 0.55);
+  }
+
+  refreshPose() {
+    // 断点可能离出生点很远，清掉脚掌的旧落脚点，重建骨架和碰撞体。
+    for (const leg of this.body.legs) leg.init = false;
+    this.body.lookDir.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    if (!this.alive || this.state === 'topple') Object.assign(this.pose, { roll: 1.45, crouch: 0.35 });
+    if (this.state === 'sleep') Object.assign(this.pose, { crouch: 1, headPitch: 0.35 });
+    this.body.update(0.016, this.pos, this.yaw, this.pose, null, this.vel);
+    this._updateAim();
   }
 
   _headTip(out) {
@@ -570,7 +582,7 @@ export class Monster {
     this.world.clampToPlay(this.pos, this.radius);
     this.pos.y = this.world.heightAt(this.pos.x, this.pos.z);
 
-    this.body.update(dt, this.pos, this.yaw, this.pose, this.look, this.vel);
+    this.body.update(dt, this.pos, this.yaw, this._reactPose(dt), this.look, this.vel);
     this._updateAim();
 
     // 眼睛
@@ -941,7 +953,7 @@ export class Monster {
   // ---------------------------------------------------------------- 火球
   _shootFireball(hunter) {
     const tip = this._headTip(new THREE.Vector3());
-    const target = _v2.copy(hunter.pos);
+    const target = hunter.pos.clone();
     target.y += 0.9;
     const dir = target.sub(tip);
     const d = dir.length() || 1;
@@ -990,6 +1002,30 @@ export class Monster {
   }
 
   // ---------------------------------------------------------------- 受击
+  // 叠加在原动作上，命中停顿结束后再释放冲量。头颈先避让，尾部稍后回摆。
+  _reactPose(dt) {
+    const hit = this.reaction;
+    if (!hit) return this.pose;
+    hit.t += dt;
+    const u = hit.t / hit.dur;
+    if (u >= 1 || !this.alive) {
+      this.reaction = null;
+      return this.pose;
+    }
+    const p = Object.assign(this.renderPose, this.pose);
+    const kick = Math.sin(u * Math.PI * 2) * (1 - u) ** 2 * hit.power;
+    const follow = Math.sin(Math.max(0, u - 0.14) * 6.8) * (1 - u) * hit.power;
+    p.headYaw += kick * hit.side * (hit.head ? 0.42 : 0.15);
+    p.headPitch -= kick * (hit.head ? 0.25 : 0.09);
+    p.lunge -= kick * (hit.head ? 0.26 : 0.07) * this.S;
+    p.jaw += Math.max(0, kick) * 0.36;
+    p.roll -= kick * hit.side * (hit.leg ? 0.19 : 0.09);
+    p.crouch += Math.max(0, kick) * (hit.leg ? 0.24 : 0.07);
+    p.tailYaw += hit.side * (hit.tail ? -0.4 * kick : 0.17 * follow);
+    p.tailLift += follow * 0.15;
+    return p;
+  }
+
   /**
    * @param o { part, power, dmgType:'sever'|'blunt', point, dir, heavy, sharp }
    * @returns { damage, weak, bounced, broke, severed, killed, part } | null
@@ -1059,6 +1095,15 @@ export class Monster {
       return res;
     }
     // 硬直
+    if (!bounced && this.state !== 'topple') {
+      const p = o.point || this.aimPoint;
+      const lateral = (p.x - this.pos.x) * Math.cos(this.yaw) - (p.z - this.pos.z) * Math.sin(this.yaw);
+      this.reaction = {
+        t: 0, dur: o.heavy ? 0.44 : 0.29, side: clamp(lateral / this.radius, -1, 1),
+        power: (o.heavy ? 1.15 : 0.6) * (weak ? 1.22 : 1) * (this.state === 'attack' ? 0.4 : 1),
+        head: o.part === 'head', tail: o.part === 'tail', leg: o.part === 'legF' || o.part === 'legH',
+      };
+    }
     const s = this.state;
     if (s === 'idle' || s === 'return' || s === 'notice' || s === 'combat' || s === 'tranq') {
       if (this.flinchAcc > this.maxHp * 0.12) {
@@ -1079,30 +1124,32 @@ export class Monster {
   }
 
   _severTail(res) {
-    this.tailCut = true;
-    this.broken.tail = true;
     res.severed = true;
     const b = this.body;
     const tip = b.tail[8].clone();
     const base = b.tail[5].clone();
-    b.cutTail();
-    const len = this.cfg.tailLen * 0.4;
-    const geo = new THREE.CylinderGeometry(this.cfg.tailR * 0.62, this.cfg.tailR * 0.2, len, 8);
-    geo.rotateX(Math.PI / 2);
-    const mesh = new THREE.Mesh(geo, b.mat.skin);
-    mesh.castShadow = true;
-    const mid = base.clone().lerp(tip, 0.6);
-    mid.y = this.world.heightAt(mid.x, mid.z);
-    mesh.position.copy(mid);
-    mesh.position.y += this.cfg.tailR * 0.35;
-    mesh.rotation.y = Math.atan2(tip.x - base.x, tip.z - base.z);
-    this.scene.add(mesh);
-    this.tailPiece = { pos: mid, r: 1.7, carves: 1, mesh, name: `${this.name}的尾巴`, mat: this.cfg.mats.tail, tail: true };
+    this.attachTailPiece(base.clone().lerp(tip, 0.6), Math.atan2(tip.x - base.x, tip.z - base.z), 1);
     this.fx.blood(base, null, 26, 1.6);
     this.sfx('part_break', { vol: 1 });
     this.sfx('tail_cut', { vol: 1 });
     this.emit('sever', { piece: this.tailPiece, name: this.tailPiece.name });
     this._setState('stagger');
+  }
+
+  attachTailPiece(pos, yaw, carves) {
+    this.tailCut = this.broken.tail = true;
+    this.body.cutTail();
+    const len = this.cfg.tailLen * 0.4;
+    const geo = new THREE.CylinderGeometry(this.cfg.tailR * 0.62, this.cfg.tailR * 0.2, len, 8);
+    geo.rotateX(Math.PI / 2);
+    const mesh = new THREE.Mesh(geo, this.body.mat.skin);
+    mesh.castShadow = true;
+    const mid = new THREE.Vector3(pos.x, this.world.heightAt(pos.x, pos.z), pos.z);
+    mesh.position.copy(mid);
+    mesh.position.y += this.cfg.tailR * 0.35;
+    mesh.rotation.y = yaw;
+    this.scene.add(mesh);
+    this.tailPiece = { pos: mid, r: 1.7, carves, mesh, name: `${this.name}的尾巴`, mat: this.cfg.mats.tail, tail: true };
   }
 
   // ---------------------------------------------------------------- 陷阱 / 麻醉 / 捕获 / 剥取
@@ -1162,9 +1209,16 @@ export class Monster {
   }
 
   dispose() {
-    for (const s of this.shots) this.scene.remove(s.mesh);
+    for (const s of this.shots) {
+      this.scene.remove(s.mesh);
+      s.mesh.geometry.dispose();
+      s.mesh.material.dispose();
+    }
     this.shots.length = 0;
-    if (this.tailPiece) this.scene.remove(this.tailPiece.mesh);
+    if (this.tailPiece) {
+      this.scene.remove(this.tailPiece.mesh);
+      this.tailPiece.mesh.geometry.dispose();
+    }
     this.body.dispose();
   }
 }

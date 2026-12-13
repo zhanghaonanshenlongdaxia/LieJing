@@ -50,10 +50,12 @@ const PADMAP = {
 const MOUSEMAP = { 0: 'attack', 2: 'special', 1: 'lock' };
 
 export class Input {
-  constructor(dom) {
+  constructor(dom, isPlaying) {
     this.dom = dom;
+    this.isPlaying = isPlaying;
     this.keys = new Set();
     this.mouseButtons = [false, false, false];
+    this.mousePressed = new Set();
     this.mouseDX = 0;
     this.mouseDY = 0;
     this.wheel = 0;
@@ -101,38 +103,40 @@ export class Input {
     });
     window.addEventListener('blur', () => {
       this.keys.clear();
-      this.mouseButtons = [false, false, false];
+      this._resetMouse();
     });
     d.addEventListener('mousedown', (e) => {
-      if (!this.locked) return;
+      // 浏览器可能拒绝锁定指针。画布上的第一下点击仍然要生效。
+      if (!this._mouseActive() || !MOUSEMAP[e.button]) return;
       this.mouseButtons[e.button] = true;
+      this.mousePressed.add(e.button);
       this.usingPad = false;
       e.preventDefault();
+      this.requestLock();
     });
     window.addEventListener('mouseup', (e) => {
       this.mouseButtons[e.button] = false;
     });
     d.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('mousemove', (e) => {
-      if (!this.locked) return;
+      if (!this._mouseActive() || (!this.locked && e.target !== d)) return;
       this.mouseDX += e.movementX || 0;
       this.mouseDY += e.movementY || 0;
     });
     d.addEventListener(
       'wheel',
       (e) => {
-        if (!this.locked) return;
+        if (!this._mouseActive()) return;
         this.wheel += Math.sign(e.deltaY);
         e.preventDefault();
       },
       { passive: false }
     );
     document.addEventListener('pointerlockchange', () => {
-      this.locked = document.pointerLockElement === d;
-      if (!this.locked) {
-        this.mouseButtons = [false, false, false];
-        this.mouseDX = this.mouseDY = 0;
-      }
+      const locked = document.pointerLockElement === d;
+      if (locked === this.locked) return;
+      this.locked = locked;
+      if (!locked) this._resetMouse();
       if (this.onLockChange) this.onLockChange(this.locked);
     });
     window.addEventListener('gamepadconnected', () => {
@@ -147,6 +151,16 @@ export class Input {
     return code === 'Tab' || code === 'Space' || code.startsWith('Arrow');
   }
 
+  _mouseActive() {
+    return this.enabled && !this.touchMode && this.isPlaying();
+  }
+
+  _resetMouse() {
+    this.mouseButtons.fill(false);
+    this.mousePressed.clear();
+    this.mouseDX = this.mouseDY = this.wheel = 0;
+  }
+
   requestLock() {
     // 手机模式不锁指针：锁了反而一点屏幕就触发"失去锁定 → 暂停"
     if (this.touchMode || this.locked || !this.dom.requestPointerLock) return;
@@ -159,7 +173,8 @@ export class Input {
   }
 
   exitLock() {
-    if (document.pointerLockElement) document.exitPointerLock();
+    this._resetMouse();
+    if (document.pointerLockElement === this.dom) document.exitPointerLock();
   }
 
   // ---- 每帧 ----
@@ -174,7 +189,9 @@ export class Input {
     for (let i = 1; i <= 6; i++) {
       if (this.keys.has('Digit' + i)) this.oneShot['item' + i] = true;
     }
-    // 鼠标
+    // 两帧之间按下又松开时，仍交给动作缓冲处理一次。蓄力只看实际按住状态。
+    for (const b of this.mousePressed) this.tap(MOUSEMAP[b]);
+    this.mousePressed.clear();
     for (let b = 0; b < 3; b++) {
       if (this.mouseButtons[b]) raw[MOUSEMAP[b]] = true;
     }

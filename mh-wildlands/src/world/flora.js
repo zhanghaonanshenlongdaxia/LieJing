@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32, vnoise, smoothstep, TAU } from '../core/utils.js';
-import { HALF, PLAY_RADIUS, WATER_Y, LAKE, ARENAS, CAMP } from './terrain.js';
+import { HALF, PLAY_RADIUS, WATER_Y, LAKE, ARENAS, CAMP, trailWeight } from './terrain.js';
 import { applyDetail } from '../core/texAssets.js';
 
 // 草丛实例数（high 档）：一簇 5 片叶、15 个三角形，铺在镜头周围 96×96 米的范围内
@@ -110,7 +110,7 @@ function coneCanopy(rng, cones, size, perCone, core = 0.82) {
   const cores = [];
   const cards = [];
   for (const [r, h, y, c] of cones) {
-    const g = prep(new THREE.ConeGeometry(r * core, h * 0.94, 8));
+    const g = prep(lumpy(new THREE.ConeGeometry(r * core, h * 0.94, 9), 0.21));
     g.translate(0, y - h * 0.03, 0);
     cores.push(paint(g, c, 0.3, rng, 0.72));
     for (let i = 0; i < perCone; i++) {
@@ -162,19 +162,25 @@ function buildGiant(rng) {
   // 板根
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2 + rng();
-    const g = prepUv(new THREE.CylinderGeometry(0.12, 0.5, 2.6, 5));
-    g.translate(0, 1.3, 0);
-    g.rotateZ(0.95);
+    const g = prepUv(new THREE.CylinderGeometry(0.14, 0.58, 2.65, 5));
+    g.rotateX(-0.96);
     g.rotateY(a);
-    g.translate(Math.sin(a) * 0.9, 0, Math.cos(a) * 0.9);
+    g.translate(Math.sin(a) * 1.4, 0.46, Math.cos(a) * 1.4);
     trunkParts.push(paint(g, '#463523', 0.3, rng));
   }
   const blobs = [
-    [4.6, 0, 13, 0, '#2f6b2a'],
-    [3.4, 3.5, 11.2, 1.0, '#3a7a30'],
-    [3.2, -3.2, 11.5, -1.5, '#468a36'],
-    [3.0, 0.5, 10.8, 3.4, '#285e25'],
+    [4.6, 0, 13, 0, '#51783e'],
+    [3.4, 3.5, 11.2, 1.0, '#678641'],
+    [3.2, -3.2, 11.5, -1.5, '#7d9249'],
+    [3.0, 0.5, 10.8, 3.4, '#426941'],
   ];
+  for (const [, x, y, z] of blobs.slice(1)) {
+    const delta = new THREE.Vector3(x, y - 7, z);
+    const branch = prepUv(new THREE.CylinderGeometry(0.24, 0.62, delta.length(), 6));
+    branch.translate(0, delta.length() / 2, 0);
+    branch.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize()));
+    trunkParts.push(paint(branch.translate(0, 7, 0), '#594129', 0.2, rng));
+  }
   return { trunk: mergeGeometries(trunkParts), ...blobCanopy(rng, blobs, 2.4, 12) };
 }
 
@@ -206,6 +212,7 @@ const _e = new THREE.Euler();
 const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _c = new THREE.Color();
+const _tint = new THREE.Color();
 
 export class Flora {
   constructor(scene, terrain, quality) {
@@ -214,6 +221,7 @@ export class Flora {
     this.time = { value: 0 };
     this.wind = { value: new THREE.Vector2(0.9, 0.35) };
     this.colliders = [];
+    this.localBatches = [];
     this._trees(scene, terrain);
     this._rocks(scene, terrain);
     this._bushes(scene, terrain);
@@ -311,9 +319,14 @@ export class Flora {
         cards.setMatrixAt(i, _m);
         trunks.setMatrixAt(i, _m);
         _c.setRGB(0.86 + rng() * 0.3, 0.88 + rng() * 0.26, 0.84 + rng() * 0.26);
+        trunks.setColorAt(i, _c);
+        // 湖畔青黛，东侧山林偏金，针叶树保留冷色。单独取色，不扰动树木分布。
+        const hue = vnoise(t.x * 0.047 + 12, t.z * 0.047);
+        if (k === 1 || t.x < -48) _c.multiply(_tint.setRGB(0.74, 1, 1.95));
+        else if (hue > 0.59) _c.multiply(_tint.setRGB(k === 2 ? 3.6 : 6.2, hue > 0.72 ? 0.54 : 1.18, 0.53));
+        else _c.multiply(_tint.setRGB(0.9 + hue * 1.8, 1.08, 1.27));
         core.setColorAt(i, _c);
         cards.setColorAt(i, _c);
-        trunks.setColorAt(i, _c);
         this.colliders.push({ x: t.x, z: t.z, r: kinds[k].r * t.s });
         this.treeSpots.push({ x: t.x, z: t.z, r: kinds[k].r * t.s });
       });
@@ -328,6 +341,7 @@ export class Flora {
       }
       // 薄卡片进 AO 的 G-Buffer 会出现黑边，交给内芯去遮蔽
       cards.userData.noAO = true;
+      this.keepNearby(cards, 95);
       this.treeCards.push({ mesh: cards, max: L.length, full: kinds[k].cards, lite: kinds[k].cardsLite });
       this.treeCount += L.length;
     }
@@ -386,6 +400,7 @@ export class Flora {
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     scene.add(mesh);
+    this.keepNearby(mesh, 145);
   }
 
   _bushes(scene, terrain) {
@@ -400,7 +415,7 @@ export class Flora {
       const z = Math.cos(ang) * d;
       const h = terrain.heightAt(x, z);
       if (h < WATER_Y + 1) continue;
-      if (terrain.campWeight(x, z) > 0.01) continue;
+      if (terrain.campWeight(x, z) > 0.01 || trailWeight(x, z) > 0.02) continue;
       if (terrain.arenaWeight(x, z, 0.95) > 0.01) continue;
       const dens = terrain.treeAllowed(x, z, h, terrain.slopeAt(x, z));
       if (rng() > 0.35 + dens * 0.6) continue;
@@ -423,6 +438,7 @@ export class Flora {
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     scene.add(mesh);
+    this.keepNearby(mesh, 103);
   }
 
   /** 碎石与落叶（路线图阶段 5.3）：世界空间里的静态实例化网格，按画质档抽稀 */
@@ -519,6 +535,7 @@ export class Flora {
     for (const { mesh, max, tag } of this.litter) {
       mesh.count = max;
       mesh.userData.tag = tag;
+      this.keepNearby(mesh, 48);
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.castShadow = false;
@@ -585,8 +602,8 @@ export class Flora {
       uHeightMap: { value: terrain.buildHeightTexture(512) },
       uWorldSize: { value: HALF * 2 },
       uWind: this.wind,
-      uBaseColor: { value: new THREE.Color('#37622a') },
-      uTipColor: { value: new THREE.Color('#86a846') },
+      uBaseColor: { value: new THREE.Color('#36543b') },
+      uTipColor: { value: new THREE.Color('#b2ae5a') },
     };
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
     mat.onBeforeCompile = (shader) => {
@@ -672,6 +689,8 @@ export class Flora {
   /** 按画质档调密度：grass 草丛数、cards 树冠叶片卡片、litter 碎石与落叶（都是 0..1 的比例） */
   setDetail(d) {
     if (!d) return;
+    this.detailRadius = 0.72 + 0.28 * (d.cards ?? 1);
+    this.lastCenter = null;
     const grass = Math.max(1, Math.round(this.grassMax * (d.grass ?? 1)));
     if (this.grass.count !== grass) this.grass.count = grass;
     for (const c of this.treeCards) {
@@ -682,15 +701,46 @@ export class Flora {
         c.mesh.geometry = k === 1 ? c.full : c.lite;
         c.mesh.visible = k > 0;
       }
-      c.mesh.count = c.max;
     }
     for (const l of this.litter) {
       const n = Math.max(1, Math.round(l.max * (d.litter ?? 1)));
-      if (l.mesh.count !== n) l.mesh.count = n;
+      l.mesh.userData.limit = n;
+    }
+  }
+
+  // 小物件保留原始实例顺序，每移动 8 米才重新筛选。树干和碰撞体始终保留。
+  keepNearby(mesh, radius) {
+    this.localBatches.push({
+      mesh, radius, matrices: mesh.instanceMatrix.array.slice(), colors: mesh.instanceColor?.array.slice(),
+    });
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.instanceColor?.setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled = false;
+  }
+
+  updateLocalBatches(center) {
+    if (this.lastCenter && Math.hypot(this.lastCenter.x - center.x, this.lastCenter.z - center.z) < 8) return;
+    this.lastCenter = { x: center.x, z: center.z };
+    for (const { mesh, radius, matrices, colors } of this.localBatches) {
+      if (!mesh.visible) continue;
+      const r2 = (radius * this.detailRadius) ** 2;
+      const limit = mesh.userData.limit ?? matrices.length / 16;
+      let n = 0;
+      for (let i = 0; i < limit; i++) {
+        const x = matrices[i * 16 + 12] - center.x, z = matrices[i * 16 + 14] - center.z;
+        if (x * x + z * z > r2) continue;
+        mesh.instanceMatrix.array.set(matrices.subarray(i * 16, i * 16 + 16), n * 16);
+        if (colors) mesh.instanceColor.array.set(colors.subarray(i * 3, i * 3 + 3), n * 3);
+        n++;
+      }
+      mesh.count = n;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (colors) mesh.instanceColor.needsUpdate = true;
     }
   }
 
   update(dt, center) {
+    this.updateLocalBatches(center);
     this.time.value += dt;
     const u = this.grass.userData.uniforms;
     u.uCenter.value.set(center.x, center.z);

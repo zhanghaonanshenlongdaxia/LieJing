@@ -17,37 +17,42 @@ function uriToBuffer(uri) {
   return out.buffer;
 }
 
-/** 解析全部模型；必须在创建场景之前 await */
-export function loadModelAssets() {
-  const loader = new GLTFLoader();
-  const jobs = [];
-  for (const [path, uri] of Object.entries(files)) {
-    const m = path.match(/\/models\/(.+)\.glb$/);
-    if (!m) continue;
-    const name = m[1];
-    jobs.push(
-      new Promise((res) => {
-        loader.parse(
-          uriToBuffer(uri),
-          '',
-          (gltf) => {
-            const g = new THREE.Group();
-            gltf.scene.updateMatrixWorld(true);
-            gltf.scene.traverse((o) => {
-              if (o.isMesh) {
-                const mesh = new THREE.Mesh(o.geometry, o.material);
-                mesh.applyMatrix4(o.matrixWorld);
-                mesh.castShadow = true;
-                g.add(mesh);
-              }
-            });
-            MODELS[name] = g;
-            res();
-          },
-          () => res(), // 单个失败就当没有，对应物件退回程序化几何体
-        );
-      }),
-    );
+const sources = new Map(Object.entries(files).map(([path, uri]) => [path.split('/').pop().slice(0, -4), uri]));
+const pending = new Map();
+const loader = new GLTFLoader();
+
+async function decode(name) {
+  const uri = sources.get(name);
+  if (!uri) return;
+  try {
+    const gltf = await loader.parseAsync(uriToBuffer(uri), '');
+    const group = new THREE.Group();
+    gltf.scene.updateMatrixWorld(true);
+    gltf.scene.traverse(o => {
+      if (!o.isMesh) return;
+      const mesh = new THREE.Mesh(o.geometry, o.material);
+      mesh.applyMatrix4(o.matrixWorld);
+      mesh.castShadow = true;
+      group.add(mesh);
+    });
+    if (group.children.length) MODELS[name] = group;
+  } catch (error) {
+    console.warn('模型解码失败，使用备用外观', name, error);
   }
-  return Promise.all(jobs).then(() => MODELS);
+}
+
+// 工具页不传参数时保留全量加载。并发预览和换装共享同一个解码任务。
+export async function loadModelAssets(names = sources.keys()) {
+  const jobs = [];
+  for (const name of names) {
+    if (!pending.has(name)) pending.set(name, decode(name));
+    jobs.push(pending.get(name));
+  }
+  await Promise.all(jobs);
+  return MODELS;
+}
+
+export function gearModels(weapon, tier, armor) {
+  return ['gear_' + weapon + (tier + 1),
+    ...['helm', 'chest', 'shoulder', 'waist'].map(piece => 'gear_a' + (armor + 1) + '_' + piece)];
 }

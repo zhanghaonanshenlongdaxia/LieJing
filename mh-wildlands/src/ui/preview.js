@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { HunterRig } from '../entities/hunterRig.js';
 import { WEAPON_TYPES, WEAPON_TIERS, ARMOR_TIERS } from '../data/data.js';
 import { clamp } from '../core/utils.js';
+import { gearModels, loadModelAssets, MODELS } from '../core/modelAssets.js';
 
 export class GearPreview {
   constructor(host, { width = 300, height = 400 } = {}) {
@@ -118,7 +119,14 @@ export class GearPreview {
   }
 
   /** 换装：武器类型 / 武器档位 / 护甲档位；pv 非空表示"只是预览，没真装备" */
-  setGear(type, tier, armor, pv = null) {
+  async setGear(type, tier, armor, pv = null) {
+    const request = this.lastRequest = {};
+    const names = gearModels(type, tier, armor);
+    if (names.some(name => !MODELS[name])) {
+      this.cap.textContent = '正在加载装备…';
+      await loadModelAssets(names);
+      if (!this.alive || this.lastRequest !== request) return;
+    }
     const w = WEAPON_TIERS[type] && WEAPON_TIERS[type][tier];
     this.rig.setWeapon(type, w ? w.id : '');
     this.rig.setWeaponTier(tier);

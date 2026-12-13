@@ -3,6 +3,31 @@ import * as THREE from 'three';
 import { mulberry32 } from '../core/utils.js';
 import { CAMP } from './terrain.js';
 import { applyDetail } from '../core/texAssets.js';
+import { makeGate } from './trail.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+// 木桩、箱体和围栏按材质归并，保留灯与动态旗面。
+function batchCamp(group) {
+  group.updateMatrixWorld(true);
+  const inverse = group.matrixWorld.clone().invert();
+  const groups = new Map();
+  group.traverse(o => {
+    if (!o.isMesh) return;
+    if (!groups.has(o.material)) groups.set(o.material, []);
+    groups.get(o.material).push(o);
+  });
+  for (const [mat, meshes] of groups) {
+    if (meshes.length < 2) continue;
+    const parts = meshes.map(m => {
+      const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+      return g.applyMatrix4(m.matrixWorld).applyMatrix4(inverse);
+    });
+    const merged = new THREE.Mesh(mergeGeometries(parts), mat);
+    merged.castShadow = merged.receiveShadow = true;
+    group.add(merged);
+    for (const m of meshes) m.removeFromParent();
+  }
+}
 
 function lam(color, opts = {}) {
   return new THREE.MeshLambertMaterial({ color, flatShading: true, ...opts });
@@ -45,7 +70,6 @@ export class Camp {
     applyDetail(canvasM, 'canvas', { normal: 0.7, repeat: [4, 2] });
     applyDetail(canvasDark, 'canvas', { normal: 0.7, repeat: [3, 2] });
     applyDetail(iron, 'metal', { normal: 0.5 });
-    const red = lam('#a8322a');
     const blue = lam('#2f5d8c');
 
     // 营帐（三角棱柱）
@@ -152,20 +176,8 @@ export class Camp {
       }
     }
 
-    // 入口旗帜
-    this.flags = [];
-    for (const sx of [-1, 1]) {
-      cyl(0.09, 0.11, 6.2, 6, darkWood, sx * 5.2, 3.1, -13, g);
-      const flag = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.3, 2.6, 3, 6),
-        new THREE.MeshLambertMaterial({ color: sx < 0 ? '#a8322a' : '#2f5d8c', side: THREE.DoubleSide, flatShading: true })
-      );
-      flag.position.set(sx * 5.2 - sx * 0.72, 4.6, -13);
-      flag.castShadow = true;
-      flag.userData.sx = sx;
-      g.add(flag);
-      this.flags.push(flag);
-    }
+    batchCamp(g);
+    this.flags = makeGate(g);
 
     const wp = (x, z) => new THREE.Vector3(CAMP.x + x, h0, CAMP.z + z);
     this.interactables = [
@@ -187,7 +199,8 @@ export class Camp {
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i);
         const y = p.getY(i);
-        p.setZ(i, Math.sin(t * 3.2 + y * 1.8 + x * 2.0) * 0.16 * (0.65 - x * f.userData.sx) * 0.9);
+        const wave = Math.sin(t * 3.2 + y * 1.8 + x * 2.0 + f.userData.sx);
+        p.setZ(i, (0.11 + wave * 0.18) * (1.5 - y) / 3);
       }
       p.needsUpdate = true;
     }

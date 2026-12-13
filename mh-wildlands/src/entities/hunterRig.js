@@ -453,7 +453,7 @@ export class HunterRig {
     this.weaponGear = '';
     this.bladeStart = 0.3;
     this.bladeEnd = 1.8;
-    this.setWeapon('gs');
+    this.setWeapon('gs', 'gs1');
     this._scarf();
     this._tmpA = new THREE.Vector3();
     this._tmpB = new THREE.Vector3();
@@ -590,8 +590,8 @@ export class HunterRig {
   }
 
   /** 换武器类型；gearId 是"名称+品质"（gs1…），决定用哪个 AI 模型 */
-  setWeapon(type, gearId = '') {
-    if (this.weaponType === type && this.weaponGear === gearId) return;
+  setWeapon(type, gearId = '', refresh = false) {
+    if (!refresh && this.weaponType === type && this.weaponGear === gearId) return;
     this.weaponType = type;
     this.weaponGear = gearId;
     this.spiritTint = null; // 换武器就丢掉太刀的气刃染色
@@ -652,10 +652,12 @@ export class HunterRig {
 
   /** 按"名称+品质"挂 AI 护甲部件：gear_a1_helm / _chest / _shoulder / _waist，没有就退回程序化部件 */
   _applyArmorPieces(idx) {
+    const oldMaterials = new Set();
     for (const o of this._aiPieces) {
       if (o.parent) o.parent.remove(o);
-      for (const c of o.children) if (c.material) c.material.dispose();
+      o.traverse(c => { if (c.material) oldMaterials.add(c.material); });
     }
+    for (const material of oldMaterials) material.dispose();
     this._aiPieces = [];
     if (!this.pieces) return;
     const L = ARMOR_LOOKS[idx];

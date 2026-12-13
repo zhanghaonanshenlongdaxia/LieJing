@@ -15,7 +15,7 @@ export const TIMES = {
     hemiGround: '#6a7548',
     hemiI: 1.0,
     fog: '#c2d8e8',
-    fogD: 0.0030,
+    fogD: 0.0048,
     elev: 52,
     azim: 35,
     cloud: 0.5,
@@ -150,14 +150,14 @@ function installHeightFog() {
   #endif
   const float FOG_BASE_Y = 4.0;
   const float FOG_FALLOFF = 0.025;
-  const float FOG_HEIGHT_MIN = 0.4;
+  const float FOG_HEIGHT_MIN = 0.72;
 #endif`;
   C.fog_fragment = /* glsl */ `
 #ifdef USE_FOG
   #ifdef FOG_EXP2
     float fogH = clamp( ( vFogWorld.y - FOG_BASE_Y ) * FOG_FALLOFF, 0.0, 1.0 );
     float fogD = fogDensity * mix( 1.0, FOG_HEIGHT_MIN, fogH ) * vFogDepth;
-    float fogFactor = 1.0 - exp( - fogD * fogD );
+    float fogFactor = 1.0 - exp( - fogD * (fogD + 0.33) );
   #else
     float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
   #endif

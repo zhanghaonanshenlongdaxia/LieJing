@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-$root    = 'D:\WebGames\WILDLANDS'
+$root    = Split-Path -Parent $PSScriptRoot
 $dist    = Join-Path $root 'mh-wildlands\dist'
 $outDir  = Join-Path $root 'taptap_build'
 $pkgName = 'mh-wildlands'

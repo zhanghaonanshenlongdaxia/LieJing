@@ -440,7 +440,22 @@ export class Hunter {
     this.reset();
     this.pos.copy(pos);
     this.yaw = yaw;
+    this.rig.root.position.copy(pos);
+    this.rig.root.rotation.y = yaw;
+    specToPose(SHEATHED, this.rig.pose);
+    this.rig.apply(pos.y);
     this.invuln = 2.5;
+  }
+
+  updateCampPose(dt, spawn) {
+    const rig = this.rig;
+    rig.root.position.copy(spawn.pos);
+    rig.root.rotation.y = spawn.yaw;
+    this.time += dt;
+    specToPose(SHEATHED, rig.target);
+    rig.target[1] += 0.014 * Math.sin(this.time * 2);
+    rig.target[9] += 0.026 * Math.sin(this.time * 2);
+    rig.update(dt, 15, spawn.pos.y);
   }
 
   emit(type, data) {
@@ -879,6 +894,7 @@ export class Hunter {
     if (this.weaponType === 'gs') {
       const sp = inp.down('special');
       if (sp) {
+        inp.consume('special'); // 等松手或进入格挡，避免下方 _tryActions 提前横扫
         this._gsHold += dt;
         if (this._gsHold >= 0.18) {
           this._startBlock();
@@ -1276,7 +1292,12 @@ export class Hunter {
     const base = this.drawn ? READY[this.weaponType] : SHEATHED;
     copySpec(s, base);
     const sp = Math.hypot(this.vel.x, this.vel.z);
-    if (sp < 0.3) return;
+    if (sp < 0.3) {
+      const breath = Math.sin(this.time * 2.2);
+      s.chest[0] += breath * 0.022;
+      s.hips[1] += breath * 0.012;
+      return;
+    }
     const run = clamp(sp / 9, 0, 1.15);
     const stride = lerp(0.34, 0.6, run);
     const lift = lerp(0.08, 0.24, run);

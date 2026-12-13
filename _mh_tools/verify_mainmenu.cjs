@@ -1,6 +1,6 @@
 // 主菜单入口功能测试：逐项点击，确认真的进了对应界面
 const puppeteer = require('puppeteer-core');
-const EXE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+const EXE = process.env.BROWSER_EXE || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const CASES = [
@@ -43,5 +43,6 @@ const CASES = [
   }
   await browser.close();
   console.log('失败数 = ' + bad + '  页面错误 = ' + errs.length);
+  if (bad || errs.length) process.exitCode = 1;
   if (errs.length) console.log(errs.slice(0, 5).join('\n'));
 })().catch((e) => { console.log('ERR', String(e).slice(0, 400)); process.exit(1); });

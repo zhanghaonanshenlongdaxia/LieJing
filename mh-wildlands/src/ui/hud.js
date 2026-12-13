@@ -250,7 +250,7 @@ export class HUD {
       'mainmenu',
       `<div class="mm-brand">
         <div class="mm-logo"><h1>猎境<small>WILDLANDS</small></h1></div>
-        <div class="mm-tag">程序化生成的狩猎动作游戏 · 全部内容由代码实时生成</div>
+        <div class="mm-tag">追踪巨兽 · 收集素材 · 锻造装备</div>
         <div class="mm-stats">猎人：${stats.hunts} 次狩猎 · 累计 ${fmtTime(stats.time)} · 资金 <b>${money}</b> 金</div>
       </div>
       <div class="mm-nav">
@@ -443,13 +443,12 @@ export class HUD {
     const m = this._open(
       '',
       `<div class="panel narrow center">
-        <h2 style="color:${success ? 'var(--gold2)' : '#ff8a7a'}">${success ? '任务完成' : '任务失败'}</h2>
+        <h2 class="result-title ${success ? '' : 'failed'}">${success ? '任务完成' : '任务失败'}</h2>
         <p><b>${quest.name}</b></p>
         ${reason ? `<p class="sub">${reason}</p>` : ''}
         <p class="sub">用时 ${fmtTime(time)} · 力尽 ${faints} 次</p>
         ${success ? `<h3>报酬</h3><p class="money">${money} 金</p>` : ''}
-        <h3>获得素材</h3>
-        <div class="mats" style="justify-content:center">${chips || '<span class="stat">无</span>'}</div>
+        ${success && chips ? `<h3>获得素材</h3><div class="mats" style="justify-content:center">${chips}</div>` : ''}
         <div class="mt"><button class="btn primary" data-a="next">返回任务板</button></div>
       </div>`
     );
@@ -975,6 +974,14 @@ export class HUD {
     const cp = P(c.world.campPos.x, c.world.campPos.z);
     ctx.fillStyle = '#ffd24a';
     ctx.fillRect(cp[0] - 3, cp[1] - 3, 6, 6);
+    // 只标出附近的野外补给，避免和远处的目标点混在一起。
+    for (const patch of c.world.berries) {
+      if (!patch.mesh.visible || patch.pos.distanceToSquared(c.hunterPos) > 40 * 40) continue;
+      const [x, y] = P(patch.pos.x, patch.pos.z);
+      ctx.fillStyle = '#adff94';
+      ctx.fillRect(x - 1, y - 3, 2, 6);
+      ctx.fillRect(x - 3, y - 1, 6, 2);
+    }
     // 怪物
     for (const m of c.monsters) {
       const p = P(m.pos.x, m.pos.z);

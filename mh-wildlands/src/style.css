@@ -902,6 +902,13 @@ body.mobile .gauge.kgauge .num {
 .panel h2 .money {
   color: #7a3b12;
 }
+.panel h2.result-title {
+  margin-inline: auto;
+  color: #412709;
+}
+.panel h2.result-title.failed {
+  color: #8f2416;
+}
 .panel h3 {
   margin: 18px 0 8px;
   font-size: 13px;
@@ -2039,6 +2046,24 @@ html.ui-art .banner p {
 html.ui-art .banner.bad h2 {
   color: #8f2416;
 }
+/* 横屏上方留给任务名，保留中央视野和右手操作区。 */
+body.mobile .banner {
+  top: 14%;
+  padding: 6px 0;
+}
+html.ui-art body.mobile .banner {
+  height: clamp(60px, min(20vh, 11vw), 96px);
+  padding: 0;
+}
+html body.mobile .banner h2 {
+  font-size: clamp(18px, 5.6vh, 24px);
+  letter-spacing: 3px;
+}
+html body.mobile .banner p {
+  margin-top: 0;
+  font-size: clamp(11px, 3vh, 14px);
+  letter-spacing: 1px;
+}
 
 /* 触屏：摇杆 */
 html.ui-art .joy-base {
@@ -2226,7 +2251,16 @@ html.ui-art-menu .gear-preview {
   border: 0;
   border-radius: 0;
   box-shadow: none;
-  padding: 20px 20px 14px;
+  padding: 20px 20px 26px;
+}
+html.ui-art-menu body.mobile .gear-preview {
+  width: min(38vw, 75vh);
+  padding: 22px 18px 25px;
+}
+html.ui-art-menu .gear-preview .cap {
+  color: var(--parch);
+  letter-spacing: 0.5px;
+  line-height: 1.35;
 }
 
 /* ------------------------------------------------------------ 主菜单

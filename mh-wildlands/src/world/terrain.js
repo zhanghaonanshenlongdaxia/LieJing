@@ -31,6 +31,20 @@ export const FOOD_SPOTS = [
   { x: -96, z: -104, r: 4 },
 ];
 
+// 营地北门到翠牙林。道路、草地留白、路标和小地图共用同一条中心线。
+export function trailX(z) {
+  if (z >= 150) return 0;
+  if (z > 130) return 0.023 * (150 - z) ** 2;
+  if (z > 113) return 9.2 + (130 - z) * 0.94;
+  return 25.18 + (113 - z) * 0.68 + 1.2 * Math.sin((113 - z) * 0.19);
+}
+
+export function trailWeight(x, z) {
+  if (z < 77 || z > 166 || x < -7 || x > 59) return 0;
+  const w = 2.85 + smoothstep(131, 151, z) * 0.8 + 0.45 * Math.sin(z * 0.46);
+  return smoothstep(w + 1.6, w - 1.4, Math.abs(x - trailX(z))) * smoothstep(77, 95, z) * smoothstep(166, 160, z);
+}
+
 function baseH(x, z) {
   return (
     9 +
@@ -54,7 +68,13 @@ function rawHeight(x, z) {
   const r = Math.hypot(x, z);
   if (r > 186) {
     const e = smoothstep(186, 250, r);
-    h += e * e * 78 + e * fbm(x * 0.021 + 50, z * 0.021 + 50, 3) * 28;
+    // 远山分成大小不一的尖峰，保留可行走边界内的高度与碰撞。
+    const angle = Math.atan2(z, x);
+    const ridge = 1 - Math.abs(Math.sin(7 * angle + 1.7 * Math.sin(4 * angle)));
+    const spurs = 1 - Math.abs(Math.sin(17 * angle + r * 0.035));
+    const peak = 24 + 72 * ridge + 26 * spurs + 38 * (fbm(x * 0.044, z * 0.044, 4) - 0.5);
+    const rim = e * e * 78 + e * fbm(x * 0.021 + 50, z * 0.021 + 50, 3) * 28;
+    h += lerp(rim, e * e * peak, smoothstep(214, 237, r));
   }
   return h;
 }
@@ -124,6 +144,13 @@ export class Terrain {
     return smoothstep(CAMP.r + 8, CAMP.r - 3, d);
   }
 
+  campDirt(x, z) {
+    if (z < 129 || z > 198 || Math.abs(x) > 34) return 0;
+    const d = Math.hypot(x, z - CAMP.z);
+    const center = smoothstep(14, 8, d);
+    return Math.max(center, this.campWeight(x, z) * 0.16);
+  }
+
   /** 草地密度遮罩 */
   grassMask(x, z, h, slope) {
     let m = 1;
@@ -131,7 +158,7 @@ export class Terrain {
       const d = Math.hypot(x - a.x, z - a.z);
       if (d < a.r * 1.05) m *= 1 - 0.72 * smoothstep(a.r * 1.05, a.r * 0.5, d);
     }
-    m *= 1 - this.campWeight(x, z);
+    m *= 1 - Math.max(this.campDirt(x, z), trailWeight(x, z));
     m *= smoothstep(WATER_Y + 0.35, WATER_Y + 1.3, h);
     m *= 1 - smoothstep(196, 216, Math.hypot(x, z));
     m *= 1 - smoothstep(0.38, 0.62, slope);
@@ -151,7 +178,7 @@ export class Terrain {
     return smoothstep(0.4, 0.62, d);
   }
 
-  buildMesh() {
+  buildMesh(treeSpots = []) {
     const N = this.N;
     const H = this.heights;
     const pos = new Float32Array(N * N * 3);
@@ -159,13 +186,15 @@ export class Terrain {
     const mix = new Float32Array(N * N * 4);
     const uv = new Float32Array(N * N * 2);
     const c = new THREE.Color();
-    const g1 = new THREE.Color('#4c7a31');
-    const g2 = new THREE.Color('#7a9c44');
-    const g3 = new THREE.Color('#3d6a2c');
-    const dirt = new THREE.Color('#86704d');
-    const dirt2 = new THREE.Color('#a38c62');
-    const rock = new THREE.Color('#77746e');
-    const rock2 = new THREE.Color('#5b5955');
+    const g1 = new THREE.Color('#527454');
+    const g2 = new THREE.Color('#a49f53');
+    const g3 = new THREE.Color('#356255');
+    const dirt = new THREE.Color('#785538');
+    const dirt2 = new THREE.Color('#ba9060');
+    const rock = new THREE.Color('#777579');
+    const rock2 = new THREE.Color('#494e5c');
+    const temp = new THREE.Color();
+    const dust = new THREE.Color('#c19c6e');
     const sand = new THREE.Color('#c9b98a');
     const bed = new THREE.Color('#3a4a3c');
     const snow = new THREE.Color('#eef3f7');
@@ -192,17 +221,19 @@ export class Terrain {
         c.copy(g1).lerp(g2, smoothstep(0.35, 0.75, n1)).lerp(g3, smoothstep(0.55, 0.9, n2) * 0.5);
         // 斗技场与营地的裸土
         let dirtW = this.arenaWeight(x, z, 0.95) * (0.45 + 0.55 * smoothstep(0.3, 0.7, n1));
-        dirtW = Math.max(dirtW, this.campWeight(x, z) * 0.9);
-        c.lerp(dirt.clone().lerp(dirt2, n2), clamp(dirtW, 0, 1) * 0.85);
+        const path = trailWeight(x, z);
+        dirtW = Math.max(dirtW, this.campDirt(x, z) * 0.88, path);
+        c.lerp(temp.copy(dirt).lerp(dirt2, n2), dirtW * 0.91);
+        c.lerp(dust, path * (0.32 + 0.28 * n1));
         // 岩石
         const rockW = smoothstep(0.42, 0.75, slope);
-        c.lerp(rock.clone().lerp(rock2, n1), rockW);
+        c.lerp(temp.copy(rock).lerp(rock2, n1), rockW);
         // 湖岸与湖床
         const sandW = 1 - smoothstep(WATER_Y + 0.5, WATER_Y + 1.6, h);
         c.lerp(sand, sandW);
         if (h < WATER_Y - 0.2) c.lerp(bed, smoothstep(WATER_Y - 0.2, WATER_Y - 2.2, h));
         // 雪线
-        const snowW = smoothstep(52, 70, h + n1 * 10) * (1 - rockW * 0.5);
+        const snowW = smoothstep(60, 80, h + n1 * 19 - n2 * 8) * (1 - rockW * 0.45);
         c.lerp(snow, snowW);
         c.multiplyScalar(0.92 + n2 * 0.16);
         col[i * 3] = c.r;
@@ -213,6 +244,20 @@ export class Terrain {
         mix[i * 4 + 1] = rockW;
         mix[i * 4 + 2] = sandW;
         mix[i * 4 + 3] = snowW;
+      }
+    }
+    // 树根周围的环境遮蔽直接烘到顶点色，手机档关闭阴影时也有明暗层次。
+    for (const t of treeSpots) {
+      const radius = 2.8 + t.r * 2.25;
+      const cx = (t.x + HALF) / CELL, cz = (t.z + HALF) / CELL;
+      for (let j = Math.ceil(cz - radius / CELL); j <= cz + radius / CELL; j++) {
+        for (let i = Math.ceil(cx - radius / CELL); i <= cx + radius / CELL; i++) {
+          const k = (j * N + i) * 3;
+          const shade = 1 - 0.53 * smoothstep(radius, 0, Math.hypot(i - cx, j - cz) * CELL);
+          col[k] *= shade;
+          col[k + 1] *= shade;
+          col[k + 2] *= shade;
+        }
       }
     }
     const idx = new Uint32Array(GRID * GRID * 6);
@@ -309,6 +354,11 @@ export class Terrain {
     ctx.putImageData(img, 0, 0);
     // 斗技场与营地标记
     const toPx = (v) => ((v + HALF) / WORLD_SIZE) * size;
+    ctx.beginPath();
+    for (let z = 162; z >= 80; z -= 2) ctx.lineTo(toPx(trailX(z)), toPx(z));
+    ctx.strokeStyle = '#ddbd80';
+    ctx.lineWidth = 1.45;
+    ctx.stroke();
     ctx.strokeStyle = 'rgba(255,255,255,0.28)';
     ctx.lineWidth = 1;
     for (const a of ARENAS) {

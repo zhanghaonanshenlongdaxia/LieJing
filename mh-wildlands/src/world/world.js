@@ -4,7 +4,10 @@ import { Terrain, makeDetailTexture, WATER_Y, LAKE, PLAY_RADIUS, ARENAS, CAMP, H
 import { Sky } from './sky.js';
 import { Flora } from './flora.js';
 import { Camp } from './camp.js';
+import { addTrail, makeBerryPatches } from './trail.js';
 import { TEX } from '../core/texAssets.js';
+const up = new THREE.Vector3(0, 1, 0);
+const normal = new THREE.Vector3();
 
 // 地表材质：按顶点权重混合草 / 土 / 岩三层 AI 贴图（路线图阶段 3.3）
 // 贴图是偏差图（均值 0.5），所以顶点色仍然决定调色板，这里只乘上材质内部的明暗起伏。
@@ -54,7 +57,7 @@ const GROUND_FRAG_MAP = /* glsl */ `
   #else
     det += rTop * wR;
   #endif
-  diffuseColor.rgb *= det * 2.0;
+  diffuseColor.rgb *= mix(vec3(1.0), det * 2.0, 0.68);
   gGroundN = normalize(vWNrm);
   #ifdef GROUND_NORMALS
     vec3 nTS = (texture2D(tGrassN, uvTop * uTile.x).xyz * 2.0 - 1.0) * wG
@@ -92,8 +95,8 @@ function makeGroundMaterial() {
     tGrassN: { value: g.n },
     tDirtN: { value: d.n },
     tRockN: { value: r.n },
-    uNormalStr: { value: 1.6 },
-    uTile: { value: new THREE.Vector3(1 / 7, 1 / 6, 1 / 11) },
+    uNormalStr: { value: 1.1 },
+    uTile: { value: new THREE.Vector3(1 / 10, 1 / 8, 1 / 18) },
   };
   mat.userData.uniforms = uniforms;
   mat.onBeforeCompile = (shader) => {
@@ -157,23 +160,56 @@ export class World {
     this.foodSpots = FOOD_SPOTS; // 浆果丛：怪物饿了去这儿吃
     this.campPos = CAMP;
 
-    const mat = makeGroundMaterial();
-    this.groundMat = mat;
-    this.ground = new THREE.Mesh(this.terrain.buildMesh(), mat);
-    this.ground.receiveShadow = true;
-    scene.add(this.ground);
-
     this.sky = new Sky(scene, quality.camera);
     // 几何细节密度（路线图阶段 5）：怪物鳞片读 detail.monster，植被读 detail 里的三档比例
     this.detail = { monster: 1 };
     this.flora = new Flora(scene, this.terrain, quality);
+    this.groundMat = makeGroundMaterial();
+    this.ground = new THREE.Mesh(this.terrain.buildMesh(this.flora.treeSpots), this.groundMat);
+    this.ground.receiveShadow = true;
+    scene.add(this.ground);
+    this.contacts = [];
     this.setDetailQuality(quality.detail);
     this.camp = new Camp(scene, this.terrain);
     this.interactables = this.camp.interactables;
     this.spawn = this.camp.spawn;
     this._water();
-    this._buildGrid(this.flora.colliders);
+    const markers = addTrail(scene, this.terrain, this.flora);
+    this.berries = makeBerryPatches(scene, this.terrain, this.foodSpots);
+    this._buildGrid([...this.flora.colliders, ...markers]);
     this.minimap = this.terrain.buildMinimap(160);
+  }
+
+  // 共用软边顶点色网格。按实际坡度贴地，飞行时阴影变淡。
+  updateContacts(hunter, monsters) {
+    const count = monsters.length + 1;
+    for (let i = 0; i < Math.max(count, this.contacts.length); i++) {
+      let mesh = this.contacts[i];
+      if (!mesh) {
+        const geo = new THREE.PlaneGeometry(2, 2, 10, 10).rotateX(-Math.PI / 2);
+        const col = [];
+        const p = geo.attributes.position;
+        for (let j = 0; j < p.count; j++) {
+          const r = Math.hypot(p.getX(j), p.getZ(j));
+          col.push(0.028, 0.016, 0.008, Math.max(0, 1 - r * r) ** 2);
+        }
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+        const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+        mesh = new THREE.Mesh(geo, mat);
+        this.scene.add(mesh);
+        this.contacts.push(mesh);
+      }
+      mesh.visible = i < count;
+      if (!mesh.visible) continue;
+      const actor = i === 0 ? hunter : monsters[i - 1];
+      const { x, z } = actor.pos;
+      this.terrain.normalAt(x, z, normal);
+      mesh.position.set(x, this.heightAt(x, z) + 0.035, z);
+      mesh.quaternion.setFromUnitVectors(up, normal);
+      mesh.rotateY(actor.yaw);
+      mesh.scale.set(i ? actor.radius * 2.3 : 0.75, 1, i ? actor.cfg.bodyLen * 1.32 : 0.64);
+      mesh.material.opacity = (this.sky.csm.lights[0].castShadow ? 0.32 : 0.56) / (1 + (actor.pose?.air || 0));
+    }
   }
 
   _water() {

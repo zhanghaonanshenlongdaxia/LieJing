@@ -1,8 +1,11 @@
 // 验证：狩猎中自动存档 + 重启后能续玩 + 火焰特效降载
 const puppeteer = require('puppeteer-core');
+const path = require('node:path');
+const shots = path.resolve(__dirname, 'shots');
+require('node:fs').mkdirSync(shots, { recursive: true });
 (async () => {
   const browser = await puppeteer.launch({
-    executablePath: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+    executablePath: process.env.BROWSER_EXE || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     headless: 'new',
     args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
   });
@@ -31,7 +34,7 @@ const puppeteer = require('puppeteer-core');
   await page.evaluate("(()=>{__mh.toBoard();return 1})()");
   await sleep(900);
   say('任务板是否有"继续上次狩猎"', await page.evaluate("(()=>!!document.querySelector('.quest.resume'))()"));
-  await page.screenshot({ path: 'D:\\WebGames\\WILDLANDS\\shots\\resume_board.png' });
+  await page.screenshot({ path: path.join(shots, 'resume_board.png') });
 
   // 点继续
   await page.evaluate("(()=>{const r=document.querySelector('.quest.resume');r.click();return 1})()");

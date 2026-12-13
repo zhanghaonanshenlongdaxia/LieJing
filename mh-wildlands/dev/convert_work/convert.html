@@ -206,7 +206,6 @@ if (ax === 0) merged.geometry.rotateZ(Math.PI / 2);
 else if (ax === 2) merged.geometry.rotateX(-Math.PI / 2);
 merged.geometry.computeBoundingBox();
 bb = merged.geometry.boundingBox;
-size = bb.getSize(new THREE.Vector3());
 // 宽（Z）应该大于厚（X）：若反了就绕 Y 转 90°
 const sx = bb.max.x - bb.min.x, sz = bb.max.z - bb.min.z;
 if (sx > sz) merged.geometry.rotateY(Math.PI / 2);

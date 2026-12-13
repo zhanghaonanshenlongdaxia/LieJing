@@ -272,8 +272,14 @@ function orient(mesh, p0, p1) {
 }
 
 function limb(r0, r1, len, mat) {
-  const g = new THREE.CylinderGeometry(r0, r1, len, 8);
-  g.translate(0, -len / 2, 0);
+  // orient 把网格中心放在两关节中点，局部 +Y 指向远端。两端圆弧覆盖弯曲时的缝隙。
+  const half = len / 2;
+  const profile = [
+    [0, -half - r0 * 0.73], [r0 * 0.76, -half - r0 * 0.51],
+    [r0, -half], [r0 * 1.05, -half * 0.43], [r1 * 1.01, half * 0.57],
+    [r1, half], [r1 * 0.7, half + r1 * 0.52], [0, half + r1 * 0.8],
+  ];
+  const g = new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)), 9);
   const m = new THREE.Mesh(g, mat);
   m.castShadow = true;
   return m;
@@ -581,7 +587,7 @@ export class MonsterBody {
       const u = wing ? c.wingU : arm ? c.armU : c.legU;
       const l = wing ? c.wingL : arm ? c.armL : c.legL;
       const r = wing ? c.wingR : arm ? c.armR : c.legR;
-      const upper = limb(r * 1.35, r * 0.95, u, M.skin);
+      const upper = limb(r * (wing || arm ? 1.35 : 1.65), r * 1.03, u, M.skin);
       const lower = limb(r * 0.95, r * 0.7, l, M.skin);
       const foot = new THREE.Group();
       const pad = new THREE.Mesh(new THREE.BoxGeometry(r * 1.7, r * 0.7, r * 2.6), M.dark);
@@ -1091,7 +1097,8 @@ export class MonsterBody {
         continue;
       }
       // 落脚点
-      const lead = moving ? 0.22 : 0;
+      // 高速冲刺时把目标点限制在腿的可达范围，减少脚掌向前漂浮。
+      const lead = moving ? Math.min(stepDur * 0.62, 0.78 * c.scale / speed) : 0;
       let tx = pos.x + fx * wz + this.side.x * wx + (vel ? vel.x * lead : 0);
       let tz = pos.z + fz * wz + this.side.z * wx + (vel ? vel.z * lead : 0);
       if (limp) {
@@ -1152,7 +1159,7 @@ export class MonsterBody {
     }
     // 翼膜
     if (this.wings) {
-      const spread = pose.wing || 0;
+      const spread = clamp(pose.wing || 0, 0, 1);
       const flap = pose.flap || 0;
       let wi = 0;
       for (const w of this.wings) {
@@ -1163,6 +1170,8 @@ export class MonsterBody {
         const E = p[1];
         const W = p[2];
         S.copy(leg.A).addScaledVector(this.up, c.bodyRy * 0.55);
+        W.copy(leg.C);
+        E.copy(leg.B);
         if (spread > 0.02) {
           // 展开：翼臂向外上方
           const ca = Math.cos(flap);
@@ -1179,7 +1188,6 @@ export class MonsterBody {
         if (spread < 0.98) {
           // 收拢：腕部着地当“前足”，翼指向后上方折叠
           const g = 1 - spread;
-          W.lerp(leg.C, g);
           E.lerp(leg.B, g);
           for (let k = 0; k < 3; k++) {
             _b.copy(W)
@@ -1188,6 +1196,15 @@ export class MonsterBody {
               .addScaledVector(this.side, sgn * 0.25 * c.finger * 0.55);
             p[3 + k].lerp(_b, g);
           }
+        }
+        // 翼骨与翼膜共用肩、肘、腕节点，避免飞行时骨骼还垂在地面。
+        orient(leg.upper, S, E);
+        orient(leg.lower, E, W);
+        leg.upper.scale.y = S.distanceTo(E) / leg.u;
+        leg.lower.scale.y = E.distanceTo(W) / leg.l;
+        if (leg.cap) {
+          leg.cap.a.copy(S);
+          leg.cap.b.copy(W);
         }
         p[6].copy(S).addScaledVector(this.fwd, -c.bodyLen * 0.2).addScaledVector(this.up, -c.bodyRy * 0.4);
         p[7].copy(this.hips).addScaledVector(this.side, sgn * c.bodyRx * 0.7).addScaledVector(this.up, c.bodyRy * 0.2).addScaledVector(this.fwd, c.bodyLen * 0.12);
@@ -1224,6 +1241,7 @@ export class MonsterBody {
         }
       }
       this.wingClaws.instanceMatrix.needsUpdate = true;
+      this.wingStruts.instanceMatrix.needsUpdate = true;
     }
   }
 

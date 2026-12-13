@@ -1,8 +1,13 @@
 // 验证生产构建产物（单文件 index.html）能不能真正跑起来
 const puppeteer = require('puppeteer-core');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const shots = path.resolve(__dirname, 'shots');
+require('node:fs').mkdirSync(shots, { recursive: true });
+const index = pathToFileURL(path.resolve(__dirname, '../mh-wildlands/dist/index.html')).href;
 (async () => {
   const browser = await puppeteer.launch({
-    executablePath: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+    executablePath: process.env.BROWSER_EXE || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     headless: 'new',
     args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
   });
@@ -32,7 +37,7 @@ const puppeteer = require('puppeteer-core');
   say('狩猎状态', await page.evaluate("(()=>({state:__mh.state,monsters:__mh.monsters.length,hunterHp:Math.round(__mh.hunter.hp),weapon:__mh.hunter.tier.name,sharp:__mh.hunter.sharpMax}))()"));
   say('音频引擎', await page.evaluate("(()=>({ctx:!!(__mh.audio&&__mh.audio.ctx), ready:!!(__mh.audio&&__mh.audio.ready)}))()"));
   say('画面是否在渲染（canvas 尺寸）', await page.evaluate("(()=>{const c=document.querySelector('canvas');return c?{w:c.width,h:c.height}:null})()"));
-  await page.screenshot({ path: 'D:\\WebGames\\WILDLANDS\\shots\\prod_build.png' });
+  await page.screenshot({ path: path.join(shots, 'prod_build.png') });
 
   // file:// 直接打开
   const p2 = await browser.newPage();
@@ -40,7 +45,7 @@ const puppeteer = require('puppeteer-core');
   p2.on('pageerror', (e) => logs2.push('[pageerror] ' + e.message));
   let fileOk = false;
   try {
-    await p2.goto('file:///D:/WebGames/WILDLANDS/mh-wildlands/dist/index.html?quality=low&nosave=1', { waitUntil: 'load', timeout: 90000 });
+    await p2.goto(index + '?quality=low&nosave=1', { waitUntil: 'load', timeout: 90000 });
     await p2.waitForFunction('window.__mh', { timeout: 60000 });
     fileOk = true;
   } catch (e) { logs2.push('[file] ' + e.message); }
@@ -48,5 +53,6 @@ const puppeteer = require('puppeteer-core');
 
   console.log('--- logs (' + logs.length + ')');
   console.log(logs.slice(0, 10).join('\n'));
+  if (!fileOk || logs.length || logs2.length) process.exitCode = 1;
   await browser.close();
 })();
